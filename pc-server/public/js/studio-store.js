@@ -231,6 +231,66 @@
         this.scheduleAutoSave();
       },
 
+      // ── Profile Operations ──────────────────────────────────────────
+      async switchProfile(profileName) {
+        if (!profileName || profileName === this.currentProfile) return;
+        this.currentProfile = profileName;
+        await this.loadActiveConfig();
+        this.broadcastConfig();
+      },
+
+      async createProfile(name) {
+        const cleanName = (name || '').trim();
+        if (!cleanName) return;
+        try {
+          const res = await fetch('/api/profiles', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: cleanName })
+          });
+          if (res.ok) {
+            await this.loadProfiles();
+            await this.switchProfile(cleanName);
+          }
+        } catch (e) {
+          console.error('[StudioStore] Create profile error:', e);
+        }
+      },
+
+      async cloneProfile(newName) {
+        const cleanName = (newName || '').trim();
+        if (!cleanName) return;
+        try {
+          const res = await fetch(`/api/profiles/${encodeURIComponent(this.currentProfile)}/clone`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: cleanName })
+          });
+          if (res.ok) {
+            await this.loadProfiles();
+            await this.switchProfile(cleanName);
+          }
+        } catch (e) {
+          console.error('[StudioStore] Clone profile error:', e);
+        }
+      },
+
+      async deleteProfile(profileName) {
+        if (this.profiles.length <= 1) return;
+        const target = profileName || this.currentProfile;
+        try {
+          const res = await fetch(`/api/profiles/${encodeURIComponent(target)}`, {
+            method: 'DELETE'
+          });
+          if (res.ok) {
+            await this.loadProfiles();
+            await this.switchProfile(this.profiles[0]);
+          }
+        } catch (e) {
+          console.error('[StudioStore] Delete profile error:', e);
+        }
+      },
+
       // ── Position Presets ────────────────────────────────────────────
       applyPositionPreset(presetKey) {
         const anchor = ConfigSchema.POSITION_PRESETS[presetKey] || ConfigSchema.POSITION_PRESETS.center;
