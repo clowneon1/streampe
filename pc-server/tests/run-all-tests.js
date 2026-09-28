@@ -18,7 +18,8 @@ const tests = [
   { name: 'REST API Endpoints Integration Tests', file: 'tests/test-api-endpoints.js' },
   { name: 'UI DOM Contract & Element ID Integrity Tests', file: 'tests/test-ui-dom-contract.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
-  { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' }
+  { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' },
+  { name: 'Hyperswarm DHT P2P Manager & QR Tests', file: 'tests/test-p2p-manager.js' }
 ];
 
 let failed = false;

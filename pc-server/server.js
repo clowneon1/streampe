@@ -15,6 +15,7 @@ const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
+const P2PManager = require('./p2p/p2p-manager');
 const {
   APP_NAME,
   APP_VERSION,
@@ -2728,6 +2729,51 @@ app.post('/api/config', (req, res) => {
   res.json({ ok: true, config: alertSettings });
 });
 
+// ── Hyperswarm P2P REST Endpoints ─────────────────────────────────────
+app.get('/api/p2p/pairing', async (req, res) => {
+  try {
+    const qrDataUrl = await p2pManager.getPairingQRCode('dataurl');
+    const payload = p2pManager.getPairingPayload();
+    res.json({
+      ok: true,
+      serverId: p2pManager.serverId,
+      serverName: p2pManager.serverName,
+      topicHex: p2pManager.topicHex,
+      qrDataUrl,
+      payload
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/p2p/reset-topic', async (req, res) => {
+  try {
+    const result = await p2pManager.resetTopic();
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/p2p/devices', (req, res) => {
+  try {
+    const devices = p2pManager.getPairedDevices();
+    res.json({ ok: true, devices });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/p2p/devices/:id', (req, res) => {
+  try {
+    const success = p2pManager.revokeDevice(req.params.id);
+    res.json({ ok: true, revoked: success });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/api/system/paths', (req, res) => {
   res.json({
     ok: true,
@@ -3142,6 +3188,63 @@ app.post('/api/test', (req, res) => {
   res.json({ ok: true, sent: result.count, template: result.templateName, templateId: result.templateId, simulated: isSimulated });
 });
 
+// ── Unified Payment Processing Pipeline ─────────────────────────────────
+function handleIncomingPaymentNotification(notification) {
+  try {
+    const appName = notification.appName || notification.packageName || 'Payment App';
+    const title = notification.title || '';
+    const text = notification.text || '';
+
+    if (!title && !text && !notification.amount) return;
+
+    const parsed = parsePayment(notification);
+    if (!parsed && notification.source !== 'tester' && !notification.sender) {
+      log.debug('PaymentParser', `Ignored non-payment or unparseable notification from ${appName}: "${title || text}"`);
+      return;
+    }
+
+    const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
+    const isFromTester = notification.source === 'tester' || notification.simulated === true;
+    const isSimulated = isFromTester ? isIsolated : false;
+    const enriched = {
+      ...notification,
+      simulated: isSimulated,
+      appName,
+      title,
+      text,
+      sender: parsed ? parsed.sender : (notification.sender || ''),
+      amount: parsed ? parsed.amount : (notification.amount || ''),
+      sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
+      message: parsed && parsed.message ? parsed.message : (notification.message || ''),
+    };
+
+    const decorated = decorateWithTemplate(enriched);
+    const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
+
+    log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
+
+    obsClients.forEach(client => {
+      if (client.readyState === 1) {
+        client.send(payload);
+      }
+    });
+
+    // Always process for leaderboard/goal regardless of overlay status
+    processPaymentForGoalAndLeaderboard(decorated);
+
+  } catch (e) {
+    log.error('PaymentPipeline', 'Error processing notification: ' + e.message);
+  }
+}
+
+// Instantiate P2P DHT Manager
+const p2pManager = new P2PManager({
+  serverName: os.hostname() || 'StreamPe Server',
+  onPaymentNotification: (notif) => {
+    handleIncomingPaymentNotification(notif);
+  }
+});
+
 // ── WebSocket Handler ───────────────────────────────────────────────────
 wss.on('connection', (ws, req) => {
   const url = req.url ? req.url.split('?')[0] : '/';
@@ -3172,47 +3275,7 @@ wss.on('connection', (ws, req) => {
       try {
         const raw = data.toString();
         const notification = JSON.parse(raw);
-        const appName = notification.appName || notification.packageName || 'Payment App';
-        const title = notification.title || '';
-        const text = notification.text || '';
-
-        if (!title && !text) return;
-
-        const parsed = parsePayment(notification);
-        if (!parsed && notification.source !== 'tester' && !notification.sender) {
-          log.debug('PaymentParser', `Ignored non-payment or unparseable notification from ${appName}: "${title || text}"`);
-          return;
-        }
-
-        const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
-        const isFromTester = notification.source === 'tester' || notification.simulated === true;
-        const isSimulated = isFromTester ? isIsolated : false;
-        const enriched = {
-          ...notification,
-          simulated: isSimulated,
-          appName,
-          title,
-          text,
-          sender: parsed ? parsed.sender : (notification.sender || ''),
-          amount: parsed ? parsed.amount : (notification.amount || ''),
-          sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
-          message: parsed && parsed.message ? parsed.message : (notification.message || ''),
-        };
-
-        const decorated = decorateWithTemplate(enriched);
-        const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
-
-        log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
-
-        obsClients.forEach(client => {
-          if (client.readyState === 1) {
-            client.send(payload);
-          }
-        });
-
-        // Always process for leaderboard/goal regardless of overlay status
-        processPaymentForGoalAndLeaderboard(decorated);
-
+        handleIncomingPaymentNotification(notification);
       } catch (e) {
         log.error('WS', 'Parse error: ' + e.message);
       }
@@ -3514,6 +3577,9 @@ function startServer(portIdx = 0) {
     startMdnsDiscovery(activeServerPort);
     startUdpBroadcastListener();
     startNetworkChangeListener();
+
+    // Start Hyperswarm DHT P2P Engine
+    p2pManager.start().catch(err => log.error('P2P', 'Failed to start Hyperswarm P2P: ' + err.message));
 
     const primaryIp = getPrimaryIp();
     const ips = getLocalIpAddresses();
