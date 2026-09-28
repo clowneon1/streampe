@@ -39,7 +39,7 @@ body, html {
   position: absolute;
   left: calc(var(--list-position-x, 50) * 1%);
   top: calc(var(--list-position-y, 50) * 1%);
-  transform: translate(-50%, -50%);
+  transform: translate(var(--list-anchor-x, -50%), var(--list-anchor-y, -50%));
   margin-left: var(--list-margin-x, 0px);
   margin-top: var(--list-margin-y, 0px);
   width: var(--list-width, 450px);

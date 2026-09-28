@@ -16,11 +16,13 @@
   // ── Full Source Default Code ──────────────────────────────────────
   const DEFAULT_CODE = {
     alert: {
-      customHTML: `{{mediaHtml}}
-<div class="alert-content">
-  <div class="alert-title">{{title}}</div>
-  <div class="alert-subtitle">{{subtitle}}</div>
-  {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
+      customHTML: `<div class="alert-box media-pos-top anim-enter-slide-up">
+  {{mediaHtml}}
+  <div class="alert-content">
+    <div class="alert-title">{{title}}</div>
+    <div class="alert-subtitle">{{subtitle}}</div>
+    {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
+  </div>
 </div>`,
       customCSS: `/* StreamPe Alert Box */
 .alert-box {
@@ -29,7 +31,6 @@
   align-items: center;
   width: 100%;
   background: rgba(19, 19, 21, calc(var(--bg-opacity, 85) / 100));
-  border: 1px solid rgba(255, 255, 255, 0.12);
   border-left: var(--border-width, 4px) solid var(--accent-color, #9146ff);
   border-radius: var(--border-radius, 8px);
   padding: var(--padding, 20px);
@@ -580,13 +581,13 @@
   };
 
   const POSITION_PRESETS = {
-    'center': { x: 50, y: 50 },
-    'top-left': { x: 10, y: 10 },
-    'top-center': { x: 50, y: 10 },
-    'top-right': { x: 90, y: 10 },
-    'bottom-left': { x: 10, y: 90 },
-    'bottom-center': { x: 50, y: 90 },
-    'bottom-right': { x: 90, y: 90 }
+    'center': { x: 50, y: 50, anchorX: '-50%', anchorY: '-50%' },
+    'top-left': { x: 4, y: 4, anchorX: '0%', anchorY: '0%' },
+    'top-center': { x: 50, y: 4, anchorX: '-50%', anchorY: '0%' },
+    'top-right': { x: 96, y: 4, anchorX: '-100%', anchorY: '0%' },
+    'bottom-left': { x: 4, y: 96, anchorX: '0%', anchorY: '-100%' },
+    'bottom-center': { x: 50, y: 96, anchorX: '-50%', anchorY: '-100%' },
+    'bottom-right': { x: 96, y: 96, anchorX: '-100%', anchorY: '-100%' }
   };
 
   function clone(value) {
@@ -654,13 +655,15 @@
   function normalizeLayout(raw, defaults) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const preset = str(src.positionPreset, defaults ? defaults.positionPreset : 'center');
-    const anchor = POSITION_PRESETS[preset];
+    const anchor = POSITION_PRESETS[preset] || POSITION_PRESETS.center;
     const posX = anchor ? anchor.x : (src.positionX !== undefined ? src.positionX : (defaults ? defaults.positionX : 50));
     const posY = anchor ? anchor.y : (src.positionY !== undefined ? src.positionY : (defaults ? defaults.positionY : 50));
     return {
       positionPreset: preset,
       positionX: int(posX, anchor ? anchor.x : 50, 0, 100),
       positionY: int(posY, anchor ? anchor.y : 50, 0, 100),
+      anchorX: str(src.anchorX, anchor ? anchor.anchorX : '-50%'),
+      anchorY: str(src.anchorY, anchor ? anchor.anchorY : '-50%'),
       marginX: int(src.marginX, defaults ? defaults.marginX : 0, -5000, 5000),
       marginY: int(src.marginY, defaults ? defaults.marginY : 0, -5000, 5000),
       width: int(src.width, defaults ? defaults.width : 400, 40, 10000)

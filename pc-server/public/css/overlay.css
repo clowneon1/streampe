@@ -41,12 +41,12 @@ body {
 
 #overlay-container {
   position: absolute;
-  left: calc(var(--position-x) * 1%);
-  top: calc(var(--position-y) * 1%);
-  transform: translate(-50%, -50%);
+  left: calc(var(--position-x, 50) * 1%);
+  top: calc(var(--position-y, 50) * 1%);
+  transform: translate(var(--anchor-x, -50%), var(--anchor-y, -50%));
   margin-left: var(--margin-x, 0px);
   margin-top: var(--margin-y, 0px);
-  width: var(--width);
+  width: var(--width, 400px);
   pointer-events: none;
   z-index: 9999;
 }
@@ -79,14 +79,14 @@ body {
 
 .alert-box.media-pos-left {
   flex-direction: row;
-  text-align: left;
+  text-align: var(--text-align, left);
   gap: 16px;
   align-items: center;
 }
 
 .alert-box.media-pos-right {
   flex-direction: row-reverse;
-  text-align: right;
+  text-align: var(--text-align, right);
   gap: 16px;
   align-items: center;
 }

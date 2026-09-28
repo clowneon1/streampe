@@ -41,11 +41,15 @@
     root.style.setProperty('--border-width', style.borderWidth + 'px');
     root.style.setProperty('--padding', style.padding + 'px');
 
-    root.style.setProperty('--position-x', layout.positionX);
-    root.style.setProperty('--position-y', layout.positionY);
-    root.style.setProperty('--margin-x', layout.marginX + 'px');
-    root.style.setProperty('--margin-y', layout.marginY + 'px');
-    root.style.setProperty('--width', layout.width + 'px');
+    root.style.setProperty('--position-x', layout.positionX !== undefined ? layout.positionX : 50);
+    root.style.setProperty('--position-y', layout.positionY !== undefined ? layout.positionY : 50);
+    const posX = layout.positionX !== undefined ? layout.positionX : 50;
+    const posY = layout.positionY !== undefined ? layout.positionY : 50;
+    root.style.setProperty('--anchor-x', layout.anchorX || (posX === 50 ? '-50%' : (posX < 50 ? '0%' : '-100%')));
+    root.style.setProperty('--anchor-y', layout.anchorY || (posY === 50 ? '-50%' : (posY < 50 ? '0%' : '-100%')));
+    root.style.setProperty('--margin-x', (layout.marginX || 0) + 'px');
+    root.style.setProperty('--margin-y', (layout.marginY || 0) + 'px');
+    root.style.setProperty('--width', (layout.width || 400) + 'px');
 
     root.style.setProperty('--anim-duration', animation.duration + 'ms');
     root.style.setProperty('--media-size', (image.size || 100) + 'px');

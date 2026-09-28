@@ -105,6 +105,10 @@
     root.style.setProperty('--list-width', (listConfig.layout?.width ?? 450) + 'px');
     root.style.setProperty('--list-position-x', listConfig.layout?.positionX ?? 50);
     root.style.setProperty('--list-position-y', listConfig.layout?.positionY ?? 50);
+    const posX = listConfig.layout?.positionX ?? 50;
+    const posY = listConfig.layout?.positionY ?? 50;
+    root.style.setProperty('--list-anchor-x', listConfig.layout?.anchorX || (posX === 50 ? '-50%' : (posX < 50 ? '0%' : '-100%')));
+    root.style.setProperty('--list-anchor-y', listConfig.layout?.anchorY || (posY === 50 ? '-50%' : (posY < 50 ? '0%' : '-100%')));
     root.style.setProperty('--list-margin-x', (listConfig.layout?.marginX ?? 0) + 'px');
     root.style.setProperty('--list-margin-y', (listConfig.layout?.marginY ?? 0) + 'px');
 

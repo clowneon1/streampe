@@ -48,6 +48,10 @@
     root.style.setProperty('--goal-width', goal.layout.width + 'px');
     root.style.setProperty('--goal-position-x', goal.layout.positionX);
     root.style.setProperty('--goal-position-y', goal.layout.positionY);
+    const posX = goal.layout.positionX !== undefined ? goal.layout.positionX : 50;
+    const posY = goal.layout.positionY !== undefined ? goal.layout.positionY : 50;
+    root.style.setProperty('--goal-anchor-x', goal.layout.anchorX || (posX === 50 ? '-50%' : (posX < 50 ? '0%' : '-100%')));
+    root.style.setProperty('--goal-anchor-y', goal.layout.anchorY || (posY === 50 ? '-50%' : (posY < 50 ? '0%' : '-100%')));
     root.style.setProperty('--goal-margin-x', goal.layout.marginX + 'px');
     root.style.setProperty('--goal-margin-y', goal.layout.marginY + 'px');
     root.style.setProperty('--goal-fill-effect', goal.style.effect || 'none');

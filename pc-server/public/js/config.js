@@ -1171,11 +1171,13 @@ document.addEventListener('DOMContentLoaded', () => {
         displayDuration: numVal('input-display-duration', template.animation.displayDuration)
       };
       const tplPreset = val('tpl-position-preset', template.layout.positionPreset);
-      const tplAnchor = (ConfigSchema.POSITION_PRESETS && ConfigSchema.POSITION_PRESETS[tplPreset]) || { x: 50, y: 50 };
+      const tplAnchor = (ConfigSchema.POSITION_PRESETS && ConfigSchema.POSITION_PRESETS[tplPreset]) || { x: 50, y: 50, anchorX: '-50%', anchorY: '-50%' };
       template.layout = Object.assign({}, template.layout, {
         positionPreset: tplPreset,
         positionX: tplAnchor.x,
         positionY: tplAnchor.y,
+        anchorX: tplAnchor.anchorX || '-50%',
+        anchorY: tplAnchor.anchorY || '-50%',
         width: numVal('tpl-layout-width', template.layout.width)
       });
       const prevTplCode = template.code || ConfigSchema.DEFAULT_CODE.alert;
