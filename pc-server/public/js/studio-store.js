@@ -249,8 +249,10 @@
 
   // Register Alpine store on 'alpine:init'
   document.addEventListener('alpine:init', () => {
-    Alpine.store('studio', createStudioStore());
-    console.log('[StudioStore] $store.studio registered in Alpine.');
+    const store = createStudioStore();
+    Alpine.store('studio', store);
+    store.init();
+    console.log('[StudioStore] $store.studio registered in Alpine and initialized.');
   });
 
 })(typeof window !== 'undefined' ? window : this);
