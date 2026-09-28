@@ -1257,7 +1257,11 @@
                       <option value="5">Top 5 Entries</option>
                       <option value="10">Top 10 Entries</option>
                       <option value="20">Top 20 Entries</option>
+                      <option value="custom">Custom Number...</option>
                     </select>
+                    <input type="number" id="input-list-max-custom" class="form-control" min="1" max="100"
+                      style="flex: 1; display: none;" placeholder="Max"
+                      x-model.number="$store.studio.activeList.limit" />
                   </div>
                 </div>
 

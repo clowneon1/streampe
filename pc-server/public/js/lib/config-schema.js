@@ -31,12 +31,10 @@
   align-items: center;
   width: 100%;
   background: rgba(19, 19, 21, calc(var(--bg-opacity, 85) / 100));
-  border-left: var(--border-width, 4px) solid var(--accent-color, #9146ff);
+  border-left: var(--border-width, 0px) solid var(--accent-color, #9146ff);
   border-radius: var(--border-radius, 8px);
   padding: var(--padding, 20px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(145, 70, 255, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, calc(0.6 * var(--bg-opacity, 85) / 100)), 0 0 25px rgba(145, 70, 255, calc(0.22 * var(--bg-opacity, 85) / 100));
   font-family: 'Inter', -apple-system, sans-serif;
 }
 
@@ -452,7 +450,7 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 4, padding: 20
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },

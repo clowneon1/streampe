@@ -417,8 +417,6 @@
           if (msg.type === 'SETTINGS_UPDATED') applySettings(msg.payload);
           else if (msg.type === 'config') applySettings(msg.config);
           else if (msg.type === 'payment_notification' || msg.type === 'notification') {
-            // If running inside dashboard live preview iframe, ignore broadcasted duplicate test alerts
-            if (isIframePreview && msg.simulated) return;
             triggerAlert(msg);
           }
         } catch (e) {

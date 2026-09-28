@@ -56,16 +56,15 @@ body {
       var(--bg-g, 19),
       var(--bg-b, 21),
       calc(var(--bg-opacity) / 100));
-  border-left: var(--border-width, 4px) solid var(--accent-color);
+  border-left: var(--border-width, 0px) solid var(--accent-color);
   border-radius: var(--border-radius);
   padding: var(--padding);
   color: var(--text-color);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 15px rgba(145, 70, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, calc(0.4 * var(--bg-opacity, 85) / 100)), 0 0 15px rgba(145, 70, 255, calc(0.2 * var(--bg-opacity, 85) / 100));
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: var(--text-align, center);
-  backdrop-filter: blur(8px);
   will-change: transform, opacity;
   width: 100%;
   pointer-events: auto;

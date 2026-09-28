@@ -141,7 +141,7 @@
       }
 
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${location.host}/ws`;
+      const wsUrl = `${protocol}//${location.host}/obs`;
 
       try {
         this.ws = new WebSocket(wsUrl);
