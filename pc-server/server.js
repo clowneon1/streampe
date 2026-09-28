@@ -2736,6 +2736,7 @@ app.get('/api/p2p/pairing', async (req, res) => {
     const payload = p2pManager.getPairingPayload();
     res.json({
       ok: true,
+      success: true,
       serverId: p2pManager.serverId,
       serverName: p2pManager.serverName,
       topicHex: p2pManager.topicHex,
@@ -2743,34 +2744,37 @@ app.get('/api/p2p/pairing', async (req, res) => {
       payload
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, success: false, error: err.message });
   }
 });
 
-app.post('/api/p2p/reset-topic', async (req, res) => {
+const handleResetTopic = async (req, res) => {
   try {
     const result = await p2pManager.resetTopic();
-    res.json({ ok: true, ...result });
+    res.json({ ok: true, success: true, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, success: false, error: err.message });
   }
-});
+};
+
+app.post('/api/p2p/reset-topic', handleResetTopic);
+app.post('/api/p2p/reset-key', handleResetTopic);
 
 app.get('/api/p2p/devices', (req, res) => {
   try {
     const devices = p2pManager.getPairedDevices();
-    res.json({ ok: true, devices });
+    res.json({ ok: true, success: true, devices });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, success: false, error: err.message });
   }
 });
 
 app.delete('/api/p2p/devices/:id', (req, res) => {
   try {
     const success = p2pManager.revokeDevice(req.params.id);
-    res.json({ ok: true, revoked: success });
+    res.json({ ok: true, success: true, revoked: success });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, success: false, error: err.message });
   }
 });
 
@@ -2878,7 +2882,7 @@ app.get('/api/network-info', (req, res) => {
     mobileWsUrl: `ws://${primaryIp}:${port}/android`,
     configUrl: `http://${primaryIp}:${port}/config`,
     interfaces,
-    androidClientsCount: getActiveWsCount(androidClients),
+    androidClientsCount: getActiveWsCount(androidClients) + (typeof p2pManager !== 'undefined' && p2pManager ? p2pManager.getActivePeerCount() : 0),
     obsClientsCount: getActiveWsCount(obsClients),
     serverRunning: isServerListening
   });

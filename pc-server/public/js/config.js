@@ -1994,6 +1994,186 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ── Hyperswarm P2P Device Synchronization ───────────────────
+  let cachedP2PPairing = null;
+  let cachedP2PDevices = [];
+
+  async function refreshP2PDevicesTab() {
+    await Promise.all([
+      fetchP2PPairingInfo(),
+      fetchP2PDevices()
+    ]);
+  }
+
+  async function fetchP2PPairingInfo() {
+    try {
+      const res = await fetch('/api/p2p/pairing');
+      const data = await res.json();
+      if (data.ok || data.success) {
+        cachedP2PPairing = data;
+        renderP2PPairingUI(data);
+      }
+    } catch (err) {
+      console.warn('[P2P] Failed to fetch pairing info:', err.message);
+    }
+  }
+
+  function renderP2PPairingUI(data) {
+    if (!data) return;
+    const qrImg = el('p2p-pairing-qr');
+    const srvName = el('p2p-server-name');
+    const srvId = el('p2p-server-id');
+    const topicHash = el('p2p-topic-hash');
+
+    if (qrImg && data.qrDataUrl) {
+      qrImg.src = data.qrDataUrl;
+    }
+    if (srvName) srvName.textContent = data.serverName || 'Stream Studio PC';
+    if (srvId) srvId.textContent = data.serverId || '-';
+    if (topicHash && data.topicHex) {
+      topicHash.textContent = `${data.topicHex.substring(0, 12)}...${data.topicHex.substring(data.topicHex.length - 6)}`;
+      topicHash.title = data.topicHex;
+    }
+  }
+
+  async function fetchP2PDevices() {
+    try {
+      const res = await fetch('/api/p2p/devices');
+      const data = await res.json();
+      if ((data.ok || data.success) && Array.isArray(data.devices)) {
+        cachedP2PDevices = data.devices;
+        renderP2PDevicesTable(data.devices);
+      }
+    } catch (err) {
+      console.warn('[P2P] Failed to fetch paired devices:', err.message);
+    }
+  }
+
+  function renderP2PDevicesTable(devices) {
+    const tbody = el('p2p-devices-table-body');
+    const badge = el('p2p-devices-badge');
+    if (!tbody) return;
+
+    const onlineCount = devices.filter(d => d.online).length;
+    if (badge) {
+      badge.textContent = `${onlineCount} Online / ${devices.length} Total`;
+      badge.style.color = onlineCount > 0 ? '#00e676' : 'var(--text-muted)';
+    }
+
+    if (!devices || devices.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="5" style="padding: 32px 12px; text-align: center; color: var(--text-muted);">
+            <i data-lucide="smartphone-nfc" style="width: 32px; height: 32px; margin-bottom: 8px; opacity: 0.5; display: inline-block;"></i>
+            <div>No companion devices paired yet.</div>
+            <div style="font-size: 11.5px; margin-top: 4px;">Scan the QR code above with the StreamPe Android companion app.</div>
+          </td>
+        </tr>
+      `;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    tbody.innerHTML = devices.map(device => {
+      const pairedDate = device.pairedAt ? new Date(device.pairedAt).toLocaleString() : '—';
+      const statusHtml = device.online
+        ? `<span style="display:inline-flex; align-items:center; gap:6px; color:#00e676; font-weight:600;"><span style="width:8px; height:8px; border-radius:50%; background:#00e676; box-shadow:0 0 6px #00e676; display:inline-block;"></span> Online</span>`
+        : `<span style="display:inline-flex; align-items:center; gap:6px; color:var(--text-muted);"><span style="width:8px; height:8px; border-radius:50%; background:#64748b; display:inline-block;"></span> Offline</span>`;
+
+      return `
+        <tr style="border-bottom: 1px solid var(--border);">
+          <td style="padding: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-primary);">
+              <i data-lucide="smartphone" style="width: 16px; height: 16px; color: var(--accent);"></i>
+              ${TemplateEngine.escapeHtml(device.name || 'Android Companion')}
+            </div>
+          </td>
+          <td style="padding: 12px;">
+            <code style="font-size: 11px; color: var(--text-muted); background: var(--surface-3, rgba(255,255,255,0.05)); padding: 2px 6px; border-radius: 4px;">${TemplateEngine.escapeHtml(device.id)}</code>
+          </td>
+          <td style="padding: 12px; color: var(--text-muted); font-size: 12px;">
+            ${TemplateEngine.escapeHtml(pairedDate)}
+          </td>
+          <td style="padding: 12px;">
+            ${statusHtml}
+          </td>
+          <td style="padding: 12px; text-align: right;">
+            <button class="btn btn-outline btn-revoke-device" data-device-id="${TemplateEngine.escapeHtml(device.id)}" data-device-name="${TemplateEngine.escapeHtml(device.name || 'Device')}" style="font-size: 11.5px; padding: 4px 10px; color: var(--danger); border-color: rgba(255, 82, 82, 0.3);" title="Disconnect and revoke device">
+              <i data-lucide="trash-2"></i> Revoke
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    // Attach revoke handlers
+    tbody.querySelectorAll('.btn-revoke-device').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const deviceId = btn.dataset.deviceId;
+        const deviceName = btn.dataset.deviceName;
+        const confirmed = await AppModal.show({
+          title: 'Revoke Device Access?',
+          message: `Are you sure you want to disconnect and revoke pairing permissions for "${deviceName}" (${deviceId})? This device will be instantly blocked from sending notifications.`,
+          confirmText: 'Revoke Access',
+          cancelText: 'Cancel'
+        });
+
+        if (confirmed) {
+          try {
+            const res = await fetch(`/api/p2p/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (data.ok || data.success) {
+              showToast(`<i data-lucide="trash-2"></i> Device "${deviceName}" revoked successfully!`, 'success');
+              await fetchP2PDevices();
+            } else {
+              showToast('<i data-lucide="alert-triangle"></i> Failed to revoke device: ' + (data.error || 'Unknown error'), 'error');
+            }
+          } catch (err) {
+            showToast('<i data-lucide="alert-triangle"></i> Network error revoking device: ' + err.message, 'error');
+          }
+        }
+      });
+    });
+
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function setupP2PListeners() {
+    on('btn-refresh-p2p-devices', 'click', () => {
+      showToast('<i data-lucide="rotate-cw"></i> Refreshing paired devices...');
+      refreshP2PDevicesTab();
+    });
+
+    on('top-p2p-badge', 'click', () => {
+      const devTabBtn = document.querySelector('.tab-btn[data-tab="devices"]');
+      if (devTabBtn) devTabBtn.click();
+    });
+
+    on('btn-reset-p2p-topic', 'click', async () => {
+      const confirmed = await AppModal.show({
+        title: 'Reset P2P Pairing Secret Key?',
+        message: 'Regenerating the secret topic key will invalidate all existing pairing credentials. Currently connected companion phones will be disconnected until they scan the new QR code. Proceed?',
+        confirmText: 'Reset Secret Key',
+        cancelText: 'Cancel'
+      });
+
+      if (confirmed) {
+        try {
+          const res = await fetch('/api/p2p/reset-key', { method: 'POST' });
+          const data = await res.json();
+          if (data.ok || data.success) {
+            showToast('<i data-lucide="check"></i> New P2P secret key & QR code generated!', 'success');
+            await refreshP2PDevicesTab();
+          } else {
+            showToast('<i data-lucide="alert-triangle"></i> Key reset failed: ' + (data.error || 'Unknown error'), 'error');
+          }
+        } catch (err) {
+          showToast('<i data-lucide="alert-triangle"></i> Error resetting key: ' + err.message, 'error');
+        }
+      }
+    });
+  }
+
   // ── Wiring ───────────────────────────────────────────────────
   const TAB_PREVIEW_URLS = {
     goal: '/overlay/goal',
@@ -2024,10 +2204,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const resizer = el('panel-resizer');
         const actionBar = document.querySelector('.action-bar');
 
-        if (tab === 'earnings' || tab === 'server-logs' || tab === 'updates') {
+        if (tab === 'earnings' || tab === 'server-logs' || tab === 'updates' || tab === 'devices') {
           if (tab === 'earnings') refreshEarningsAnalytics();
           if (tab === 'server-logs') fetchLiveLogs();
           if (tab === 'updates') refreshUpdatesTab();
+          if (tab === 'devices') refreshP2PDevicesTab();
           if (previewPanel) previewPanel.style.display = 'none';
           if (resizer) resizer.style.display = 'none';
           if (actionBar) actionBar.style.display = 'none';
@@ -3282,16 +3463,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function setupNetworkAndSystem() {
     fetchNetworkInfo();
     setInterval(fetchNetworkInfo, 5000);
-
-    on('btn-copy-ip', 'click', (e) => {
-      const ipText = cachedNetworkInfo ? `${cachedNetworkInfo.primaryIp}:${cachedNetworkInfo.port}` : (el('net-ip-display') ? el('net-ip-display').textContent : '');
-      if (ipText) {
-        copyToClipboard(ipText, e.currentTarget);
-        showToast('<i data-lucide="copy"></i> Copied Mobile IP: ' + ipText);
-      } else {
-        showToast('<i data-lucide="alert-triangle"></i> No IP available yet');
-      }
-    });
 
     on('btn-fix-firewall', 'click', async () => {
       try {
@@ -4761,6 +4932,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupPanelResizer();
     attachInputListeners();
     setupUpdateListeners();
+    setupP2PListeners();
 
     let activeProf = 'Default';
     try {

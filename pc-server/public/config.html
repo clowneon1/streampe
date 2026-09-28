@@ -114,6 +114,9 @@
         <button class="tab-btn" data-tab="test-panel">
           <span class="icon"><i data-lucide="send"></i></span> Test Alerts
         </button>
+        <button class="tab-btn" data-tab="devices">
+          <span class="icon"><i data-lucide="smartphone"></i></span> Paired Devices
+        </button>
         <button class="tab-btn" data-tab="server-logs">
           <span class="icon"><i data-lucide="clipboard-list"></i></span> Logs
         </button>
@@ -221,21 +224,18 @@
 
         <!-- Top Status & Network Header -->
         <div class="top-network-bar">
-          <div class="top-ip-container">
+          <div class="top-ip-container" style="cursor: pointer;" id="top-p2p-badge" title="Click to view Paired Devices & QR Code">
             <div class="top-ip-label">
-              <i data-lucide="smartphone" style="width: 14px; height: 14px; color: var(--accent);"></i>
-              <span>Mobile IP:</span>
+              <i data-lucide="radio" style="width: 14px; height: 14px; color: var(--accent);"></i>
+              <span>P2P Sync:</span>
             </div>
-            <code id="net-ip-display" class="top-ip-code">Detecting IP...</code>
-            <button class="btn-copy-icon" type="button" id="btn-copy-ip" title="Copy Mobile Connection IP">
-              <i data-lucide="copy" style="width: 13px; height: 13px;"></i>
-            </button>
+            <code id="net-ip-display" class="top-ip-code" style="color: #00e676;">DHT Active</code>
           </div>
           <div class="top-device-pills">
             <div class="device-status-pill">
               <span id="dot-android-status"
                 style="width: 7px; height: 7px; border-radius: 50%; background: #ffab00; display: inline-block;"></span>
-              <span>Android: <strong id="lbl-android-status">Checking...</strong></span>
+              <span>Companion: <strong id="lbl-android-status">Checking...</strong></span>
             </div>
             <div class="device-status-pill">
               <span id="dot-obs-status"
@@ -2428,6 +2428,101 @@
           <div id="live-logs-terminal" class="box-expandable"
             style="background: #030712; color: #f1f5f9; font-family: 'Fira Code', 'Consolas', monospace; font-size: 11.5px; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border); overflow-y: auto; white-space: pre-wrap; margin: 0; line-height: 1.5; min-height: 480px; height: calc(100vh - 280px); max-height: 1200px;">
             <div style="color: #64748b;">Loading server logs...</div>
+          </div>
+        </div>
+
+        <!-- ── TAB: Paired Devices (Hyperswarm P2P) ────────────────────────── -->
+        <div class="tab-content" id="tab-devices">
+          <div class="section-title"
+            style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+            <div>
+              <h2
+                style="margin: 0; font-size: 20px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; gap: 10px;">
+                <i data-lucide="smartphone" style="color: var(--accent); width: 22px; height: 22px;"></i> Paired Companion Devices
+              </h2>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center;">
+              <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(0, 230, 118, 0.1); border: 1px solid rgba(0, 230, 118, 0.3); color: #00e676; font-size: 12px; font-weight: 600;">
+                <span style="width: 7px; height: 7px; border-radius: 50%; background: #00e676; box-shadow: 0 0 6px #00e676; display: inline-block;"></span>
+                DHT Swarm Active
+              </div>
+              <button class="btn btn-secondary" id="btn-refresh-p2p-devices" type="button"
+                style="font-size: 12px; padding: 7px 14px;">
+                <i data-lucide="rotate-cw"></i> Refresh
+              </button>
+            </div>
+          </div>
+
+          <!-- Pairing QR Card -->
+          <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto;">
+            <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px; color: var(--text-primary);">
+              Scan QR Code to Pair Phone
+            </div>
+            <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 18px;">
+              Open StreamPe on your phone and scan to connect
+            </div>
+
+            <!-- QR Image Container (Crisp White Canvas for Universal Scanning) -->
+            <div id="p2p-qr-container" style="background: #ffffff; padding: 14px; border-radius: var(--radius-md); box-shadow: 0 6px 20px rgba(0,0,0,0.35); margin-bottom: 18px; min-width: 228px; min-height: 228px; display: flex; align-items: center; justify-content: center;">
+              <img id="p2p-pairing-qr" src="" alt="Pairing QR Code" style="width: 200px; height: 200px; display: block;" />
+            </div>
+
+            <!-- Topic & Node Info -->
+            <div style="width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 16px; text-align: left; font-size: 12px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span style="color: var(--text-muted);">Server Name:</span>
+                <strong id="p2p-server-name" style="color: var(--text-primary);">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span style="color: var(--text-muted);">Server ID:</span>
+                <code id="p2p-server-id" style="color: var(--accent); font-size: 11px;">-</code>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-muted);">DHT Topic:</span>
+                <code id="p2p-topic-hash" style="color: #38bdf8; font-size: 11px;">-</code>
+              </div>
+            </div>
+
+            <!-- Reset Key Button -->
+            <button class="btn btn-outline" id="btn-reset-p2p-topic" type="button"
+              style="font-size: 12px; padding: 8px 16px; width: 100%; border-color: rgba(255, 171, 0, 0.4); color: #ffab00;"
+              title="Generates a new cryptographic secret. Existing paired devices will need to scan again.">
+              <i data-lucide="refresh-cw"></i> Reset / Regenerate Pairing Key
+            </button>
+          </div>
+
+          <!-- Bottom: Paired Devices List -->
+          <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
+              <div style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                <i data-lucide="list"></i> Paired Companion Devices
+                <span id="p2p-devices-badge" class="preview-badge" style="font-size: 11px;">0 Active</span>
+              </div>
+            </div>
+
+            <!-- Devices Table Container -->
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <th style="padding: 10px 12px;">Device</th>
+                    <th style="padding: 10px 12px;">Device ID</th>
+                    <th style="padding: 10px 12px;">Paired Date</th>
+                    <th style="padding: 10px 12px;">Status</th>
+                    <th style="padding: 10px 12px; text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="p2p-devices-table-body">
+                  <tr>
+                    <td colspan="5" style="padding: 32px 12px; text-align: center; color: var(--text-muted);">
+                      <i data-lucide="smartphone-nfc" style="width: 32px; height: 32px; margin-bottom: 8px; opacity: 0.5; display: inline-block;"></i>
+                      <div>No companion devices paired yet.</div>
+                      <div style="font-size: 11.5px; margin-top: 4px;">Scan the QR code above with the StreamPe Android companion app.</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 

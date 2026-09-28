@@ -140,13 +140,13 @@ class P2PManager {
   async getPairingQRCode(type = 'dataurl') {
     const rawPayload = this.getPairingPayload();
     if (type === 'svg') {
-      return await QRCode.toString(rawPayload, { type: 'svg', margin: 2, color: { dark: '#00e5ff', light: '#0a0e17' } });
+      return await QRCode.toString(rawPayload, { type: 'svg', margin: 2, color: { dark: '#000000', light: '#ffffff' } });
     }
     return await QRCode.toDataURL(rawPayload, {
       errorCorrectionLevel: 'M',
       margin: 2,
       scale: 6,
-      color: { dark: '#ffffff', light: '#06080d' }
+      color: { dark: '#000000', light: '#ffffff' }
     });
   }
 
@@ -362,6 +362,10 @@ class P2PManager {
       lastSeen: c.lastSeen,
       online: this.activeSockets.has(c.id)
     }));
+  }
+
+  getActivePeerCount() {
+    return this.activeSockets.size;
   }
 }
 
