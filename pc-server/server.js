@@ -8,10 +8,8 @@ const os = require('os');
 const child_process = require('child_process');
 const { exec } = child_process;
 const crypto = require('crypto');
-const dgram = require('dgram');
 const winston = require('winston');
 require('winston-daily-rotate-file');
-const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
@@ -21,8 +19,6 @@ const {
   APP_VERSION,
   DEFAULT_PORT,
   FALLBACK_PORTS,
-  UDP_DISCOVERY_PORT,
-  MDNS_SERVICE_TYPE,
   MAX_REDOS_INPUT_LENGTH,
   NETWORK_CHANGE_CHECK_INTERVAL_MS,
   ANDROID_HEARTBEAT_INTERVAL_MS,
@@ -1814,19 +1810,9 @@ app.get('/app', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'app.html')));
 app.get('/config', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'config.html')));
 app.get('/preview', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'preview.html')));
 app.get('/overlay/alerts', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
-app.get('/overlay/alert', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
 app.get('/overlay/goal', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'goal.html')));
 app.get('/overlay/list', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
-app.get('/overlay/lists', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
-app.get('/overlay/leaderboard', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
-app.get('/overlay/recent', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
 app.get('/overlay/cycling-widget', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'cycling-widget.html')));
-app.get('/overlay', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
-app.get('/alerts', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
-app.get('/alert', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
-app.get('/goal', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'goal.html')));
-app.get('/leaderboard', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
-app.get('/list', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
 
 app.get('/api/payment-rules', (req, res) => res.json(paymentRulesStore));
 
@@ -2729,7 +2715,7 @@ app.post('/api/config', (req, res) => {
   res.json({ ok: true, config: alertSettings });
 });
 
-// ── Hyperswarm P2P REST Endpoints ─────────────────────────────────────
+// ── Zero-Knowledge Dual-Route P2P REST Endpoints ──────────────────────
 app.get('/api/p2p/pairing', async (req, res) => {
   try {
     const qrDataUrl = await p2pManager.getPairingQRCode('dataurl');
@@ -2750,6 +2736,15 @@ app.get('/api/p2p/pairing', async (req, res) => {
 
 const handleResetTopic = async (req, res) => {
   try {
+    // Notify and disconnect all currently connected companion phones over local WebSocket
+    androidClients.forEach(client => {
+      try {
+        client.send(JSON.stringify({ type: 'REVOKED', reason: 'PAIRING_KEY_RESET' }));
+        client.close(4001, 'Pairing Key Reset');
+      } catch (_) {}
+    });
+    androidClients.clear();
+
     const result = await p2pManager.resetTopic();
     res.json({ ok: true, success: true, ...result });
   } catch (err) {
@@ -2771,7 +2766,17 @@ app.get('/api/p2p/devices', (req, res) => {
 
 app.delete('/api/p2p/devices/:id', (req, res) => {
   try {
-    const success = p2pManager.revokeDevice(req.params.id);
+    const deviceId = req.params.id;
+    const success = p2pManager.revokeDevice(deviceId);
+    androidClients.forEach(client => {
+      if (client.deviceId === deviceId) {
+        try {
+          client.send(JSON.stringify({ type: 'REVOKED', reason: 'DEVICE_REMOVED_BY_HOST' }));
+          client.close(4001, 'Device Revoked');
+        } catch (_) {}
+        androidClients.delete(client);
+      }
+    });
     res.json({ ok: true, success: true, revoked: success });
   } catch (err) {
     res.status(500).json({ ok: false, success: false, error: err.message });
@@ -2875,6 +2880,12 @@ app.get('/api/network-info', (req, res) => {
   const interfaces = getLocalIpAddresses();
   const primaryIp = getPrimaryIp();
   const port = server.address() ? server.address().port : (process.env.PORT || 2907);
+  const activePairedCount = (typeof p2pManager !== 'undefined' && p2pManager)
+    ? p2pManager.getPairedDevices().filter(d => d.online).length
+    : 0;
+  const directWsCount = getActiveWsCount(androidClients);
+  const totalAndroidCount = Math.max(directWsCount, activePairedCount);
+
   res.json({
     primaryIp,
     port,
@@ -2882,7 +2893,7 @@ app.get('/api/network-info', (req, res) => {
     mobileWsUrl: `ws://${primaryIp}:${port}/android`,
     configUrl: `http://${primaryIp}:${port}/config`,
     interfaces,
-    androidClientsCount: getActiveWsCount(androidClients) + (typeof p2pManager !== 'undefined' && p2pManager ? p2pManager.getActivePeerCount() : 0),
+    androidClientsCount: totalAndroidCount,
     obsClientsCount: getActiveWsCount(obsClients),
     serverRunning: isServerListening
   });
@@ -3243,6 +3254,7 @@ function handleIncomingPaymentNotification(notification) {
 
 // Instantiate P2P DHT Manager
 const p2pManager = new P2PManager({
+  baseDir: writableBaseDir,
   serverName: os.hostname() || 'StreamPe Server',
   onPaymentNotification: (notif) => {
     handleIncomingPaymentNotification(notif);
@@ -3278,8 +3290,38 @@ wss.on('connection', (ws, req) => {
     ws.on('message', (data) => {
       try {
         const raw = data.toString();
-        const notification = JSON.parse(raw);
-        handleIncomingPaymentNotification(notification);
+        const msg = JSON.parse(raw);
+        if (msg.clientDeviceId) {
+          if (typeof p2pManager !== 'undefined' && p2pManager && p2pManager.isDeviceRevoked(msg.clientDeviceId)) {
+            log.warn('WS', `Rejected message from revoked device: ${msg.clientDeviceId}`);
+            try {
+              ws.send(JSON.stringify({ type: 'REVOKED', reason: 'DEVICE_REMOVED_BY_HOST' }));
+              ws.close(4001, 'Device Revoked');
+            } catch (_) {}
+            androidClients.delete(ws);
+            return;
+          }
+          ws.deviceId = msg.clientDeviceId;
+          if (typeof p2pManager !== 'undefined' && p2pManager) {
+            p2pManager.recordDeviceActivity(msg.clientDeviceId, msg.clientDeviceName);
+          }
+        }
+        if (msg.type === 'ping' || msg.type === 'IDENT' || msg.type === 'HANDSHAKE_REQ') {
+          if (msg.type === 'ping') {
+            try { ws.send(JSON.stringify({ type: 'pong', timestamp: Date.now() })); } catch (_) {}
+          } else if (msg.type === 'IDENT' || msg.type === 'HANDSHAKE_REQ') {
+            try {
+              ws.send(JSON.stringify({
+                type: 'HANDSHAKE_RES',
+                status: 'ACCEPTED',
+                serverId: p2pManager ? p2pManager.serverId : '',
+                serverName: p2pManager ? p2pManager.serverName : ''
+              }));
+            } catch (_) {}
+          }
+          return;
+        }
+        handleIncomingPaymentNotification(msg);
       } catch (e) {
         log.error('WS', 'Parse error: ' + e.message);
       }
@@ -3292,6 +3334,12 @@ wss.on('connection', (ws, req) => {
 
     ws.on('close', () => {
       androidClients.delete(ws);
+      if (ws.deviceId && typeof p2pManager !== 'undefined' && p2pManager) {
+        const client = p2pManager.pairedClients.find(c => c.id === ws.deviceId);
+        if (client && !p2pManager.activeSockets.has(ws.deviceId)) {
+          client.lastSeen = Date.now();
+        }
+      }
       log.info('WS', `Android disconnected (${getActiveWsCount(androidClients)} active)`);
     });
 
@@ -3350,6 +3398,12 @@ wss.on('error', () => { });
 
 // ── Health Check Route ────────────────────────────────────────────────
 app.get('/health', (req, res) => {
+  const activePairedCount = (typeof p2pManager !== 'undefined' && p2pManager)
+    ? p2pManager.getPairedDevices().filter(d => d.online).length
+    : 0;
+  const directWsCount = getActiveWsCount(androidClients);
+  const totalAndroidCount = Math.max(directWsCount, activePairedCount);
+
   res.json({
     status: 'ok',
     app: 'StreamPe',
@@ -3359,7 +3413,7 @@ app.get('/health', (req, res) => {
     sessionToken: SESSION_TOKEN,
     primaryIp: getPrimaryIp(),
     wsPath: '/android',
-    androidClients: getActiveWsCount(androidClients),
+    androidClients: totalAndroidCount,
     obsClients: getActiveWsCount(obsClients)
   });
 });
@@ -3368,64 +3422,6 @@ app.get('/health', (req, res) => {
 const PREFERRED_PORT = parseInt(process.env.PORT || String(DEFAULT_PORT), 10);
 const SESSION_TOKEN = process.env.STREAMPE_SESSION_TOKEN || (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15));
 let activeServerPort = PREFERRED_PORT;
-
-// ── mDNS Auto-Discovery & UDP Direct Broadcast ─────────────────────────
-let bonjourInstance = null;
-let publishedService = null;
-let udpSocket = null;
-
-function startUdpBroadcastListener() {
-  try {
-    if (udpSocket) {
-      try { udpSocket.close(); } catch (_) { }
-    }
-    udpSocket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-    udpSocket.on('message', (msg, rinfo) => {
-      const text = msg.toString().trim();
-      if (text.includes('STREAMPE_DISCOVER')) {
-        const reply = JSON.stringify({
-          type: 'STREAMPE_RESPONSE',
-          app: 'StreamPe',
-          version: APP_VERSION,
-          hostname: os.hostname(),
-          port: activeServerPort,
-          primaryIp: getPrimaryIp()
-        });
-        udpSocket.send(reply, 0, reply.length, rinfo.port, rinfo.address, () => { });
-      }
-    });
-    udpSocket.on('error', (err) => {
-      log.warn('UDP', `UDP Direct Broadcast notice: ${err.message}`);
-    });
-    udpSocket.bind(UDP_DISCOVERY_PORT, () => {
-      log.info('UDP', `UDP Direct Subnet Discovery listener active on port ${UDP_DISCOVERY_PORT}`);
-    });
-  } catch (e) {
-    log.warn('UDP', `Failed to start UDP discovery listener: ${e.message}`);
-  }
-}
-
-function stopUdpBroadcastListener() {
-  if (udpSocket) {
-    try { udpSocket.close(); } catch (_) { }
-    udpSocket = null;
-  }
-}
-
-function ensureWindowsFirewallMdnsRule() {
-  if (os.platform() !== 'win32') return;
-  try {
-    const cmd = 'netsh advfirewall firewall show rule name="StreamPe mDNS (UDP 5353)"';
-    child_process.exec(cmd, (err, stdout) => {
-      if (err || !stdout || !stdout.includes('StreamPe mDNS')) {
-        const addCmd = 'netsh advfirewall firewall add rule name="StreamPe mDNS (UDP 5353)" dir=in action=allow protocol=UDP localport=5353';
-        child_process.exec(addCmd, (addErr) => {
-          if (!addErr) log.info('Firewall', 'Added Windows Defender Firewall rule for mDNS (UDP 5353)');
-        });
-      }
-    });
-  } catch (_) { }
-}
 
 function saveActiveInstanceMetadata(port, token) {
   try {
@@ -3449,10 +3445,9 @@ function startNetworkChangeListener() {
   setInterval(() => {
     const currentIp = getPrimaryIp();
     if (currentIp !== lastPrimaryIp && currentIp !== '127.0.0.1') {
-      log.info('Network', `🌐 Primary IP changed: ${lastPrimaryIp} ➔ ${currentIp}. Re-broadcasting mDNS and updating metadata.`);
+      log.info('Network', `🌐 Primary IP changed: ${lastPrimaryIp} ➔ ${currentIp}. Updating metadata & notifying active clients.`);
       lastPrimaryIp = currentIp;
       if (activeServerPort) {
-        startMdnsDiscovery(activeServerPort);
         saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
         const payload = JSON.stringify({ type: 'network_changed', primaryIp: currentIp });
         androidClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
@@ -3461,75 +3456,6 @@ function startNetworkChangeListener() {
     }
   }, 10000);
 }
-
-function startMdnsDiscovery(port, retryCount = 0) {
-  try {
-    if (!bonjourInstance) {
-      bonjourInstance = new Bonjour();
-      if (bonjourInstance._server && typeof bonjourInstance._server.on === 'function') {
-        bonjourInstance._server.on('error', () => { });
-      }
-    }
-    const hostName = os.hostname() || 'Streamer-PC';
-    let serviceName = `StreamPe - ${hostName}`;
-    if (port !== PREFERRED_PORT || retryCount > 0) {
-      const instanceIdx = FALLBACK_PORTS.indexOf(port);
-      const displayNum = instanceIdx > 0 ? instanceIdx : (retryCount > 0 ? retryCount : 1);
-      serviceName += ` (${displayNum})`;
-    }
-
-    if (publishedService) {
-      try { publishedService.destroy(); } catch (_) { }
-    }
-
-    publishedService = bonjourInstance.publish({
-      name: serviceName,
-      type: 'streampe',
-      protocol: 'tcp',
-      port: port,
-      probe: false,
-      txt: {
-        version: APP_VERSION,
-        server: 'streampe',
-        hostname: hostName,
-        os: os.platform(),
-        wsPath: '/android',
-        sessionRequired: 'true'
-      }
-    });
-
-    publishedService.on('up', () => {
-      log.info('mDNS', `Auto-Discovery active: _streampe._tcp.local on port ${port} ("${serviceName}")`);
-    });
-
-    publishedService.on('error', (err) => {
-      log.warn('mDNS', `Auto-Discovery notice for "${serviceName}": ${err.message}`);
-      if (err.message && err.message.includes('already in use') && retryCount < 5) {
-        try { if (publishedService) publishedService.destroy(); } catch (_) { }
-        setTimeout(() => startMdnsDiscovery(port, retryCount + 1), 300);
-      }
-    });
-  } catch (e) {
-    log.warn('mDNS', `Failed to initialize mDNS auto-discovery: ${e.message}`);
-  }
-}
-
-function stopMdnsDiscovery() {
-  if (publishedService) {
-    try { publishedService.destroy(); } catch (_) { }
-    publishedService = null;
-  }
-  if (bonjourInstance) {
-    try {
-      bonjourInstance.unpublishAll();
-      bonjourInstance.destroy();
-    } catch (_) { }
-    bonjourInstance = null;
-    log.info('mDNS', 'Auto-Discovery service closed cleanly');
-  }
-}
-
-process.on('exit', () => stopMdnsDiscovery());
 
 if (process.platform === 'win32' && process.stdin && process.stdin.isTTY) {
   try {
@@ -3545,18 +3471,15 @@ if (process.platform === 'win32' && process.stdin && process.stdin.isTTY) {
 }
 
 process.on('SIGINT', () => {
-  stopMdnsDiscovery();
   setTimeout(() => process.exit(0), 50);
 });
 
 process.on('SIGTERM', () => {
-  stopMdnsDiscovery();
   setTimeout(() => process.exit(0), 50);
 });
 
 // Nodemon graceful restart handler
 process.once('SIGUSR2', () => {
-  stopMdnsDiscovery();
   setTimeout(() => {
     process.kill(process.pid, 'SIGUSR2');
   }, 50);
@@ -3576,21 +3499,20 @@ function startServer(portIdx = 0) {
     }
 
     saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
-    ensureWindowsFirewallMdnsRule();
+    ensureWindowsFirewallRule();
     autoSyncWindowsStartupPath();
-    startMdnsDiscovery(activeServerPort);
-    startUdpBroadcastListener();
     startNetworkChangeListener();
 
-    // Start Hyperswarm DHT P2P Engine
-    p2pManager.start().catch(err => log.error('P2P', 'Failed to start Hyperswarm P2P: ' + err.message));
+    // Start Zero-Knowledge Dual-Route P2P Engine
+    p2pManager.serverPort = activeServerPort;
+    p2pManager.start().catch(err => log.error('P2P', 'Failed to start Zero-Knowledge P2P: ' + err.message));
 
     const primaryIp = getPrimaryIp();
     const ips = getLocalIpAddresses();
     log.info('Server', `\n🚀 StreamPe PC Server Running!`);
     log.info('Server', `   -------------------------------------------------`);
-    log.info('Server', `   📱 Mobile App Connection IP: http://${primaryIp}:${activeServerPort}`);
-    log.info('Server', `   🔍 mDNS Auto-Discovery:      _streampe._tcp (Port ${activeServerPort})`);
+    log.info('Server', `   📱 Zero-Knowledge Relay:    spe_${p2pManager.topicHex.slice(0, 16)}...`);
+    log.info('Server', `   📱 Direct LAN Endpoint:     http://${primaryIp}:${activeServerPort}`);
     ips.forEach(ip => log.info('Server', `      Network Adapter [${ip.name}]: ${ip.address}`));
     log.info('Server', `   🖥️ OBS Config Dashboard:   http://${primaryIp}:${activeServerPort}/config`);
     log.info('Server', `   📡 OBS Alert Overlay:       http://${primaryIp}:${activeServerPort}/overlay/alerts`);

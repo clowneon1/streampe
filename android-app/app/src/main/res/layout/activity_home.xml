@@ -45,12 +45,12 @@
                     android:textStyle="bold"
                     android:textColor="@color/textMain" />
 
-                <!-- Red/Green Connection Light Dot -->
+                <!-- Red/Green Connection Light Circular Dot -->
                 <View
                     android:id="@+id/dotStatus"
-                    android:layout_width="7dp"
-                    android:layout_height="7dp"
-                    android:background="@color/danger"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/dot_circle"
                     android:layout_marginStart="8dp" />
             </LinearLayout>
 

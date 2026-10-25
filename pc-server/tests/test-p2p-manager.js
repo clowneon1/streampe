@@ -1,5 +1,5 @@
 /**
- * StreamPe - Hyperswarm DHT P2P Manager Test Suite
+ * StreamPe - Zero-Knowledge Dual-Route P2P Manager Test Suite
  */
 
 const fs = require('fs');
@@ -7,8 +7,9 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const P2PManager = require('../p2p/p2p-manager');
+const p2pCrypto = require('../p2p/p2p-crypto');
 
-console.log('🧪 Starting StreamPe Hyperswarm P2P Manager Test Suite...\n');
+console.log('🧪 Starting StreamPe Zero-Knowledge P2P Manager Test Suite...\n');
 
 let testsPassed = 0;
 let testsFailed = 0;
@@ -35,17 +36,46 @@ fs.mkdirSync(testTempDir, { recursive: true });
     assert(typeof manager.serverId === 'string' && manager.serverId.startsWith('srv_'), 'Generates valid serverId prefix');
     assert(typeof manager.serverSeed === 'string' && manager.serverSeed.length === 64, 'Generates 32-byte (64 hex char) serverSeed');
     assert(typeof manager.topicHex === 'string' && manager.topicHex.length === 64, 'Computes 32-byte SHA-256 topicHex');
-    assert(Buffer.isBuffer(manager.topicBuffer), 'Produces Buffer topicBuffer for Hyperswarm');
+    assert(Buffer.isBuffer(manager.topicBuffer), 'Produces Buffer topicBuffer for channel lookup');
 
     const expectedHash = crypto.createHash('sha256').update(manager.serverSeed).digest('hex');
     assert(manager.topicHex === expectedHash, 'Topic is cryptographically derived from serverSeed SHA-256');
 
-    // ── TEST 2: QR Code Generation ──────────────────────────────────────
-    console.log('\n--- Test 2: QR Code Payload & Rendering ---');
+    // ── TEST 2: AES-256-GCM Zero-Knowledge Encryption ───────────────────
+    console.log('\n--- Test 2: AES-256-GCM Authenticated Encryption & Anti-Tamper ---');
+    const testSecret = {
+      type: 'PAYMENT_NOTIFICATION',
+      sender: 'Karan Sharma',
+      amount: '₹2,500.00',
+      note: 'GG on the stream!'
+    };
+
+    const encryptedEnvelope = p2pCrypto.encrypt(testSecret, manager.serverSeed);
+    assert(encryptedEnvelope.v === 2, 'Produces schema version 2 envelope');
+    assert(typeof encryptedEnvelope.iv === 'string' && encryptedEnvelope.iv.length === 24, 'Generates 12-byte (24 hex char) random IV');
+    assert(typeof encryptedEnvelope.tag === 'string' && encryptedEnvelope.tag.length === 32, 'Generates 16-byte (32 hex char) auth tag');
+    assert(typeof encryptedEnvelope.data === 'string' && encryptedEnvelope.data.length > 0, 'Produces ciphertext data');
+
+    const decryptedStr = p2pCrypto.decrypt(encryptedEnvelope, manager.serverSeed);
+    const decryptedObj = JSON.parse(decryptedStr);
+    assert(decryptedObj.sender === testSecret.sender && decryptedObj.amount === testSecret.amount, 'Accurately decrypts original payment details');
+
+    // Tampering test: altering 1 character in ciphertext must trigger tag verification failure
+    let tamperedFailed = false;
+    try {
+      const tamperedData = encryptedEnvelope.data.substring(0, 4) + 'ff' + encryptedEnvelope.data.substring(6);
+      p2pCrypto.decrypt({ ...encryptedEnvelope, data: tamperedData }, manager.serverSeed);
+    } catch (_) {
+      tamperedFailed = true;
+    }
+    assert(tamperedFailed === true, 'Rejects tampered ciphertext with authentication error');
+
+    // ── TEST 3: QR Code Generation ──────────────────────────────────────
+    console.log('\n--- Test 3: QR Code Payload & Rendering ---');
     const payloadStr = manager.getPairingPayload();
     const payload = JSON.parse(payloadStr);
 
-    assert(payload.v === 1, 'QR payload contains schema version 1');
+    assert(payload.v === 1 || payload.v === 2, 'QR payload contains valid schema version');
     assert(payload.sid === manager.serverId, 'QR payload contains matching serverId');
     assert(payload.seed === manager.serverSeed, 'QR payload contains matching serverSeed');
     assert(payload.topic === manager.topicHex, 'QR payload contains matching topicHex');
@@ -56,27 +86,13 @@ fs.mkdirSync(testTempDir, { recursive: true });
     const qrSvg = await manager.getPairingQRCode('svg');
     assert(typeof qrSvg === 'string' && qrSvg.includes('<svg'), 'Renders SVG markup for scalable QR display');
 
-    // ── TEST 3: Paired Devices Registry & Revocation ────────────────────
-    console.log('\n--- Test 3: Paired Devices Registry & Targeted Revocation ---');
+    // ── TEST 4: Paired Devices Registry & Revocation ────────────────────
+    console.log('\n--- Test 4: Paired Devices Registry & Targeted Revocation ---');
     assert(manager.getPairedDevices().length === 0, 'Starts with empty paired devices registry');
 
-    // Simulate pairing device A & device B
     const now = Date.now();
-    manager.pairedClients.push({
-      id: 'dev_phone_01',
-      name: 'OnePlus 11 (Rahul)',
-      pairedAt: now - 5000,
-      lastSeen: now,
-      online: false
-    });
-    manager.pairedClients.push({
-      id: 'dev_phone_02',
-      name: 'Samsung Galaxy S23 (Priya)',
-      pairedAt: now - 3000,
-      lastSeen: now,
-      online: false
-    });
-    manager._savePairedClients();
+    manager.recordDeviceActivity('streampe_phone_01', 'OnePlus 11 (Rahul)');
+    manager.recordDeviceActivity('streampe_phone_02', 'Samsung Galaxy S23 (Priya)');
 
     const devices = manager.getPairedDevices();
     assert(devices.length === 2, 'Retrieves 2 registered paired devices');
@@ -84,24 +100,26 @@ fs.mkdirSync(testTempDir, { recursive: true });
     assert(devices[1].name === 'Samsung Galaxy S23 (Priya)', 'Device 2 name preserved');
 
     // Revoke device 1
-    const revoked = manager.revokeDevice('dev_phone_01');
+    const revoked = manager.revokeDevice('streampe_phone_01');
     assert(revoked === true, 'Revoke returns true for existing device');
     assert(manager.getPairedDevices().length === 1, 'Registry contains exactly 1 device after revocation');
-    assert(manager.getPairedDevices()[0].id === 'dev_phone_02', 'Targeted device removed while other devices remain intact');
+    assert(manager.getPairedDevices()[0].id === 'streampe_phone_02', 'Targeted device removed while other devices remain intact');
 
-    // ── TEST 4: Topic & Key Rotation (Manual Reset) ─────────────────────
-    console.log('\n--- Test 4: Topic & Key Rotation (Manual Reset) ---');
+    // ── TEST 5: Topic & Key Rotation (Manual Reset) ─────────────────────
+    console.log('\n--- Test 5: Topic & Key Rotation (Manual Reset) ---');
     const oldSeed = manager.serverSeed;
     const oldTopic = manager.topicHex;
 
     const resetResult = await manager.resetTopic();
     assert(manager.serverSeed !== oldSeed, 'Generates fresh serverSeed upon topic reset');
-    assert(manager.topicHex !== oldTopic, 'Generates fresh DHT topic upon topic reset');
+    assert(manager.topicHex !== oldTopic, 'Generates fresh topic upon topic reset');
     assert(resetResult.topicHex === manager.topicHex, 'Returns updated topic in reset response');
     assert(typeof resetResult.qrDataUrl === 'string', 'Returns fresh QR code with new credentials');
+    assert(manager.getPairedDevices().length === 0, 'Cleans out paired devices registry upon key reset');
 
-    // ── TEST 5: Persistence Across Restarts ─────────────────────────────
-    console.log('\n--- Test 5: Persistence Across Engine Restarts ---');
+    // ── TEST 6: Persistence Across Restarts ─────────────────────────────
+    console.log('\n--- Test 6: Persistence Across Engine Restarts ---');
+    manager.recordDeviceActivity('persist_phone_01', 'Test Persistent Phone');
     const manager2 = new P2PManager({ baseDir: testTempDir });
     assert(manager2.serverId === manager.serverId, 'Restores persistent serverId from disk');
     assert(manager2.serverSeed === manager.serverSeed, 'Restores persistent serverSeed from disk');

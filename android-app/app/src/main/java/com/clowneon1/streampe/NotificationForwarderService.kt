@@ -52,12 +52,8 @@ class NotificationForwarderService : Service() {
         }
 
         val prefs = AppPrefs(this)
-        if (prefs.serverUrl.isNotBlank() && prefs.isConnected) {
-            val wsUrl = prefs.serverUrl
-                .replace("http://", "ws://")
-                .replace("https://", "wss://")
-                .trimEnd('/') + "/android"
-            WebSocketManager.connectIfNeeded(wsUrl)
+        if (prefs.isPaired && prefs.isConnected) {
+            WebSocketManager.connectWithContext(this)
         }
 
         NotificationService.allowedPackages = prefs.selectedPackages

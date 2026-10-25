@@ -115,7 +115,7 @@
           <span class="icon"><i data-lucide="send"></i></span> Test Alerts
         </button>
         <button class="tab-btn" data-tab="devices">
-          <span class="icon"><i data-lucide="smartphone"></i></span> Paired Devices
+          <span class="icon"><i data-lucide="radio"></i></span> Connections
         </button>
         <button class="tab-btn" data-tab="server-logs">
           <span class="icon"><i data-lucide="clipboard-list"></i></span> Logs
@@ -224,13 +224,10 @@
 
         <!-- Top Status & Network Header -->
         <div class="top-network-bar">
-          <div class="top-ip-container" style="cursor: pointer;" id="top-p2p-badge" title="Click to view Paired Devices & QR Code">
-            <div class="top-ip-label">
-              <i data-lucide="radio" style="width: 14px; height: 14px; color: var(--accent);"></i>
-              <span>P2P Sync:</span>
-            </div>
-            <code id="net-ip-display" class="top-ip-code" style="color: #00e676;">DHT Active</code>
-          </div>
+          <button class="btn btn-outline btn-sm" id="btn-top-connect-device" type="button"
+            style="font-size: 12px; font-weight: 600; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; color: #ffffff; border-color: rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.05); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease;">
+            <i data-lucide="smartphone" style="width: 14px; height: 14px; color: #ffffff;"></i> Connect Device
+          </button>
           <div class="top-device-pills">
             <div class="device-status-pill">
               <span id="dot-android-status"
@@ -2370,9 +2367,6 @@
                 historical logs.</p>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <button class="btn btn-outline" id="btn-fix-firewall" type="button"
-                style="font-size: 12px; padding: 7px 12px;" title="Unblock port 2907 in Windows Firewall"><i
-                  data-lucide="shield"></i> Fix Firewall</button>
               <button class="btn btn-outline" id="btn-clear-logs" type="button"
                 style="font-size: 12px; padding: 7px 12px; color: var(--danger); border-color: rgba(255, 82, 82, 0.3);"
                 title="Clear current day's log file"><i data-lucide="trash-2"></i> Clear Logs</button>
@@ -2431,64 +2425,166 @@
           </div>
         </div>
 
-        <!-- ── TAB: Paired Devices (Hyperswarm P2P) ────────────────────────── -->
+        <!-- ── TAB: Connections & OBS Overlays ────────────────────────────── -->
         <div class="tab-content" id="tab-devices">
           <div class="section-title"
             style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
             <div>
               <h2
                 style="margin: 0; font-size: 20px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; gap: 10px;">
-                <i data-lucide="smartphone" style="color: var(--accent); width: 22px; height: 22px;"></i> Paired Companion Devices
+                <i data-lucide="radio" style="color: var(--accent); width: 22px; height: 22px;"></i> Connections &amp; OBS Overlays
               </h2>
             </div>
-            <div style="display: flex; gap: 10px; align-items: center;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
               <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(0, 230, 118, 0.1); border: 1px solid rgba(0, 230, 118, 0.3); color: #00e676; font-size: 12px; font-weight: 600;">
                 <span style="width: 7px; height: 7px; border-radius: 50%; background: #00e676; box-shadow: 0 0 6px #00e676; display: inline-block;"></span>
                 DHT Swarm Active
               </div>
+              <button class="btn btn-outline" id="btn-fix-firewall" type="button"
+                style="font-size: 12px; padding: 6px 12px;" title="Unblock port 2907 in Windows Firewall">
+                <i data-lucide="shield"></i> Fix Firewall
+              </button>
               <button class="btn btn-secondary" id="btn-refresh-p2p-devices" type="button"
-                style="font-size: 12px; padding: 7px 14px;">
+                style="font-size: 12px; padding: 6px 12px;">
                 <i data-lucide="rotate-cw"></i> Refresh
               </button>
             </div>
           </div>
 
-          <!-- Pairing QR Card -->
-          <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto;">
-            <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px; color: var(--text-primary);">
-              Scan QR Code to Pair Phone
-            </div>
-            <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 18px;">
-              Open StreamPe on your phone and scan to connect
+          <!-- Top Grid: Phone Companion QR & OBS Browser Sources -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            <!-- Left: Pairing QR Card with Blur Security -->
+            <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center;">
+              <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                <i data-lucide="smartphone" style="color: var(--accent);"></i> Mobile Companion (P2P)
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+                Scan with StreamPe Android app to pair
+              </div>
+
+              <!-- Secure Blurred QR Container -->
+              <div id="p2p-qr-container" style="position: relative; width: 228px; height: 228px; background: #ffffff; padding: 14px; border-radius: var(--radius-md); box-shadow: 0 4px 16px rgba(0,0,0,0.3); margin-bottom: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                <img id="p2p-pairing-qr" src="" alt="Pairing QR Code" style="width: 200px; height: 200px; display: block; filter: blur(14px); transition: filter 0.2s ease;" />
+                <div id="p2p-qr-blur-overlay" style="position: absolute; inset: 0; background: rgba(10, 14, 23, 0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+                  <button class="btn btn-primary" id="btn-toggle-qr-blur" type="button" style="font-size: 12px; padding: 8px 16px; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0, 229, 255, 0.25);">
+                    <i data-lucide="eye" id="icon-qr-blur"></i> <span id="lbl-qr-blur">Show QR Code</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Hide QR Button when revealed (Fixed height slot prevents any layout shift) -->
+              <div style="height: 32px; margin-bottom: 14px; width: 100%; display: flex; align-items: center;">
+                <button class="btn btn-secondary btn-sm" id="btn-hide-qr" type="button" style="visibility: hidden; opacity: 0; pointer-events: none; width: 100%; font-size: 11.5px; padding: 6px 12px; justify-content: center; gap: 6px; transition: opacity 0.2s ease, visibility 0.2s;">
+                  <i data-lucide="eye-off"></i> Hide QR Code
+                </button>
+              </div>
+
+              <!-- Topic & Node Info -->
+              <div style="width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 14px; text-align: left; font-size: 12px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <span style="color: var(--text-muted);">Server Name:</span>
+                  <strong id="p2p-server-name" style="color: var(--text-primary);">-</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                  <span style="color: var(--text-muted);">Server ID:</span>
+                  <code id="p2p-server-id" style="color: var(--accent); font-size: 11px;">-</code>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-muted);">DHT Topic:</span>
+                  <code id="p2p-topic-hash" style="color: #38bdf8; font-size: 11px;">-</code>
+                </div>
+              </div>
+
+              <!-- Reset Key Button -->
+              <button class="btn btn-outline" id="btn-reset-p2p-topic" type="button"
+                style="font-size: 12px; padding: 7px 14px; width: 100%; border-color: rgba(255, 171, 0, 0.4); color: #ffab00;"
+                title="Generates a new cryptographic secret. Existing paired devices will need to scan again.">
+                <i data-lucide="refresh-cw"></i> Reset / Regenerate Pairing Key
+              </button>
             </div>
 
-            <!-- QR Image Container (Crisp White Canvas for Universal Scanning) -->
-            <div id="p2p-qr-container" style="background: #ffffff; padding: 14px; border-radius: var(--radius-md); box-shadow: 0 6px 20px rgba(0,0,0,0.35); margin-bottom: 18px; min-width: 228px; min-height: 228px; display: flex; align-items: center; justify-content: center;">
-              <img id="p2p-pairing-qr" src="" alt="Pairing QR Code" style="width: 200px; height: 200px; display: block;" />
-            </div>
+            <!-- Right: OBS Browser Source URLs -->
+            <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+                  <div style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                    <i data-lucide="monitor" style="color: var(--accent);"></i> OBS Browser Sources
+                  </div>
+                </div>
 
-            <!-- Topic & Node Info -->
-            <div style="width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 16px; text-align: left; font-size: 12px;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                <span style="color: var(--text-muted);">Server Name:</span>
-                <strong id="p2p-server-name" style="color: var(--text-primary);">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                <span style="color: var(--text-muted);">Server ID:</span>
-                <code id="p2p-server-id" style="color: var(--accent); font-size: 11px;">-</code>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span style="color: var(--text-muted);">DHT Topic:</span>
-                <code id="p2p-topic-hash" style="color: #38bdf8; font-size: 11px;">-</code>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <!-- Row 1: Alerts Overlay -->
+                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                      <i data-lucide="bell" style="width: 15px; height: 15px; color: var(--accent); flex-shrink: 0;"></i>
+                      <div style="min-width: 0;">
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Alerts Overlay</div>
+                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/alerts</code>
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-alerts" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                      <i data-lucide="copy"></i> Copy
+                    </button>
+                  </div>
+
+                  <!-- Row 2: Stream Goal -->
+                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                      <i data-lucide="target" style="width: 15px; height: 15px; color: #ffab00; flex-shrink: 0;"></i>
+                      <div style="min-width: 0;">
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Stream Goal</div>
+                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/goal</code>
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-goal" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                      <i data-lucide="copy"></i> Copy
+                    </button>
+                  </div>
+
+                  <!-- Row 3: Leaderboards & Lists -->
+                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                      <i data-lucide="trophy" style="width: 15px; height: 15px; color: #ffd600; flex-shrink: 0;"></i>
+                      <div style="min-width: 0;">
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Leaderboard (Top Supporters)</div>
+                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=top-supporters</code>
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-list" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                      <i data-lucide="copy"></i> Copy
+                    </button>
+                  </div>
+
+                  <!-- Row 4: Cycling Widget -->
+                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                      <i data-lucide="refresh-cw" style="width: 15px; height: 15px; color: #00e5ff; flex-shrink: 0;"></i>
+                      <div style="min-width: 0;">
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Cycling Widget</div>
+                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/cycling-widget</code>
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-cycling" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                      <i data-lucide="copy"></i> Copy
+                    </button>
+                  </div>
+
+                  <!-- Row 5: Recent Donations -->
+                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                      <i data-lucide="history" style="width: 15px; height: 15px; color: #a78bfa; flex-shrink: 0;"></i>
+                      <div style="min-width: 0;">
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Recent Donations</div>
+                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=recent-donations</code>
+                      </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-recent" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                      <i data-lucide="copy"></i> Copy
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-
-            <!-- Reset Key Button -->
-            <button class="btn btn-outline" id="btn-reset-p2p-topic" type="button"
-              style="font-size: 12px; padding: 8px 16px; width: 100%; border-color: rgba(255, 171, 0, 0.4); color: #ffab00;"
-              title="Generates a new cryptographic secret. Existing paired devices will need to scan again.">
-              <i data-lucide="refresh-cw"></i> Reset / Regenerate Pairing Key
-            </button>
           </div>
 
           <!-- Bottom: Paired Devices List -->

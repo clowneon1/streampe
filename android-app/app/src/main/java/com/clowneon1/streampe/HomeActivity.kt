@@ -57,7 +57,7 @@ class HomeActivity : AppCompatActivity() {
         if (isAlreadyConnected) {
             syncConnectionUI(true)
             switchStreamTab(0)
-        } else if (prefs.serverUrl.isNotBlank() && prefs.isConnected) {
+        } else if (prefs.isPaired && prefs.isConnected && !prefs.isManualDisconnect) {
             autoReconnect()
             showConnectScreen()
         } else {
@@ -116,10 +116,12 @@ class HomeActivity : AppCompatActivity() {
     }
 
     fun syncConnectionUI(isConnected: Boolean) {
+        val cleanHost = prefs.serverUrl.replace("http://", "").replace("https://", "")
+        val title = prefs.pairedServerName.ifBlank { if (cleanHost.isNotBlank()) cleanHost else "StreamPe PC" }
+
         if (isConnected) {
-            dotStatus.setBackgroundColor(Color.parseColor("#00F593"))
-            val cleanHost = prefs.serverUrl.replace("http://", "").replace("https://", "")
-            tvHeaderSubtitle.text = if (cleanHost.isNotBlank()) cleanHost else "Connected"
+            dotStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00F593"))
+            tvHeaderSubtitle.text = title
             tvHeaderSubtitle.setTextColor(Color.parseColor("#00F593"))
             btnHeaderDisconnect.visibility = View.VISIBLE
             layoutBottomNav.visibility = View.VISIBLE
@@ -129,11 +131,18 @@ class HomeActivity : AppCompatActivity() {
                 switchStreamTab(activeStreamTab)
             }
         } else {
-            dotStatus.setBackgroundColor(Color.parseColor("#ef4444"))
-            tvHeaderSubtitle.text = "Offline"
-            tvHeaderSubtitle.setTextColor(Color.parseColor("#71717a"))
             btnHeaderDisconnect.visibility = View.GONE
             layoutBottomNav.visibility = View.GONE
+
+            if (prefs.isPaired) {
+                dotStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#71717a"))
+                tvHeaderSubtitle.text = "Not Connected"
+                tvHeaderSubtitle.setTextColor(Color.parseColor("#71717a"))
+            } else {
+                dotStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#71717a"))
+                tvHeaderSubtitle.text = "Unpaired"
+                tvHeaderSubtitle.setTextColor(Color.parseColor("#71717a"))
+            }
 
             val currentFrag = supportFragmentManager.findFragmentById(R.id.containerContent)
             if (currentFrag !is ConnectFragment) {
@@ -176,8 +185,9 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun disconnectFromServer() {
-        WebSocketManager.disconnect()
+        prefs.isManualDisconnect = true
         prefs.isConnected = false
+        WebSocketManager.disconnect()
         stopService(Intent(this, NotificationForwarderService::class.java))
         syncConnectionUI(false)
         showConnectScreen()
@@ -185,15 +195,8 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun autoReconnect() {
-        val url = prefs.serverUrl
-        if (url.isBlank()) return
-
-        val wsUrl = url
-            .replace("http://", "ws://")
-            .replace("https://", "wss://")
-            .trimEnd('/') + "/android"
-
-        WebSocketManager.connectIfNeeded(wsUrl)
+        if (!prefs.isPaired) return
+        WebSocketManager.connectWithContext(this)
 
         val serviceIntent = Intent(this, NotificationForwarderService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

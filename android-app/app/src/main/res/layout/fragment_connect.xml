@@ -9,151 +9,180 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="20dp">
 
-        <!-- ── Server Connection Card ────────────────────────────── -->
+        <!-- ── Header Section ────────────────────────────────────── -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="CONNECT TO PC SERVER"
-            android:textSize="10.5sp"
+            android:text="DEVICE PAIRING"
+            android:textSize="11sp"
+            android:textStyle="bold"
             android:textColor="@color/textDim"
             android:letterSpacing="0.08"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="12dp" />
 
+        <!-- ── UNPAIRED CARD: Scan QR Code ────────────────────────── -->
         <LinearLayout
+            android:id="@+id/cardUnpaired"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@color/surface1"
-            android:padding="16dp"
+            android:padding="20dp"
+            android:gravity="center_horizontal"
             android:layout_marginBottom="16dp">
 
-            <!-- Manual Server URL Input -->
+            <!-- QR Visual Badge / Icon -->
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:padding="14dp"
+                android:src="@drawable/ic_qr_code_scanner"
+                android:background="@color/surface2"
+                android:contentDescription="QR Scanner Icon"
+                android:layout_marginBottom="16dp" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Server IP / Hostname"
-                android:textSize="11.5sp"
-                android:textColor="@color/textDim"
-                android:layout_marginBottom="6dp" />
-
-            <EditText
-                android:id="@+id/etServerInput"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:hint="192.168.1.x:2907"
-                android:inputType="text"
-                android:background="@color/surface2"
+                android:text="Pair with StreamPe on PC"
+                android:textSize="17sp"
+                android:textStyle="bold"
                 android:textColor="@color/textMain"
-                android:textColorHint="@color/textDim"
-                android:textSize="13.5sp"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:layout_marginBottom="12dp" />
+                android:layout_marginBottom="8dp"
+                android:gravity="center" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Open StreamPe on your PC ➔ Go to Connections ➔ Click 'Connect Device' and scan the QR code to instantly pair."
+                android:textSize="13sp"
+                android:textColor="@color/textMuted"
+                android:gravity="center"
+                android:lineSpacingMultiplier="1.2"
+                android:layout_marginBottom="24dp" />
 
             <Button
-                android:id="@+id/btnConnect"
+                android:id="@+id/btnScanQR"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="Connect to PC Server"
-                android:textSize="13.5sp"
+                android:layout_height="52dp"
+                android:text="Scan PC QR Code"
+                android:textSize="14.5sp"
                 android:textStyle="bold"
                 android:textColor="#FFFFFF"
                 android:backgroundTint="@color/accent"
                 android:stateListAnimator="@null" />
 
-            <TextView
-                android:id="@+id/tvConnectError"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="11.5sp"
-                android:textColor="@color/danger"
-                android:gravity="center"
-                android:layout_marginTop="8dp" />
+        </LinearLayout>
 
-            <!-- Recent Servers Chips -->
-            <LinearLayout
-                android:id="@+id/layoutRecentServersContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone"
-                android:layout_marginTop="12dp">
+        <!-- ── PAIRED CARD: Paired PC Info & Actions ─────────────── -->
+        <LinearLayout
+            android:id="@+id/cardPaired"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/surface1"
+            android:padding="20dp"
+            android:visibility="gone"
+            android:layout_marginBottom="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Recent Servers:"
-                    android:textSize="10.5sp"
-                    android:textColor="@color/textDim"
-                    android:layout_marginBottom="6dp" />
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/layoutRecentChips"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="@color/border"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Wi-Fi Auto Discovery (Below Manual Input) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="10dp">
+                android:layout_marginBottom="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="PAIRED PC SERVER"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/accentLight"
+                    android:letterSpacing="0.08" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvPairedServerName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Stream Studio PC"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/textMain"
+                android:layout_marginBottom="4dp" />
+
+            <TextView
+                android:id="@+id/tvPairedServerId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="ID: srv_4defd43e75cf"
+                android:textSize="12sp"
+                android:textColor="@color/textDim"
+                android:layout_marginBottom="16dp" />
+
+            <!-- Connection Progress Spinner -->
+            <LinearLayout
+                android:id="@+id/layoutConnectingProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:visibility="gone"
+                android:layout_marginBottom="16dp">
 
                 <ProgressBar
-                    android:id="@+id/pbScan"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
+                    android:id="@+id/pbConnecting"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:indeterminateTint="@color/accentLight"
                     android:layout_marginEnd="10dp" />
 
                 <TextView
-                    android:id="@+id/tvScanStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Scanning local Wi-Fi for PC server…"
-                    android:textSize="12sp"
-                    android:textColor="@color/accentLight"
-                    android:paddingEnd="10dp" />
-
-                <Button
-                    android:id="@+id/btnRefreshScan"
+                    android:id="@+id/tvConnectingMessage"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:text="Scan"
-                    android:textSize="11.5sp"
-                    android:textColor="@color/textMain"
-                    android:backgroundTint="@color/surface2"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:stateListAnimator="@null" />
+                    android:layout_height="wrap_content"
+                    android:text="Connecting to PC Server…"
+                    android:textSize="12.5sp"
+                    android:textColor="@color/accentLight" />
             </LinearLayout>
 
-            <!-- Discovered Servers Container -->
-            <LinearLayout
-                android:id="@+id/layoutDiscoveredList"
+            <Button
+                android:id="@+id/btnConnectPaired"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                android:layout_height="48dp"
+                android:text="Connect to PC"
+                android:textSize="13.5sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="@color/accent"
+                android:stateListAnimator="@null"
+                android:layout_marginBottom="10dp" />
+
+            <Button
+                android:id="@+id/btnUnpair"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:text="Unpair &amp; Scan New QR"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/accentLight"
+                android:backgroundTint="@color/accentSurface"
+                android:stateListAnimator="@null" />
+
         </LinearLayout>
+
+        <!-- Status / Error Messages -->
+        <TextView
+            android:id="@+id/tvConnectError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="@color/danger"
+            android:gravity="center"
+            android:layout_marginTop="4dp" />
 
     </LinearLayout>
 </ScrollView>

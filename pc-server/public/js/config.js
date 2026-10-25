@@ -2119,17 +2119,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (confirmed) {
+          // Immediately update cached UI optimistically for instant feedback
+          cachedP2PDevices = cachedP2PDevices.filter(d => d.id !== deviceId);
+          renderP2PDevicesTable(cachedP2PDevices);
           try {
             const res = await fetch(`/api/p2p/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
             const data = await res.json();
             if (data.ok || data.success) {
               showToast(`<i data-lucide="trash-2"></i> Device "${deviceName}" revoked successfully!`, 'success');
-              await fetchP2PDevices();
+              await Promise.all([fetchP2PDevices(), fetchNetworkInfo()]);
             } else {
               showToast('<i data-lucide="alert-triangle"></i> Failed to revoke device: ' + (data.error || 'Unknown error'), 'error');
+              await fetchP2PDevices();
             }
           } catch (err) {
             showToast('<i data-lucide="alert-triangle"></i> Network error revoking device: ' + err.message, 'error');
+            await fetchP2PDevices();
           }
         }
       });
@@ -2139,12 +2144,52 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setupP2PListeners() {
+    let qrVisible = false;
+    const qrImg = el('p2p-pairing-qr');
+    const qrBlurOverlay = el('p2p-qr-blur-overlay');
+    const btnToggleBlur = el('btn-toggle-qr-blur');
+    const btnHideQr = el('btn-hide-qr');
+
+    function setQrVisibility(visible) {
+      qrVisible = visible;
+      if (qrImg) {
+        qrImg.style.filter = visible ? 'none' : 'blur(14px)';
+      }
+      if (qrBlurOverlay) {
+        qrBlurOverlay.style.display = visible ? 'none' : 'flex';
+      }
+      if (btnHideQr) {
+        btnHideQr.style.visibility = visible ? 'visible' : 'hidden';
+        btnHideQr.style.opacity = visible ? '1' : '0';
+        btnHideQr.style.pointerEvents = visible ? 'auto' : 'none';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    if (btnToggleBlur) {
+      btnToggleBlur.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setQrVisibility(true);
+      });
+    }
+    if (btnHideQr) {
+      btnHideQr.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setQrVisibility(false);
+      });
+    }
+    if (qrBlurOverlay) {
+      qrBlurOverlay.addEventListener('click', () => {
+        if (!qrVisible) setQrVisibility(true);
+      });
+    }
+
     on('btn-refresh-p2p-devices', 'click', () => {
       showToast('<i data-lucide="rotate-cw"></i> Refreshing paired devices...');
       refreshP2PDevicesTab();
     });
 
-    on('top-p2p-badge', 'click', () => {
+    on('btn-top-connect-device', 'click', () => {
       const devTabBtn = document.querySelector('.tab-btn[data-tab="devices"]');
       if (devTabBtn) devTabBtn.click();
     });
@@ -2163,6 +2208,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const data = await res.json();
           if (data.ok || data.success) {
             showToast('<i data-lucide="check"></i> New P2P secret key & QR code generated!', 'success');
+            setQrVisibility(false);
             await refreshP2PDevicesTab();
           } else {
             showToast('<i data-lucide="alert-triangle"></i> Key reset failed: ' + (data.error || 'Unknown error'), 'error');
@@ -2177,9 +2223,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Wiring ───────────────────────────────────────────────────
   const TAB_PREVIEW_URLS = {
     goal: '/overlay/goal',
-    leaderboard: '/overlay/leaderboard',
-    recent: '/overlay/recent',
-    lists: '/overlay/list',
+    leaderboard: '/overlay/list?id=top-supporters',
+    recent: '/overlay/list?id=recent-donations',
+    lists: '/overlay/list?id=top-supporters',
     cycling: '/overlay/cycling-widget'
   };
 
@@ -3329,9 +3375,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       cachedNetworkInfo = data;
 
-      const ipEl = el('net-ip-display');
-      if (ipEl) ipEl.textContent = `${data.primaryIp}:${data.port}`;
-
       const androidDot = el('dot-android-status');
       const androidLbl = el('lbl-android-status');
       if (androidLbl && androidDot) {
@@ -3462,7 +3505,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setupNetworkAndSystem() {
     fetchNetworkInfo();
-    setInterval(fetchNetworkInfo, 5000);
+    fetchP2PDevices();
+    setInterval(() => {
+      fetchNetworkInfo();
+      const devTab = el('tab-devices');
+      if (devTab && devTab.classList.contains('active')) {
+        fetchP2PDevices();
+      }
+    }, 4000);
 
     on('btn-fix-firewall', 'click', async () => {
       try {
@@ -3492,6 +3542,13 @@ document.addEventListener('DOMContentLoaded', () => {
       copyOverlayUrl(`/overlay/list?id=${active.id || 'top-supporters'}`, `List (${active.name || 'Active'}) Overlay`, e.currentTarget);
     });
     on('btn-copy-cycling-url', 'click', (e) => copyOverlayUrl('/overlay/cycling-widget', 'Cycling Overlay', e.currentTarget));
+
+    // Connections Tab 1-Click Copy Buttons
+    on('btn-copy-conn-alerts', 'click', (e) => copyOverlayUrl('/overlay/alerts', 'Alerts Overlay', e.currentTarget));
+    on('btn-copy-conn-goal', 'click', (e) => copyOverlayUrl('/overlay/goal', 'Goal Overlay', e.currentTarget));
+    on('btn-copy-conn-list', 'click', (e) => copyOverlayUrl('/overlay/list?id=top-supporters', 'Leaderboard (Top Supporters)', e.currentTarget));
+    on('btn-copy-conn-cycling', 'click', (e) => copyOverlayUrl('/overlay/cycling-widget', 'Cycling Overlay', e.currentTarget));
+    on('btn-copy-conn-recent', 'click', (e) => copyOverlayUrl('/overlay/list?id=recent-donations', 'Recent Donations Overlay', e.currentTarget));
 
     on('btn-copy-current-url', 'click', (e) => {
       if (!iframe) return;

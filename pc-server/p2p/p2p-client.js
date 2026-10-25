@@ -1,26 +1,27 @@
 /**
- * StreamPe - Hyperswarm DHT P2P Client Engine
+ * StreamPe - Zero-Knowledge Dual-Route P2P Client Engine
  *
- * Runs on Mobile Companion / Web Hybrid apps to connect directly to paired
- * PC servers over Hyperswarm DHT without local IP or mDNS discovery.
+ * Runs on Mobile Companion / Hybrid test clients to connect directly to paired
+ * PC servers over local LAN WebSocket or E2EE Cloud Topic Relay.
  */
 
-const Hyperswarm = require('hyperswarm');
-const b4a = require('b4a');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const https = require('https');
+const { WebSocket } = require('ws');
+const p2pCrypto = require('./p2p-crypto');
 
 class P2PClient {
   constructor(options = {}) {
     this.storagePath = options.storagePath || null;
-    this.deviceId = options.deviceId || `dev_${crypto.randomBytes(6).toString('hex')}`;
+    this.deviceId = options.deviceId || `streampe_${crypto.randomBytes(6).toString('hex')}`;
     this.deviceName = options.deviceName || os.hostname() || 'Mobile Device';
 
     this.servers = []; // Array of { serverId, serverName, serverSeed, topicHex, active: true, pairedAt }
-    this.swarm = null;
     this.connections = new Map(); // serverId -> socket
+    this.relaySockets = new Map(); // serverId -> ws
 
     this.onConnectionChange = options.onConnectionChange || null;
     this.onRevoked = options.onRevoked || null;
@@ -39,7 +40,7 @@ class P2PClient {
       } catch (e) {
         console.warn('[P2PClient] Failed to load registry from file:', e.message);
       }
-    } else if (typeof localStorage !== 'undefined') {
+    } else if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
       try {
         const raw = localStorage.getItem('streampe_paired_servers');
         if (raw) this.servers = JSON.parse(raw);
@@ -65,7 +66,7 @@ class P2PClient {
       } catch (e) {
         console.error('[P2PClient] Failed to save registry file:', e.message);
       }
-    } else if (typeof localStorage !== 'undefined') {
+    } else if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
       try {
         localStorage.setItem('streampe_paired_servers', JSON.stringify(this.servers));
         localStorage.setItem('streampe_client_device_id', this.deviceId);
@@ -91,6 +92,8 @@ class P2PClient {
         serverName: payload.name || 'StreamPe Server',
         serverSeed: payload.seed,
         topicHex: payload.topic,
+        endpoints: payload.endpoints || [],
+        port: payload.port || 2907,
         active: true,
         pairedAt: Date.now()
       };
@@ -102,12 +105,6 @@ class P2PClient {
       }
       this._saveRegistry();
 
-      // If swarm is active, join this topic immediately
-      if (this.swarm) {
-        const topicBuffer = Buffer.from(payload.topic, 'hex');
-        this.swarm.join(topicBuffer, { client: true, server: false });
-      }
-
       return { ok: true, server: serverEntry };
     } catch (err) {
       return { ok: false, error: err.message };
@@ -115,132 +112,138 @@ class P2PClient {
   }
 
   /**
-   * Starts DHT discovery and attempts parallel connections to all paired servers.
+   * Starts connection monitoring for all registered servers (direct LAN and relay).
    */
   async start() {
-    if (this.swarm) return;
-    console.log(`[P2PClient] Starting Hyperswarm client with ${this.servers.length} paired servers...`);
-    this.swarm = new Hyperswarm();
-
-    this.swarm.on('connection', (socket, info) => {
-      this._handlePeerConnection(socket, info);
-    });
-
-    // Join all active server topics concurrently
-    const joinPromises = [];
+    console.log(`[P2PClient] Starting Zero-Knowledge P2P client with ${this.servers.length} paired servers...`);
     for (const server of this.servers) {
       if (server.active && server.topicHex) {
-        const topicBuffer = Buffer.from(server.topicHex, 'hex');
-        const discovery = this.swarm.join(topicBuffer, { client: true, server: false });
-        joinPromises.push(discovery.flushed().catch(() => {}));
+        this._connectServerRelay(server);
       }
     }
-    await Promise.all(joinPromises);
-    console.log('[P2PClient] DHT Swarm lookup active for all registered topics.');
+  }
+
+  _connectServerRelay(server) {
+    const relayTopic = `spe_${server.topicHex.slice(0, 32)}`;
+    const relayUrl = `wss://ntfy.sh/${relayTopic}/ws`;
+
+    try {
+      const ws = new WebSocket(relayUrl);
+      this.relaySockets.set(server.serverId, ws);
+
+      ws.on('open', () => {
+        console.log(`[P2PClient] 🌐 Connected to Relay channel for server "${server.serverName}"`);
+        this.connections.set(server.serverId, ws);
+        if (this.onConnectionChange) this.onConnectionChange({ serverId: server.serverId, connected: true });
+
+        // Send encrypted handshake request
+        this._sendRelayHandshake(server);
+      });
+
+      ws.on('message', (data) => {
+        try {
+          const frame = JSON.parse(data.toString());
+          if (frame.event === 'message' && frame.message) {
+            let msg;
+            try { msg = JSON.parse(frame.message); } catch (_) { msg = frame.message; }
+
+            // Decrypt if AES-256-GCM envelope
+            if (typeof msg === 'object' && msg.iv && msg.data && msg.tag) {
+              try {
+                const decryptedStr = p2pCrypto.decrypt(msg, server.serverSeed);
+                msg = JSON.parse(decryptedStr);
+              } catch (_) {
+                return;
+              }
+            }
+
+            if (msg.targetDeviceId && msg.targetDeviceId !== this.deviceId) return;
+
+            if (msg.type === 'REVOKED') {
+              console.warn('[P2PClient] ⚠️ Device access revoked by host server.');
+              this.removeServer(server.serverId);
+              if (this.onRevoked) this.onRevoked(server.serverId);
+            } else if (msg.type === 'HANDSHAKE_ACK' || msg.type === 'PONG') {
+              console.log(`[P2PClient] ✅ Handshake confirmed with "${server.serverName}"`);
+            }
+          }
+        } catch (_) {}
+      });
+
+      ws.on('close', () => {
+        this.connections.delete(server.serverId);
+        this.relaySockets.delete(server.serverId);
+        if (this.onConnectionChange) this.onConnectionChange({ serverId: server.serverId, connected: false });
+      });
+
+      ws.on('error', (err) => {
+        console.warn(`[P2PClient] Relay socket error for ${server.serverId}:`, err.message);
+      });
+    } catch (e) {
+      console.warn(`[P2PClient] Failed to open relay for ${server.serverId}:`, e.message);
+    }
+  }
+
+  _sendRelayHandshake(server) {
+    const handshakeData = {
+      type: 'HANDSHAKE_REQ',
+      clientDeviceId: this.deviceId,
+      clientDeviceName: this.deviceName,
+      timestamp: Date.now()
+    };
+    this._sendEncryptedRelay(server, handshakeData);
+  }
+
+  _sendEncryptedRelay(server, data) {
+    try {
+      const relayTopic = `spe_${server.topicHex.slice(0, 32)}`;
+      const envelope = p2pCrypto.encrypt(data, server.serverSeed, {
+        senderId: this.deviceId
+      });
+      const postData = JSON.stringify(envelope);
+
+      const req = https.request(`https://ntfy.sh/${relayTopic}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(postData)
+        }
+      });
+      req.on('error', () => {});
+      req.write(postData);
+      req.end();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   async stop() {
-    if (!this.swarm) return;
-    for (const [sid, socket] of this.connections.entries()) {
-      try { socket.destroy(); } catch (_) {}
+    for (const [sid, ws] of this.relaySockets.entries()) {
+      try { ws.close(); } catch (_) {}
     }
+    this.relaySockets.clear();
     this.connections.clear();
-    await this.swarm.destroy();
-    this.swarm = null;
-  }
-
-  _handlePeerConnection(socket, info) {
-    console.log(`[P2PClient] Established P2P socket to host (Direct hole punch: ${info.holepunched ? 'YES' : 'RELAY'})`);
-    let targetServer = null;
-    let authenticated = false;
-    let buffer = '';
-
-    // Find candidate server by trying handshakes with known servers
-    const timestamp = Date.now();
-    for (const s of this.servers) {
-      if (s.active && s.serverSeed) {
-        const hmac = crypto.createHmac('sha256', s.serverSeed)
-          .update(String(this.deviceId) + String(timestamp))
-          .digest('hex');
-
-        socket.write(JSON.stringify({
-          type: 'HANDSHAKE_REQ',
-          clientDeviceId: this.deviceId,
-          clientDeviceName: this.deviceName,
-          timestamp,
-          hmac
-        }) + '\n');
-        break;
-      }
-    }
-
-    socket.on('data', (chunk) => {
-      buffer += chunk.toString('utf8');
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const msg = JSON.parse(line.trim());
-          if (msg.type === 'HANDSHAKE_RES') {
-            if (msg.status === 'ACCEPTED') {
-              authenticated = true;
-              targetServer = this.servers.find(s => s.serverId === msg.serverId) || { serverId: msg.serverId, serverName: msg.serverName };
-              this.connections.set(msg.serverId, socket);
-              console.log(`[P2PClient] ✅ Connected and authenticated with server "${msg.serverName}" (${msg.serverId})`);
-              if (this.onConnectionChange) this.onConnectionChange({ serverId: msg.serverId, connected: true });
-            } else {
-              console.warn('[P2PClient] ❌ Server rejected connection:', msg.reason);
-              socket.destroy();
-            }
-          } else if (msg.type === 'REVOKED') {
-            console.warn('[P2PClient] ⚠️ Device was removed/revoked by host server.');
-            if (targetServer) {
-              this.removeServer(targetServer.serverId);
-              if (this.onRevoked) this.onRevoked(targetServer.serverId);
-            }
-            socket.destroy();
-          }
-        } catch (err) {
-          console.warn('[P2PClient] Error parsing message:', err.message);
-        }
-      }
-    });
-
-    socket.on('close', () => {
-      if (targetServer) {
-        this.connections.delete(targetServer.serverId);
-        console.log(`[P2PClient] Disconnected from server: ${targetServer.serverId}`);
-        if (this.onConnectionChange) this.onConnectionChange({ serverId: targetServer.serverId, connected: false });
-      }
-    });
-
-    socket.on('error', (err) => {
-      console.warn('[P2PClient] Socket error:', err.message);
-    });
   }
 
   /**
-   * Dispatches a payment notification to all connected paired servers.
+   * Dispatches an encrypted payment notification to all connected paired servers.
    */
   sendPayment(paymentData) {
     let sentCount = 0;
-    const payloadStr = JSON.stringify({
+    const payload = {
       type: 'payment_notification',
       ...paymentData,
       source: 'p2p_companion',
       clientDeviceId: this.deviceId,
+      clientDeviceName: this.deviceName,
       timestamp: Date.now()
-    }) + '\n';
+    };
 
-    for (const [serverId, socket] of this.connections.entries()) {
-      if (!socket.destroyed) {
-        try {
-          socket.write(payloadStr);
+    for (const server of this.servers) {
+      if (server.active && server.serverSeed) {
+        if (this._sendEncryptedRelay(server, payload)) {
           sentCount++;
-        } catch (e) {
-          console.warn(`[P2PClient] Failed to send to server ${serverId}:`, e.message);
         }
       }
     }
@@ -248,20 +251,15 @@ class P2PClient {
   }
 
   /**
-   * Removes a paired server from registry, leaves its DHT topic, and destroys its socket.
+   * Removes a paired server from registry and closes active sockets.
    */
   removeServer(serverId) {
-    const socket = this.connections.get(serverId);
-    if (socket) {
-      try { socket.destroy(); } catch (_) {}
-      this.connections.delete(serverId);
+    const ws = this.relaySockets.get(serverId);
+    if (ws) {
+      try { ws.close(); } catch (_) {}
+      this.relaySockets.delete(serverId);
     }
-
-    const targetServer = this.servers.find(s => s.serverId === serverId);
-    if (targetServer && this.swarm && targetServer.topicHex) {
-      const topicBuffer = Buffer.from(targetServer.topicHex, 'hex');
-      this.swarm.leave(topicBuffer).catch(() => {});
-    }
+    this.connections.delete(serverId);
 
     this.servers = this.servers.filter(s => s.serverId !== serverId);
     this._saveRegistry();

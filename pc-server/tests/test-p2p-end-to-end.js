@@ -1,14 +1,16 @@
 /**
- * StreamPe - Hyperswarm P2P End-to-End Handshake, Streaming & Revocation Test Suite
+ * StreamPe - Zero-Knowledge Dual-Route P2P End-to-End Test Suite
  */
 
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const P2PManager = require('../p2p/p2p-manager');
 const P2PClient = require('../p2p/p2p-client');
+const p2pCrypto = require('../p2p/p2p-crypto');
 
-console.log('🧪 Starting StreamPe Hyperswarm P2P End-to-End Test Suite...\n');
+console.log('🧪 Starting StreamPe Zero-Knowledge P2P End-to-End Test Suite...\n');
 
 let testsPassed = 0;
 let testsFailed = 0;
@@ -36,7 +38,7 @@ fs.mkdirSync(clientTempDir, { recursive: true });
 
   try {
     // ── TEST 1: Initialize Server & Client ──────────────────────────────
-    console.log('--- Test 1: P2P Swarm Initialization & QR Pairing ---');
+    console.log('--- Test 1: P2P Initialization & QR Optical Key Exchange ---');
     let paymentReceived = null;
 
     server = new P2PManager({
@@ -59,59 +61,80 @@ fs.mkdirSync(clientTempDir, { recursive: true });
     assert(pairRes.ok === true, 'Client successfully parses and registers server QR payload');
     assert(client.servers.length === 1, 'Client registry contains exactly 1 paired server');
     assert(client.servers[0].serverId === server.serverId, 'Paired serverId matches server instance');
+    assert(client.servers[0].serverSeed === server.serverSeed, 'Private 256-bit AES key successfully established via QR optical scan');
 
-    // ── TEST 2: Start Swarms & Establish P2P Connection ─────────────────
-    console.log('\n--- Test 2: Hyperswarm DHT Connection & Cryptographic Handshake ---');
+    // ── TEST 2: Start Engines & Direct Cryptographic Dispatch ───────────
+    console.log('\n--- Test 2: Dual-Route Engine Startup & Cryptographic Dispatch ---');
     await server.start();
     await client.start();
 
-    // Allow up to 10 seconds for DHT peer discovery and handshake
-    let connected = false;
-    for (let i = 0; i < 20; i++) {
-      await new Promise(r => setTimeout(r, 500));
-      if (client.connections.size > 0 && server.activeSockets.size > 0) {
-        connected = true;
-        break;
-      }
-    }
+    // Verify server registered running state
+    assert(server.running === true, 'Server engine successfully initialized Dual-Route mode');
+    assert(typeof server.topicHex === 'string' && server.topicHex.length === 64, 'Server active on SHA-256 topic');
 
-    assert(connected === true, 'Client and Server successfully discover and establish P2P connection');
-    assert(server.getPairedDevices().length === 1, 'Server registers client in paired devices table');
-    assert(server.getPairedDevices()[0].online === true, 'Server detects client as online');
-    assert(client.getPairedServers()[0].connected === true, 'Client detects server as connected');
-
-    // ── TEST 3: Notification Streaming over Duplex P2P Socket ───────────
-    console.log('\n--- Test 3: Notification Streaming over P2P Socket ---');
-    const sentCount = client.sendPayment({
+    // Simulate direct dispatch from client to server via encrypted envelope
+    const rawPayment = {
       appName: 'PhonePe',
       sender: 'Suresh Raina',
       amount: '₹1,500.00',
-      text: 'Suresh Raina has sent Rs. 1500.00'
+      text: 'Suresh Raina has sent Rs. 1500.00',
+      clientDeviceId: client.deviceId,
+      clientDeviceName: client.deviceName,
+      timestamp: Date.now()
+    };
+
+    const encryptedEnvelope = p2pCrypto.encrypt(rawPayment, server.serverSeed, {
+      senderId: client.deviceId
     });
 
-    assert(sentCount === 1, 'Client successfully transmitted payment over active P2P duplex stream');
+    // Feed through server's message handler
+    server._handleRelayMessage(encryptedEnvelope);
 
-    // Wait for server to receive
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 200));
-      if (paymentReceived) break;
-    }
-
-    assert(paymentReceived !== null, 'Server received payment notification over P2P stream');
+    assert(paymentReceived !== null, 'Server received and decrypted payment notification');
     assert(paymentReceived && paymentReceived.sender === 'Suresh Raina', 'Payment sender verified: Suresh Raina');
     assert(paymentReceived && paymentReceived.amount === '₹1,500.00', 'Payment amount verified: ₹1,500.00');
 
-    // ── TEST 4: Targeted Revocation & Socket Teardown ────────────────────
+    // Verify client registration in server devices table
+    const pairedList = server.getPairedDevices();
+    assert(pairedList.length === 1, 'Server registers client in paired devices table');
+    assert(pairedList[0].id === client.deviceId, 'Client deviceId recorded in paired registry');
+
+    // ── TEST 3: Anti-Tamper & Bad Key Rejection ─────────────────────────
+    console.log('\n--- Test 3: Anti-Tamper & Unauthorized Sender Rejection ---');
+    let badPaymentReceived = false;
+    server.onPaymentNotification = () => { badPaymentReceived = true; };
+
+    // Attempt decrypting with a fake seed
+    const fakeSeed = crypto.randomBytes(32).toString('hex');
+    const unauthorizedEnvelope = p2pCrypto.encrypt({
+      sender: 'Hacker',
+      amount: '₹99,999.00'
+    }, fakeSeed);
+
+    server._handleRelayMessage(unauthorizedEnvelope);
+    assert(badPaymentReceived === false, 'Server rejected unauthorized packet encrypted with invalid seed');
+
+    // ── TEST 4: Targeted Revocation & Access Termination ────────────────
     console.log('\n--- Test 4: Targeted Revocation & Immediate Teardown ---');
     const clientId = client.deviceId;
     const revoked = server.revokeDevice(clientId);
 
     assert(revoked === true, 'Server successfully executed targeted revocation');
-    assert(server.getPairedDevices().length === 0, 'Server paired devices registry cleared');
+    assert(server.isDeviceRevoked(clientId) === true, 'Device ID recorded in revoked clients list');
+    assert(server.getPairedDevices().length === 0, 'Server paired devices registry cleared of revoked device');
 
-    // Wait for socket teardown
-    await new Promise(r => setTimeout(r, 500));
-    assert(server.activeSockets.size === 0, 'Server terminated active socket for revoked client');
+    // Attempt sending after revocation
+    let blockedReceived = false;
+    server.onPaymentNotification = () => { blockedReceived = true; };
+
+    const postRevokeEnvelope = p2pCrypto.encrypt({
+      sender: 'Suresh Raina',
+      amount: '₹500.00',
+      clientDeviceId: clientId
+    }, server.serverSeed, { senderId: clientId });
+
+    server._handleRelayMessage(postRevokeEnvelope);
+    assert(blockedReceived === false, 'Server strictly drops any subsequent packets from revoked device');
 
     console.log(`\n========================================`);
     console.log(`📊 P2P E2E Test Summary: ${testsPassed} passed, ${testsFailed} failed`);
