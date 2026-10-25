@@ -243,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
     widgetTargetMap: {
       alerts: {
         badge: 'ALERTS',
-        previewUrl: '/overlay/alert',
+        previewUrl: '/overlay/alerts',
         codeKind: 'alert'
       },
       goal: {
@@ -2282,7 +2282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!iframe) return;
-        let previewUrl = TAB_PREVIEW_URLS[tab] || '/overlay/alert';
+        let previewUrl = TAB_PREVIEW_URLS[tab] || '/overlay/alerts';
         if (tab === 'lists') {
           previewUrl = `/overlay/list?id=${currentListConfig().id}`;
         }
@@ -2732,6 +2732,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function runTestAlertWithAmount(specificAmount) {
     syncLivePreview();
     const testData = sampleAlert(specificAmount);
+    testData.alertId = 'test_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     const amountVal = TemplateMatcher.parseAmount(testData.amount);
     const resolved = TemplateMatcher.resolve(config, amountVal);
 
@@ -2807,8 +2808,10 @@ document.addEventListener('DOMContentLoaded', () => {
       readFormValues();
       syncLivePreview();
       const loadedTemplate = currentTemplate();
+      const alertId = 'test_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const testData = {
         ...sampleAlert(),
+        alertId,
         alertTemplateId: loadedTemplate ? loadedTemplate.id : null,
         settings: config
       };
@@ -3553,7 +3556,7 @@ document.addEventListener('DOMContentLoaded', () => {
     on('btn-copy-current-url', 'click', (e) => {
       if (!iframe) return;
       let path = new URL(iframe.src, location.origin).pathname;
-      if (path === '/preview.html' || path === '/overlay/alert') path = '/overlay/alerts';
+      if (path === '/preview.html') path = '/overlay/alerts';
 
       const base = cachedNetworkInfo ? `http://${cachedNetworkInfo.primaryIp}:${cachedNetworkInfo.port}` : location.origin;
       const fullUrl = `${base}${path}`;
@@ -3565,7 +3568,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!iframe) return;
       let url = iframe.src;
       const path = new URL(url, location.origin).pathname;
-      if (path === '/preview.html' || path === '/overlay/alert') {
+      if (path === '/preview.html') {
         url = '/overlay/alerts';
       }
       window.open(url, '_blank');

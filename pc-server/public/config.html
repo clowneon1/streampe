@@ -133,8 +133,7 @@
       <div class="profile-switcher-card">
         <label for="select-profile" class="profile-label"><i data-lucide="user"
             style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> Active Profile</label>
-        <select id="select-profile" class="form-control select-profile-dropdown"
-          x-model="$store.studio.currentProfile"
+        <select id="select-profile" class="form-control select-profile-dropdown" x-model="$store.studio.currentProfile"
           @change="$store.studio.switchProfile($event.target.value)">
           <template x-for="p in $store.studio.profiles" :key="p">
             <option :value="p" x-text="p" :selected="p === $store.studio.currentProfile"></option>
@@ -146,12 +145,13 @@
               data-lucide="plus"></i></button>
           <button class="btn btn-outline profile-icon-btn" type="button" id="btn-profile-clone"
             title="Clone Active Profile"
-            @click="const name = prompt('Enter clone profile name:', $store.studio.currentProfile + ' Copy'); if (name) $store.studio.cloneProfile(name);"><i data-lucide="copy"></i></button>
+            @click="const name = prompt('Enter clone profile name:', $store.studio.currentProfile + ' Copy'); if (name) $store.studio.cloneProfile(name);"><i
+              data-lucide="copy"></i></button>
           <button class="btn btn-outline profile-icon-btn" type="button" id="btn-profile-rename"
             title="Rename Profile"><i data-lucide="pencil"></i></button>
-          <button class="btn btn-danger profile-icon-btn" type="button" id="btn-profile-delete"
-            title="Delete Profile"
-            @click="if (confirm('Delete profile ' + $store.studio.currentProfile + '?')) $store.studio.deleteProfile();"><i data-lucide="trash-2"></i></button>
+          <button class="btn btn-danger profile-icon-btn" type="button" id="btn-profile-delete" title="Delete Profile"
+            @click="if (confirm('Delete profile ' + $store.studio.currentProfile + '?')) $store.studio.deleteProfile();"><i
+              data-lucide="trash-2"></i></button>
         </div>
         <div style="display: flex; gap: 6px;">
           <button class="btn btn-outline profile-icon-btn" type="button" id="btn-profile-export"
@@ -298,7 +298,8 @@
               <div class="form-group">
                 <label for="input-subtitle-template">Subtitle Template</label>
                 <input type="text" id="input-subtitle-template" class="form-control"
-                  placeholder="{{sourceApp}} payment received" x-model="$store.studio.activeTemplate.text.subtitleTemplate" />
+                  placeholder="{{sourceApp}} payment received"
+                  x-model="$store.studio.activeTemplate.text.subtitleTemplate" />
               </div>
 
               <div class="variable-pills-container">
@@ -329,7 +330,8 @@
                 <label for="input-image-url">Image or GIF URL (Drag &amp; Drop here)</label>
                 <div class="input-with-button">
                   <input type="text" id="input-image-url" class="form-control"
-                    placeholder="https://example.com/alert.gif or select file..." x-model="$store.studio.activeTemplate.image.imageUrl" />
+                    placeholder="https://example.com/alert.gif or select file..."
+                    x-model="$store.studio.activeTemplate.image.imageUrl" />
                   <button class="btn btn-secondary btn-browse" type="button" id="btn-browse-image"><i
                       data-lucide="folder-open"></i>
                     Browse</button>
@@ -341,7 +343,8 @@
                 <label for="input-sound-url">Sound URL or Local File (Drag &amp; Drop here)</label>
                 <div class="input-with-button">
                   <input type="text" id="input-sound-url" class="form-control"
-                    placeholder="https://example.com/chime.mp3 or select audio file..." x-model="$store.studio.activeTemplate.sound.soundUrl" />
+                    placeholder="https://example.com/chime.mp3 or select audio file..."
+                    x-model="$store.studio.activeTemplate.sound.soundUrl" />
                   <button class="btn btn-secondary btn-browse" type="button" id="btn-browse-sound"><i
                       data-lucide="folder-open"></i>
                     Browse</button>
@@ -353,13 +356,15 @@
 
               <div class="form-group">
                 <label for="input-sound-volume">Sound Volume</label>
-                <input type="number" id="input-sound-volume" class="form-control" min="0" max="100" x-model.number="$store.studio.activeTemplate.sound.soundVolume" />
+                <input type="number" id="input-sound-volume" class="form-control" min="0" max="100"
+                  x-model.number="$store.studio.activeTemplate.sound.soundVolume" />
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label for="select-media-position">Media Position</label>
-                  <select id="select-media-position" class="form-control" x-model="$store.studio.activeTemplate.image.position">
+                  <select id="select-media-position" class="form-control"
+                    x-model="$store.studio.activeTemplate.image.position">
                     <option value="top">Top</option>
                     <option value="left">Left</option>
                     <option value="right">Right</option>
@@ -370,7 +375,8 @@
                 <div class="form-group">
                   <label for="input-media-size">Media Size</label>
                   <div class="input-unit-group">
-                    <input type="number" id="input-media-size" class="form-control" min="10" max="2000" x-model.number="$store.studio.activeTemplate.image.size" />
+                    <input type="number" id="input-media-size" class="form-control" min="10" max="2000"
+                      x-model.number="$store.studio.activeTemplate.image.size" />
                     <span class="unit-label">px</span>
                   </div>
                 </div>
@@ -421,14 +427,19 @@
                 </div>
 
                 <!-- Hidden inputs for seamless form data binding -->
-                <textarea id="tpl-tts-template" style="display: none;" x-model="$store.studio.activeTemplate.tts.template"></textarea>
-                <select id="tpl-tts-provider" style="display: none;" x-model="$store.studio.activeTemplate.tts.provider">
+                <textarea id="tpl-tts-template" style="display: none;"
+                  x-model="$store.studio.activeTemplate.tts.template"></textarea>
+                <select id="tpl-tts-provider" style="display: none;"
+                  x-model="$store.studio.activeTemplate.tts.provider">
                   <option value="edge">edge</option>
                   <option value="local">local</option>
                 </select>
-                <select id="tpl-tts-voice" style="display: none;" x-model="$store.studio.activeTemplate.tts.voice"></select>
-                <input type="number" id="tpl-tts-rate" style="display: none;" x-model.number="$store.studio.activeTemplate.tts.rate" />
-                <input type="number" id="tpl-tts-pitch" style="display: none;" x-model.number="$store.studio.activeTemplate.tts.pitch" />
+                <select id="tpl-tts-voice" style="display: none;"
+                  x-model="$store.studio.activeTemplate.tts.voice"></select>
+                <input type="number" id="tpl-tts-rate" style="display: none;"
+                  x-model.number="$store.studio.activeTemplate.tts.rate" />
+                <input type="number" id="tpl-tts-pitch" style="display: none;"
+                  x-model.number="$store.studio.activeTemplate.tts.pitch" />
               </div>
             </div>
           </details>
@@ -460,21 +471,7 @@
                 <div class="input-with-button">
                   <input type="number" id="input-match-test" class="form-control" placeholder="e.g. 500" step="any" />
                   <button class="btn btn-secondary" type="button" id="btn-match-test"><i data-lucide="zap"></i> Test
-                    Alert for
-                    Amount</button>
-                </div>
-                <div class="variable-pills" style="margin-top: 8px; flex-wrap: wrap; gap: 6px; align-items: center;">
-                  <span class="pills-label">Quick Test Amounts:</span>
-                  <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="50"
-                    style="padding: 2px 8px; font-size: 11px;">&#8377;50</button>
-                  <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="100"
-                    style="padding: 2px 8px; font-size: 11px;">&#8377;100</button>
-                  <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="500"
-                    style="padding: 2px 8px; font-size: 11px;">&#8377;500</button>
-                  <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="1000"
-                    style="padding: 2px 8px; font-size: 11px;">&#8377;1,000</button>
-                  <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="5000"
-                    style="padding: 2px 8px; font-size: 11px;">&#8377;5,000</button>
+                    Alert for Amount</button>
                 </div>
                 <p class="panel-desc" id="match-test-result"
                   style="margin-top: 6px; font-weight: 600; color: var(--accent-color);"></p>
@@ -503,7 +500,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="tpl-font-family">Font Family</label>
-                  <select id="tpl-font-family" class="form-control" x-model="$store.studio.activeTemplate.text.fontFamily">
+                  <select id="tpl-font-family" class="form-control"
+                    x-model="$store.studio.activeTemplate.text.fontFamily">
                     <option value="Inter">Inter</option>
                     <option value="Outfit">Outfit</option>
                     <option value="Poppins">Poppins</option>
@@ -516,8 +514,10 @@
                 <div class="form-group">
                   <label for="tpl-font-size">Font Size</label>
                   <div class="input-unit-group">
-                    <input type="number" id="tpl-font-size" class="form-control" step="0.1" x-model.number="$store.studio.activeTemplate.text.fontSize" />
-                    <select id="tpl-font-size-unit" class="form-control unit-select" x-model="$store.studio.activeTemplate.text.fontSizeUnit">
+                    <input type="number" id="tpl-font-size" class="form-control" step="0.1"
+                      x-model.number="$store.studio.activeTemplate.text.fontSize" />
+                    <select id="tpl-font-size-unit" class="form-control unit-select"
+                      x-model="$store.studio.activeTemplate.text.fontSizeUnit">
                       <option value="px">px</option>
                       <option value="%">%</option>
                       <option value="em">em</option>
@@ -532,7 +532,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="tpl-font-weight">Font Weight</label>
-                  <select id="tpl-font-weight" class="form-control" x-model.number="$store.studio.activeTemplate.text.fontWeight">
+                  <select id="tpl-font-weight" class="form-control"
+                    x-model.number="$store.studio.activeTemplate.text.fontWeight">
                     <option value="100">100</option>
                     <option value="200">200</option>
                     <option value="300">300</option>
@@ -546,7 +547,8 @@
                 </div>
                 <div class="form-group">
                   <label for="tpl-font-style">Font Style</label>
-                  <select id="tpl-font-style" class="form-control" x-model="$store.studio.activeTemplate.text.fontStyle">
+                  <select id="tpl-font-style" class="form-control"
+                    x-model="$store.studio.activeTemplate.text.fontStyle">
                     <option value="normal">Normal</option>
                     <option value="italic">Italic</option>
                     <option value="oblique">Oblique</option>
@@ -557,7 +559,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="tpl-text-align">Text Alignment</label>
-                  <select id="tpl-text-align" class="form-control" x-model="$store.studio.activeTemplate.text.textAlign">
+                  <select id="tpl-text-align" class="form-control"
+                    x-model="$store.studio.activeTemplate.text.textAlign">
                     <option value="left">Left</option>
                     <option value="center">Center</option>
                     <option value="right">Right</option>
@@ -566,7 +569,8 @@
                 </div>
                 <div class="form-group">
                   <label for="tpl-text-transform">Capitalization</label>
-                  <select id="tpl-text-transform" class="form-control" x-model="$store.studio.activeTemplate.text.textTransform">
+                  <select id="tpl-text-transform" class="form-control"
+                    x-model="$store.studio.activeTemplate.text.textTransform">
                     <option value="none">Normal Text</option>
                     <option value="uppercase">UPPERCASE</option>
                     <option value="lowercase">lowercase</option>
@@ -579,8 +583,10 @@
                 <div class="form-group">
                   <label for="tpl-letter-spacing">Letter Spacing</label>
                   <div class="input-unit-group">
-                    <input type="number" id="tpl-letter-spacing" class="form-control" step="0.1" x-model.number="$store.studio.activeTemplate.text.letterSpacing" />
-                    <select id="tpl-letter-spacing-unit" class="form-control unit-select" x-model="$store.studio.activeTemplate.text.letterSpacingUnit">
+                    <input type="number" id="tpl-letter-spacing" class="form-control" step="0.1"
+                      x-model.number="$store.studio.activeTemplate.text.letterSpacing" />
+                    <select id="tpl-letter-spacing-unit" class="form-control unit-select"
+                      x-model="$store.studio.activeTemplate.text.letterSpacingUnit">
                       <option value="px">px</option>
                       <option value="em">em</option>
                       <option value="rem">rem</option>
@@ -597,8 +603,10 @@
               <div class="form-group">
                 <label>Text Color</label>
                 <div class="color-picker-row">
-                  <input type="color" id="tpl-text-color" class="color-picker" x-model="$store.studio.activeTemplate.text.color" />
-                  <input type="text" id="tpl-text-color-hex" class="form-control" x-model="$store.studio.activeTemplate.text.color" />
+                  <input type="color" id="tpl-text-color" class="color-picker"
+                    x-model="$store.studio.activeTemplate.text.color" />
+                  <input type="text" id="tpl-text-color-hex" class="form-control"
+                    x-model="$store.studio.activeTemplate.text.color" />
                 </div>
               </div>
             </div>
@@ -609,13 +617,15 @@
             <summary class="collapsible-summary">
               <span><i data-lucide="palette"
                   style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Colors, Borders
-                  &amp; Backgrounds</span>
+                &amp; Backgrounds</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group">
                 <label class="checkbox-row">
-                  <input type="checkbox" id="chk-transparent-bg" :checked="$store.studio.activeTemplate.style.backgroundOpacity === 0" @change="$store.studio.activeTemplate.style.backgroundOpacity = $event.target.checked ? 0 : 85" />
+                  <input type="checkbox" id="chk-transparent-bg"
+                    :checked="$store.studio.activeTemplate.style.backgroundOpacity === 0"
+                    @change="$store.studio.activeTemplate.style.backgroundOpacity = $event.target.checked ? 0 : 85" />
                   <span>Transparent Background (0% Opacity)</span>
                 </label>
               </div>
@@ -623,39 +633,47 @@
               <div class="form-group">
                 <label>Background Color</label>
                 <div class="color-picker-row">
-                  <input type="color" id="input-bg-color" class="color-picker" x-model="$store.studio.activeTemplate.style.backgroundColor" />
-                  <input type="text" id="input-bg-color-hex" class="form-control" x-model="$store.studio.activeTemplate.style.backgroundColor" />
+                  <input type="color" id="input-bg-color" class="color-picker"
+                    x-model="$store.studio.activeTemplate.style.backgroundColor" />
+                  <input type="text" id="input-bg-color-hex" class="form-control"
+                    x-model="$store.studio.activeTemplate.style.backgroundColor" />
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="input-bg-opacity">Background Opacity (%)</label>
-                <input type="number" id="input-bg-opacity" class="form-control" min="0" max="100" x-model.number="$store.studio.activeTemplate.style.backgroundOpacity" />
+                <input type="number" id="input-bg-opacity" class="form-control" min="0" max="100"
+                  x-model.number="$store.studio.activeTemplate.style.backgroundOpacity" />
               </div>
 
               <div class="form-group">
                 <label>Accent Color</label>
                 <div class="color-picker-row">
-                  <input type="color" id="input-accent-color" class="color-picker" x-model="$store.studio.activeTemplate.style.accentColor" />
-                  <input type="text" id="input-accent-color-hex" class="form-control" x-model="$store.studio.activeTemplate.style.accentColor" />
+                  <input type="color" id="input-accent-color" class="color-picker"
+                    x-model="$store.studio.activeTemplate.style.accentColor" />
+                  <input type="text" id="input-accent-color-hex" class="form-control"
+                    x-model="$store.studio.activeTemplate.style.accentColor" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label for="input-border-width">Side Accent Border Width (px)</label>
-                  <input type="number" id="input-border-width" class="form-control" min="0" max="500" x-model.number="$store.studio.activeTemplate.style.borderWidth" />
+                  <input type="number" id="input-border-width" class="form-control" min="0" max="500"
+                    x-model.number="$store.studio.activeTemplate.style.borderWidth" />
                 </div>
 
                 <div class="form-group">
                   <label for="input-border-radius">Border Radius (px)</label>
-                  <input type="number" id="input-border-radius" class="form-control" min="0" max="2000" x-model.number="$store.studio.activeTemplate.style.borderRadius" />
+                  <input type="number" id="input-border-radius" class="form-control" min="0" max="2000"
+                    x-model.number="$store.studio.activeTemplate.style.borderRadius" />
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="input-padding">Card Padding (px)</label>
-                <input type="number" id="input-padding" class="form-control" min="0" max="2000" x-model.number="$store.studio.activeTemplate.style.padding" />
+                <input type="number" id="input-padding" class="form-control" min="0" max="2000"
+                  x-model.number="$store.studio.activeTemplate.style.padding" />
               </div>
             </div>
           </details>
@@ -671,7 +689,8 @@
             <div class="collapsible-content">
               <div class="form-group">
                 <label for="select-anim-type">Animation Type</label>
-                <select id="select-anim-type" class="form-control" x-model="$store.studio.activeTemplate.animation.type">
+                <select id="select-anim-type" class="form-control"
+                  x-model="$store.studio.activeTemplate.animation.type">
                   <option value="slide-up">Slide Up</option>
                   <option value="slide-down">Slide Down</option>
                   <option value="fade-in">Fade In</option>
@@ -708,7 +727,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="tpl-canvas-preset">Canvas Preset</label>
-                  <select id="tpl-canvas-preset" class="form-control" data-canvas-preset="tpl" x-model="$store.studio.activeTemplate.canvas.preset">
+                  <select id="tpl-canvas-preset" class="form-control" data-canvas-preset="tpl"
+                    x-model="$store.studio.activeTemplate.canvas.preset">
                     <option value="1080p">1080p — 1920 × 1080</option>
                     <option value="720p">720p — 1280 × 720</option>
                     <option value="custom">Custom</option>
@@ -716,18 +736,22 @@
                 </div>
                 <div class="form-group">
                   <label for="tpl-canvas-width">Canvas Width (px)</label>
-                  <input type="number" id="tpl-canvas-width" class="form-control" min="100" max="7680" x-model.number="$store.studio.activeTemplate.canvas.width" />
+                  <input type="number" id="tpl-canvas-width" class="form-control" min="100" max="7680"
+                    x-model.number="$store.studio.activeTemplate.canvas.width" />
                 </div>
                 <div class="form-group">
                   <label for="tpl-canvas-height">Canvas Height (px)</label>
-                  <input type="number" id="tpl-canvas-height" class="form-control" min="100" max="4320" x-model.number="$store.studio.activeTemplate.canvas.height" />
+                  <input type="number" id="tpl-canvas-height" class="form-control" min="100" max="4320"
+                    x-model.number="$store.studio.activeTemplate.canvas.height" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label for="tpl-position-preset">Position Preset</label>
-                  <select id="tpl-position-preset" class="form-control" x-model="$store.studio.activeTemplate.layout.positionPreset" @change="$store.studio.applyPositionPreset($event.target.value)">
+                  <select id="tpl-position-preset" class="form-control"
+                    x-model="$store.studio.activeTemplate.layout.positionPreset"
+                    @change="$store.studio.applyPositionPreset($event.target.value)">
                     <option value="center">Center</option>
                     <option value="top-left">Top Left</option>
                     <option value="top-center">Top Center</option>
@@ -739,7 +763,8 @@
                 </div>
                 <div class="form-group">
                   <label for="tpl-layout-width">Alert Width (px)</label>
-                  <input type="number" id="tpl-layout-width" class="form-control" min="40" max="4000" x-model.number="$store.studio.activeTemplate.layout.width" />
+                  <input type="number" id="tpl-layout-width" class="form-control" min="40" max="4000"
+                    x-model.number="$store.studio.activeTemplate.layout.width" />
                 </div>
               </div>
             </div>
@@ -818,7 +843,8 @@
             <div class="collapsible-content">
               <div class="form-group">
                 <label for="input-goal-title">Goal Title Template</label>
-                <input type="text" id="input-goal-title" class="form-control" placeholder="Payment Goal" x-model="$store.studio.config.widgets.goal.text.titleTemplate" />
+                <input type="text" id="input-goal-title" class="form-control" placeholder="Payment Goal"
+                  x-model="$store.studio.config.widgets.goal.text.titleTemplate" />
               </div>
 
               <div class="variable-pills-container" style="margin-bottom: 16px;">
@@ -837,17 +863,20 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="input-goal-target">Target Amount (&#8377;)</label>
-                  <input type="number" id="input-goal-target" class="form-control" x-model.number="$store.studio.config.widgets.goal.targetAmount" />
+                  <input type="number" id="input-goal-target" class="form-control"
+                    x-model.number="$store.studio.config.widgets.goal.targetAmount" />
                 </div>
 
                 <div class="form-group">
                   <label for="input-goal-current">Current Amount (&#8377;)</label>
-                  <input type="number" id="input-goal-current" class="form-control" x-model.number="$store.studio.config.widgets.goal.currentAmount" />
+                  <input type="number" id="input-goal-current" class="form-control"
+                    x-model.number="$store.studio.config.widgets.goal.currentAmount" />
                 </div>
 
                 <div class="form-group">
                   <label for="input-goal-end-date">Target End Date</label>
-                  <input type="date" id="input-goal-end-date" class="form-control" x-model="$store.studio.config.widgets.goal.endDate" />
+                  <input type="date" id="input-goal-end-date" class="form-control"
+                    x-model="$store.studio.config.widgets.goal.endDate" />
                 </div>
               </div>
 
@@ -883,15 +912,19 @@
                 <div class="form-group">
                   <label for="input-goal-fill-color">Fill Bar Color</label>
                   <div class="color-picker-row">
-                    <input type="color" id="input-goal-fill-color" class="color-picker" x-model="$store.studio.config.widgets.goal.style.fillColor" />
-                    <input type="text" id="input-goal-fill-color-hex" class="form-control" x-model="$store.studio.config.widgets.goal.style.fillColor" />
+                    <input type="color" id="input-goal-fill-color" class="color-picker"
+                      x-model="$store.studio.config.widgets.goal.style.fillColor" />
+                    <input type="text" id="input-goal-fill-color-hex" class="form-control"
+                      x-model="$store.studio.config.widgets.goal.style.fillColor" />
                   </div>
                 </div>
                 <div class="form-group">
                   <label for="input-goal-bar-color">Bar Track Color</label>
                   <div class="color-picker-row">
-                    <input type="color" id="input-goal-bar-color" class="color-picker" x-model="$store.studio.config.widgets.goal.style.barColor" />
-                    <input type="text" id="input-goal-bar-color-hex" class="form-control" x-model="$store.studio.config.widgets.goal.style.barColor" />
+                    <input type="color" id="input-goal-bar-color" class="color-picker"
+                      x-model="$store.studio.config.widgets.goal.style.barColor" />
+                    <input type="text" id="input-goal-bar-color-hex" class="form-control"
+                      x-model="$store.studio.config.widgets.goal.style.barColor" />
                   </div>
                 </div>
               </div>
@@ -899,8 +932,10 @@
               <div class="form-group">
                 <label>Background Color</label>
                 <div class="color-picker-row">
-                  <input type="color" id="input-goal-bg-color" class="color-picker" x-model="$store.studio.config.widgets.goal.style.backgroundColor" />
-                  <input type="text" id="input-goal-bg-color-hex" class="form-control" x-model="$store.studio.config.widgets.goal.style.backgroundColor" />
+                  <input type="color" id="input-goal-bg-color" class="color-picker"
+                    x-model="$store.studio.config.widgets.goal.style.backgroundColor" />
+                  <input type="text" id="input-goal-bg-color-hex" class="form-control"
+                    x-model="$store.studio.config.widgets.goal.style.backgroundColor" />
                 </div>
               </div>
 
@@ -915,20 +950,25 @@
                     <span>Enable</span>
                   </label>
                 </div>
-                <div id="goal-fill2-container" class="color-picker-row" x-show="$store.studio.config.widgets.goal.style.useGradient">
-                  <input type="color" id="input-goal-fill-color2" class="color-picker" x-model="$store.studio.config.widgets.goal.style.fillColor2" />
-                  <input type="text" id="input-goal-fill-color2-hex" class="form-control" x-model="$store.studio.config.widgets.goal.style.fillColor2" />
+                <div id="goal-fill2-container" class="color-picker-row"
+                  x-show="$store.studio.config.widgets.goal.style.useGradient">
+                  <input type="color" id="input-goal-fill-color2" class="color-picker"
+                    x-model="$store.studio.config.widgets.goal.style.fillColor2" />
+                  <input type="text" id="input-goal-fill-color2-hex" class="form-control"
+                    x-model="$store.studio.config.widgets.goal.style.fillColor2" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label for="input-goal-bar-height">Bar Height (px)</label>
-                  <input type="number" id="input-goal-bar-height" class="form-control" min="1" max="500" x-model.number="$store.studio.config.widgets.goal.style.barHeight" />
+                  <input type="number" id="input-goal-bar-height" class="form-control" min="1" max="500"
+                    x-model.number="$store.studio.config.widgets.goal.style.barHeight" />
                 </div>
                 <div class="form-group">
                   <label for="select-goal-effect">Bar Fill Effect</label>
-                  <select id="select-goal-effect" class="form-control" x-model="$store.studio.config.widgets.goal.style.effect">
+                  <select id="select-goal-effect" class="form-control"
+                    x-model="$store.studio.config.widgets.goal.style.effect">
                     <option value="none">None</option>
                     <option value="glow">Animated Glow</option>
                     <option value="shimmer">Shimmer Streak</option>
@@ -944,7 +984,8 @@
                 </div>
                 <div class="form-group">
                   <label for="input-goal-bar-opacity">Bar Opacity (%)</label>
-                  <input type="number" id="input-goal-bar-opacity" class="form-control" min="0" max="100" x-model.number="$store.studio.config.widgets.goal.style.barOpacity" />
+                  <input type="number" id="input-goal-bar-opacity" class="form-control" min="0" max="100"
+                    x-model.number="$store.studio.config.widgets.goal.style.barOpacity" />
                 </div>
               </div>
 
@@ -956,13 +997,15 @@
                 </div>
                 <div class="form-group">
                   <label for="input-goal-border-width">Border Width (px)</label>
-                  <input type="number" id="input-goal-border-width" class="form-control" min="0" max="50" x-model.number="$store.studio.config.widgets.goal.style.borderWidth" />
+                  <input type="number" id="input-goal-border-width" class="form-control" min="0" max="50"
+                    x-model.number="$store.studio.config.widgets.goal.style.borderWidth" />
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="input-goal-bg-opacity">Background Opacity (%)</label>
-                <input type="number" id="input-goal-bg-opacity" class="form-control" min="0" max="100" x-model.number="$store.studio.config.widgets.goal.style.backgroundOpacity" />
+                <input type="number" id="input-goal-bg-opacity" class="form-control" min="0" max="100"
+                  x-model.number="$store.studio.config.widgets.goal.style.backgroundOpacity" />
               </div>
             </div>
           </details>
@@ -1215,7 +1258,8 @@
                 </div>
                 <div class="form-group">
                   <label for="input-list-title">Overlay Title Template</label>
-                  <input type="text" id="input-list-title" class="form-control" placeholder="Top Supporters" x-model="$store.studio.activeList.text.titleTemplate" />
+                  <input type="text" id="input-list-title" class="form-control" placeholder="Top Supporters"
+                    x-model="$store.studio.activeList.text.titleTemplate" />
                 </div>
               </div>
 
@@ -1231,7 +1275,8 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="select-list-provider">Payment App Filter</label>
-                  <select id="select-list-provider" class="form-control" x-model="$store.studio.activeList.filter.provider">
+                  <select id="select-list-provider" class="form-control"
+                    x-model="$store.studio.activeList.filter.provider">
                     <option value="all">All Payment Methods</option>
                     <option value="phonepe">PhonePe Only</option>
                     <option value="gpay">Google Pay (GPay) Only</option>
@@ -1241,7 +1286,8 @@
                 </div>
                 <div class="form-group">
                   <label for="input-list-min-amount">Minimum Donation (&#8377;)</label>
-                  <input type="number" id="input-list-min-amount" class="form-control" min="0" placeholder="0 (No minimum)" x-model.number="$store.studio.activeList.filter.minAmount" />
+                  <input type="number" id="input-list-min-amount" class="form-control" min="0"
+                    placeholder="0 (No minimum)" x-model.number="$store.studio.activeList.filter.minAmount" />
                 </div>
               </div>
 
@@ -1249,7 +1295,8 @@
                 <div class="form-group">
                   <label for="select-list-max">Max Entries Displayed</label>
                   <div class="input-with-button">
-                    <select id="select-list-max" class="form-control" style="flex: 1.5;" x-model.number="$store.studio.activeList.limit">
+                    <select id="select-list-max" class="form-control" style="flex: 1.5;"
+                      x-model.number="$store.studio.activeList.limit">
                       <option value="3">Top 3 Entries</option>
                       <option value="5">Top 5 Entries</option>
                       <option value="10">Top 10 Entries</option>
@@ -1288,15 +1335,19 @@
                 <div class="form-group">
                   <label for="input-list-bg-color">Card Background Color</label>
                   <div class="input-with-button">
-                    <input type="color" id="input-list-bg-color" class="color-picker-input" x-model="$store.studio.activeList.style.backgroundColor" />
-                    <input type="text" id="input-list-bg-color-hex" class="form-control" x-model="$store.studio.activeList.style.backgroundColor" />
+                    <input type="color" id="input-list-bg-color" class="color-picker-input"
+                      x-model="$store.studio.activeList.style.backgroundColor" />
+                    <input type="text" id="input-list-bg-color-hex" class="form-control"
+                      x-model="$store.studio.activeList.style.backgroundColor" />
                   </div>
                 </div>
                 <div class="form-group">
                   <label for="input-list-accent-color">Accent Color</label>
                   <div class="input-with-button">
-                    <input type="color" id="input-list-accent-color" class="color-picker-input" x-model="$store.studio.activeList.style.accentColor" />
-                    <input type="text" id="input-list-accent-color-hex" class="form-control" x-model="$store.studio.activeList.style.accentColor" />
+                    <input type="color" id="input-list-accent-color" class="color-picker-input"
+                      x-model="$store.studio.activeList.style.accentColor" />
+                    <input type="text" id="input-list-accent-color-hex" class="form-control"
+                      x-model="$store.studio.activeList.style.accentColor" />
                   </div>
                 </div>
               </div>
@@ -1305,15 +1356,19 @@
                 <div class="form-group">
                   <label for="input-list-row-bg-color">Row Background Color</label>
                   <div class="input-with-button">
-                    <input type="color" id="input-list-row-bg-color" class="color-picker-input" x-model="$store.studio.activeList.style.rowBgColor" />
-                    <input type="text" id="input-list-row-bg-color-hex" class="form-control" x-model="$store.studio.activeList.style.rowBgColor" />
+                    <input type="color" id="input-list-row-bg-color" class="color-picker-input"
+                      x-model="$store.studio.activeList.style.rowBgColor" />
+                    <input type="text" id="input-list-row-bg-color-hex" class="form-control"
+                      x-model="$store.studio.activeList.style.rowBgColor" />
                   </div>
                 </div>
                 <div class="form-group">
                   <label for="input-list-border-color">Border Color</label>
                   <div class="input-with-button">
-                    <input type="color" id="input-list-border-color" class="color-picker-input" x-model="$store.studio.activeList.style.borderColor" />
-                    <input type="text" id="input-list-border-color-hex" class="form-control" x-model="$store.studio.activeList.style.borderColor" />
+                    <input type="color" id="input-list-border-color" class="color-picker-input"
+                      x-model="$store.studio.activeList.style.borderColor" />
+                    <input type="text" id="input-list-border-color-hex" class="form-control"
+                      x-model="$store.studio.activeList.style.borderColor" />
                   </div>
                 </div>
               </div>
@@ -1321,22 +1376,26 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="input-list-bg-opacity">Background Opacity (%)</label>
-                  <input type="number" id="input-list-bg-opacity" class="form-control" min="0" max="100" x-model.number="$store.studio.activeList.style.backgroundOpacity" />
+                  <input type="number" id="input-list-bg-opacity" class="form-control" min="0" max="100"
+                    x-model.number="$store.studio.activeList.style.backgroundOpacity" />
                 </div>
                 <div class="form-group">
                   <label for="input-list-border-width">Border Width (px)</label>
-                  <input type="number" id="input-list-border-width" class="form-control" min="0" max="20" x-model.number="$store.studio.activeList.style.borderWidth" />
+                  <input type="number" id="input-list-border-width" class="form-control" min="0" max="20"
+                    x-model.number="$store.studio.activeList.style.borderWidth" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label for="input-list-border-radius">Border Roundness (px)</label>
-                  <input type="number" id="input-list-border-radius" class="form-control" min="0" max="50" x-model.number="$store.studio.activeList.style.borderRadius" />
+                  <input type="number" id="input-list-border-radius" class="form-control" min="0" max="50"
+                    x-model.number="$store.studio.activeList.style.borderRadius" />
                 </div>
                 <div class="form-group">
                   <label for="input-list-padding">Internal Padding (px)</label>
-                  <input type="number" id="input-list-padding" class="form-control" min="0" max="100" x-model.number="$store.studio.activeList.style.padding" />
+                  <input type="number" id="input-list-padding" class="form-control" min="0" max="100"
+                    x-model.number="$store.studio.activeList.style.padding" />
                 </div>
               </div>
             </div>
@@ -1549,8 +1608,7 @@
               <button class="btn btn-secondary btn-copy-icon" type="button" id="btn-copy-cycling-url"
                 title="Copy Cycling Overlay URL"><i data-lucide="copy"></i></button>
               <label class="switch-container">
-                <input type="checkbox" id="chk-enable-cycling"
-                  x-model="$store.studio.config.widgets.cycling.enabled"
+                <input type="checkbox" id="chk-enable-cycling" x-model="$store.studio.config.widgets.cycling.enabled"
                   @change="$store.studio.scheduleAutoSave()" />
                 <span class="switch-slider"></span>
                 <span class="switch-label">Enable Widget</span>
@@ -1570,8 +1628,7 @@
                 <div class="form-group">
                   <label for="input-cycling-duration">Cycle Duration (ms)</label>
                   <input type="number" id="input-cycling-duration" class="form-control" min="1000" max="60000"
-                    step="500"
-                    x-model.number="$store.studio.config.widgets.cycling.cycleDuration"
+                    step="500" x-model.number="$store.studio.config.widgets.cycling.cycleDuration"
                     @input="$store.studio.scheduleAutoSave()" />
                 </div>
                 <div class="form-group">
@@ -1608,15 +1665,13 @@
                 <div class="form-group">
                   <label for="input-cycling-in-duration">Transition In Duration (ms)</label>
                   <input type="number" id="input-cycling-in-duration" class="form-control" min="100" max="5000"
-                    step="50"
-                    x-model.number="$store.studio.config.widgets.cycling.transitionInDuration"
+                    step="50" x-model.number="$store.studio.config.widgets.cycling.transitionInDuration"
                     @input="$store.studio.scheduleAutoSave()" />
                 </div>
                 <div class="form-group">
                   <label for="input-cycling-out-duration">Transition Out Duration (ms)</label>
                   <input type="number" id="input-cycling-out-duration" class="form-control" min="100" max="5000"
-                    step="50"
-                    x-model.number="$store.studio.config.widgets.cycling.transitionOutDuration"
+                    step="50" x-model.number="$store.studio.config.widgets.cycling.transitionOutDuration"
                     @input="$store.studio.scheduleAutoSave()" />
                 </div>
               </div>
@@ -1912,9 +1967,7 @@
             <h2 class="panel-title"><i data-lucide="send"></i> Custom Event Dispatcher &amp; Tester</h2>
             <p class="panel-desc">Dispatch realistic mobile payment notifications to OBS overlays. Select a payment
               provider, enter sender &amp; amount, and test regex parsing &amp; visual alerts.</p>
-          </div>
-
-          <!-- Presets toolbar -->
+          <!-- Quick Presets -->
           <div class="form-group"
             style="background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
             <label style="font-weight: 600; font-size: 13px;"><i data-lucide="zap"
@@ -2432,12 +2485,15 @@
             <div>
               <h2
                 style="margin: 0; font-size: 20px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; gap: 10px;">
-                <i data-lucide="radio" style="color: var(--accent); width: 22px; height: 22px;"></i> Connections &amp; OBS Overlays
+                <i data-lucide="radio" style="color: var(--accent); width: 22px; height: 22px;"></i> Connections &amp;
+                OBS Overlays
               </h2>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(0, 230, 118, 0.1); border: 1px solid rgba(0, 230, 118, 0.3); color: #00e676; font-size: 12px; font-weight: 600;">
-                <span style="width: 7px; height: 7px; border-radius: 50%; background: #00e676; box-shadow: 0 0 6px #00e676; display: inline-block;"></span>
+              <div
+                style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: rgba(0, 230, 118, 0.1); border: 1px solid rgba(0, 230, 118, 0.3); color: #00e676; font-size: 12px; font-weight: 600;">
+                <span
+                  style="width: 7px; height: 7px; border-radius: 50%; background: #00e676; box-shadow: 0 0 6px #00e676; display: inline-block;"></span>
                 DHT Swarm Active
               </div>
               <button class="btn btn-outline" id="btn-fix-firewall" type="button"
@@ -2452,10 +2508,13 @@
           </div>
 
           <!-- Top Grid: Phone Companion QR & OBS Browser Sources -->
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px;">
+          <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px;">
             <!-- Left: Pairing QR Card with Blur Security -->
-            <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center;">
-              <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+            <div class="card"
+              style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center;">
+              <div
+                style="font-weight: 700; font-size: 15px; margin-bottom: 4px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                 <i data-lucide="smartphone" style="color: var(--accent);"></i> Mobile Companion (P2P)
               </div>
               <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
@@ -2463,10 +2522,14 @@
               </div>
 
               <!-- Secure Blurred QR Container -->
-              <div id="p2p-qr-container" style="position: relative; width: 228px; height: 228px; background: #ffffff; padding: 14px; border-radius: var(--radius-md); box-shadow: 0 4px 16px rgba(0,0,0,0.3); margin-bottom: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                <img id="p2p-pairing-qr" src="" alt="Pairing QR Code" style="width: 200px; height: 200px; display: block; filter: blur(14px); transition: filter 0.2s ease;" />
-                <div id="p2p-qr-blur-overlay" style="position: absolute; inset: 0; background: rgba(10, 14, 23, 0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
-                  <button class="btn btn-primary" id="btn-toggle-qr-blur" type="button" style="font-size: 12px; padding: 8px 16px; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0, 229, 255, 0.25);">
+              <div id="p2p-qr-container"
+                style="position: relative; width: 228px; height: 228px; background: #ffffff; padding: 14px; border-radius: var(--radius-md); box-shadow: 0 4px 16px rgba(0,0,0,0.3); margin-bottom: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                <img id="p2p-pairing-qr" src="" alt="Pairing QR Code"
+                  style="width: 200px; height: 200px; display: block; filter: blur(14px); transition: filter 0.2s ease;" />
+                <div id="p2p-qr-blur-overlay"
+                  style="position: absolute; inset: 0; background: rgba(10, 14, 23, 0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+                  <button class="btn btn-primary" id="btn-toggle-qr-blur" type="button"
+                    style="font-size: 12px; padding: 8px 16px; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0, 229, 255, 0.25);">
                     <i data-lucide="eye" id="icon-qr-blur"></i> <span id="lbl-qr-blur">Show QR Code</span>
                   </button>
                 </div>
@@ -2474,13 +2537,15 @@
 
               <!-- Hide QR Button when revealed (Fixed height slot prevents any layout shift) -->
               <div style="height: 32px; margin-bottom: 14px; width: 100%; display: flex; align-items: center;">
-                <button class="btn btn-secondary btn-sm" id="btn-hide-qr" type="button" style="visibility: hidden; opacity: 0; pointer-events: none; width: 100%; font-size: 11.5px; padding: 6px 12px; justify-content: center; gap: 6px; transition: opacity 0.2s ease, visibility 0.2s;">
+                <button class="btn btn-secondary btn-sm" id="btn-hide-qr" type="button"
+                  style="visibility: hidden; opacity: 0; pointer-events: none; width: 100%; font-size: 11.5px; padding: 6px 12px; justify-content: center; gap: 6px; transition: opacity 0.2s ease, visibility 0.2s;">
                   <i data-lucide="eye-off"></i> Hide QR Code
                 </button>
               </div>
 
               <!-- Topic & Node Info -->
-              <div style="width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 14px; text-align: left; font-size: 12px;">
+              <div
+                style="width: 100%; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 14px; text-align: left; font-size: 12px;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                   <span style="color: var(--text-muted);">Server Name:</span>
                   <strong id="p2p-server-name" style="color: var(--text-primary);">-</strong>
@@ -2504,81 +2569,102 @@
             </div>
 
             <!-- Right: OBS Browser Source URLs -->
-            <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div class="card"
+              style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
-                  <div style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                  <div
+                    style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
                     <i data-lucide="monitor" style="color: var(--accent);"></i> OBS Browser Sources
                   </div>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <!-- Row 1: Alerts Overlay -->
-                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div
+                    style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                      <i data-lucide="bell" style="width: 15px; height: 15px; color: var(--accent); flex-shrink: 0;"></i>
+                      <i data-lucide="bell"
+                        style="width: 15px; height: 15px; color: var(--accent); flex-shrink: 0;"></i>
                       <div style="min-width: 0;">
                         <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Alerts Overlay</div>
-                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/alerts</code>
+                        <code
+                          style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/alerts</code>
                       </div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-alerts" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-alerts" type="button"
+                      style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
                       <i data-lucide="copy"></i> Copy
                     </button>
                   </div>
 
                   <!-- Row 2: Stream Goal -->
-                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div
+                    style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                       <i data-lucide="target" style="width: 15px; height: 15px; color: #ffab00; flex-shrink: 0;"></i>
                       <div style="min-width: 0;">
                         <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Stream Goal</div>
-                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/goal</code>
+                        <code
+                          style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/goal</code>
                       </div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-goal" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-goal" type="button"
+                      style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
                       <i data-lucide="copy"></i> Copy
                     </button>
                   </div>
 
                   <!-- Row 3: Leaderboards & Lists -->
-                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div
+                    style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                       <i data-lucide="trophy" style="width: 15px; height: 15px; color: #ffd600; flex-shrink: 0;"></i>
                       <div style="min-width: 0;">
-                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Leaderboard (Top Supporters)</div>
-                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=top-supporters</code>
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Leaderboard (Top
+                          Supporters)</div>
+                        <code
+                          style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=top-supporters</code>
                       </div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-list" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-list" type="button"
+                      style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
                       <i data-lucide="copy"></i> Copy
                     </button>
                   </div>
 
                   <!-- Row 4: Cycling Widget -->
-                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div
+                    style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                      <i data-lucide="refresh-cw" style="width: 15px; height: 15px; color: #00e5ff; flex-shrink: 0;"></i>
+                      <i data-lucide="refresh-cw"
+                        style="width: 15px; height: 15px; color: #00e5ff; flex-shrink: 0;"></i>
                       <div style="min-width: 0;">
                         <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Cycling Widget</div>
-                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/cycling-widget</code>
+                        <code
+                          style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/cycling-widget</code>
                       </div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-cycling" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-cycling" type="button"
+                      style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
                       <i data-lucide="copy"></i> Copy
                     </button>
                   </div>
 
                   <!-- Row 5: Recent Donations -->
-                  <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div
+                    style="background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                       <i data-lucide="history" style="width: 15px; height: 15px; color: #a78bfa; flex-shrink: 0;"></i>
                       <div style="min-width: 0;">
-                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Recent Donations</div>
-                        <code style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=recent-donations</code>
+                        <div style="font-weight: 600; font-size: 12px; color: var(--text-primary);">Recent Donations
+                        </div>
+                        <code
+                          style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; display: block;">/overlay/list?id=recent-donations</code>
                       </div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-recent" type="button" style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
+                    <button class="btn btn-secondary btn-sm" id="btn-copy-conn-recent" type="button"
+                      style="font-size: 11px; padding: 4px 10px; flex-shrink: 0;">
                       <i data-lucide="copy"></i> Copy
                     </button>
                   </div>
@@ -2588,9 +2674,12 @@
           </div>
 
           <!-- Bottom: Paired Devices List -->
-          <div class="card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-              <div style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+          <div class="card"
+            style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px;">
+            <div
+              style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
+              <div
+                style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
                 <i data-lucide="list"></i> Paired Companion Devices
                 <span id="p2p-devices-badge" class="preview-badge" style="font-size: 11px;">0 Active</span>
               </div>
@@ -2600,7 +2689,8 @@
             <div style="overflow-x: auto;">
               <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;">
                 <thead>
-                  <tr style="border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px;">
+                  <tr
+                    style="border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px;">
                     <th style="padding: 10px 12px;">Device</th>
                     <th style="padding: 10px 12px;">Device ID</th>
                     <th style="padding: 10px 12px;">Paired Date</th>
@@ -2611,9 +2701,11 @@
                 <tbody id="p2p-devices-table-body">
                   <tr>
                     <td colspan="5" style="padding: 32px 12px; text-align: center; color: var(--text-muted);">
-                      <i data-lucide="smartphone-nfc" style="width: 32px; height: 32px; margin-bottom: 8px; opacity: 0.5; display: inline-block;"></i>
+                      <i data-lucide="smartphone-nfc"
+                        style="width: 32px; height: 32px; margin-bottom: 8px; opacity: 0.5; display: inline-block;"></i>
                       <div>No companion devices paired yet.</div>
-                      <div style="font-size: 11.5px; margin-top: 4px;">Scan the QR code above with the StreamPe Android companion app.</div>
+                      <div style="font-size: 11.5px; margin-top: 4px;">Scan the QR code above with the StreamPe Android
+                        companion app.</div>
                     </td>
                   </tr>
                 </tbody>

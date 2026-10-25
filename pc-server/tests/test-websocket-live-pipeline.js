@@ -84,6 +84,8 @@ wss.on('connection', (ws, req) => {
         const notification = JSON.parse(data.toString());
         const decorated = {
           type: 'payment_notification',
+          alertId: notification.alertId || undefined,
+          simulated: notification.simulated || false,
           amount: notification.amount || '0',
           sender: notification.sender || 'Anonymous',
           sourceApp: notification.sourceApp || 'UPI'
@@ -198,6 +200,44 @@ async function runTests() {
       assert.strictEqual(received.payload.version, '2.2.8');
 
       obsWs.close();
+      await new Promise(r => setTimeout(r, 50));
+    });
+
+    // ── Test 5: Simulated / Mobile Test Dispatch to OBS ──
+    console.log('\n--- Test 5: Simulated & Mobile Test Alert Delivery to OBS Overlays ---');
+    await it('Delivers simulated/test payment alerts with alertId to connected OBS overlay sockets', async () => {
+      const obsWs = new WebSocket(`ws://127.0.0.1:${testPort}/obs`);
+      const androidWs = new WebSocket(`ws://127.0.0.1:${testPort}/android`);
+
+      await new Promise(r => obsWs.on('open', r));
+      await new Promise(r => androidWs.on('open', r));
+
+      const receivedPromise = new Promise((resolve) => {
+        obsWs.on('message', (data) => {
+          const msg = JSON.parse(data.toString());
+          if (msg.type === 'payment_notification' && msg.alertId === 'test_sim_99') {
+            resolve(msg);
+          }
+        });
+      });
+
+      androidWs.send(JSON.stringify({
+        alertId: 'test_sim_99',
+        simulated: true,
+        source: 'tester',
+        amount: 2500,
+        sender: 'Test Mobile User',
+        sourceApp: 'Google Pay'
+      }));
+
+      const broadcasted = await receivedPromise;
+      assert.strictEqual(broadcasted.type, 'payment_notification');
+      assert.strictEqual(broadcasted.alertId, 'test_sim_99');
+      assert.strictEqual(broadcasted.simulated, true);
+      assert.strictEqual(broadcasted.amount, 2500);
+
+      obsWs.close();
+      androidWs.close();
       await new Promise(r => setTimeout(r, 50));
     });
 

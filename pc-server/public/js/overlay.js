@@ -222,6 +222,23 @@
     }
   }
 
+  const recentAlertIds = new Set();
+  function isDuplicateAlert(data) {
+    if (!data) return false;
+    const id = data.alertId || data.id;
+    if (id) {
+      if (recentAlertIds.has(id)) return true;
+      recentAlertIds.add(id);
+      setTimeout(() => recentAlertIds.delete(id), 6000);
+      return false;
+    }
+    const fallbackSig = `${data.sender || ''}_${data.amount || ''}_${data.message || ''}_${data.timestamp || ''}`;
+    if (recentAlertIds.has(fallbackSig)) return true;
+    recentAlertIds.add(fallbackSig);
+    setTimeout(() => recentAlertIds.delete(fallbackSig), 1500);
+    return false;
+  }
+
   /**
    * Main alert entrypoint.
    * If Edge TTS is enabled, downloads the audio first.
@@ -229,6 +246,11 @@
    * - If response fails / times out: fires the alert overlay immediately with local speech fallback.
    */
   async function triggerAlert(notifData) {
+    if (!notifData) return;
+    if (isDuplicateAlert(notifData)) {
+      console.log('[Overlay] ⏭️ Skipping duplicate alert event:', notifData.alertId || notifData.sender);
+      return;
+    }
     console.log('[Overlay] 🔔 Triggering alert for payment:', notifData);
 
     const amount = TemplateMatcher.parseAmount(

@@ -185,7 +185,7 @@
         "backgroundOpacity": 85,
         "accentColor": "#9146ff",
         "borderRadius": 8,
-        "borderWidth": 4,
+        "borderWidth": 0,
         "padding": 20
       },
       "animation": {

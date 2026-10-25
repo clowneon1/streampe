@@ -1809,6 +1809,7 @@ function processPaymentForGoalAndLeaderboard(notification) {
 app.get('/app', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'app.html')));
 app.get('/config', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'config.html')));
 app.get('/preview', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'preview.html')));
+// ── Overlay Routes (Unified Canonical Endpoints) ────────────────────
 app.get('/overlay/alerts', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'overlay.html')));
 app.get('/overlay/goal', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'goal.html')));
 app.get('/overlay/list', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'list.html')));
@@ -3187,6 +3188,7 @@ app.post('/api/test', (req, res) => {
   }
   const result = broadcastSample({
     type: 'payment_notification',
+    alertId: body.alertId || ('test_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
     simulated: isSimulated,
     packageName: body.packageName || 'com.phonepe.app',
     appName: body.appName || 'PhonePe',
@@ -3195,6 +3197,7 @@ app.post('/api/test', (req, res) => {
     bigText: body.bigText || body.text || 'D SINGH has sent Rs. 500.00 to your bank account',
     sender: body.sender || '',
     amount: body.amount || '',
+    message: body.message || '',
     sourceApp: body.sourceApp || '',
     alertTemplateId: body.alertTemplateId || null,
     settings: body.settings || null,
