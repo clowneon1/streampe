@@ -146,7 +146,7 @@ class TestAlertFragment : Fragment() {
             val appName = if (pos == presets.indexOfFirst { it.label == "Custom" }) "Custom" else preset.appName
 
             if (title.isBlank() || text.isBlank()) {
-                Toast.makeText(requireContext(), "Title and text cannot be empty", Toast.LENGTH_SHORT).show()
+                view?.let { StudioToast.show(it, "Title and text cannot be empty", isError = true) }
                 return@setOnClickListener
             }
 
@@ -177,7 +177,7 @@ class TestAlertFragment : Fragment() {
 
             val logLine = "[${preset.label}] $title: $text\n"
             tvOutput.text = logLine + tvOutput.text
-            Toast.makeText(requireContext(), "Test alert sent to OBS", Toast.LENGTH_SHORT).show()
+            view?.let { StudioToast.show(it, "Test alert sent to OBS", isSuccess = true) }
         }
     }
 

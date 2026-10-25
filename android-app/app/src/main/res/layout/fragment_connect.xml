@@ -173,16 +173,5 @@
                 android:stateListAnimator="@null" />
 
         </LinearLayout>
-
-        <!-- Status / Error Messages -->
-        <TextView
-            android:id="@+id/tvConnectError"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="#FFFFFF"
-            android:gravity="center"
-            android:layout_marginTop="4dp" />
-
     </LinearLayout>
 </ScrollView>

@@ -10,6 +10,9 @@ data class PairedServerInfo(
     val topic: String,
     val port: Int = 2907,
     val endpoints: List<String> = emptyList(),
+    val relayHost: String = "relay.codepenguin.in",
+    val relayTopic: String = "",
+    val relayToken: String = "",
     val appVersion: String = "2.5.0"
 )
 
@@ -19,13 +22,14 @@ object PairingManager {
      * Parses the QR code JSON string produced by StreamPe PC.
      * Expected format:
      * {
-     *   "v": 1,
+     *   "v": 2,
      *   "sid": "srv_xxx",
      *   "name": "Stream Studio PC",
      *   "seed": "hex...",
      *   "topic": "hex...",
      *   "port": 2907,
      *   "endpoints": ["http://192.168.1.15:2907"],
+     *   "relayHost": "relay.codepenguin.in",
      *   "appVersion": "2.5.0"
      * }
      */
@@ -41,6 +45,9 @@ object PairingManager {
             val seed = json.optString("seed")
             val topic = json.optString("topic").ifBlank { json.optString("topicHex") }
             val port = json.optInt("port", 2907)
+            val relayHost = json.optString("relayHost").ifBlank { json.optString("relay", "relay.codepenguin.in") }
+            val relayTopic = json.optString("relayTopic").ifBlank { if (topic.isNotBlank()) "spe_${topic.take(32)}" else "" }
+            val relayToken = json.optString("relayToken")
             val appVersion = json.optString("appVersion", "2.5.0")
 
             val endpointsList = mutableListOf<String>()
@@ -60,6 +67,9 @@ object PairingManager {
                     topic = topic,
                     port = port,
                     endpoints = endpointsList,
+                    relayHost = relayHost,
+                    relayTopic = relayTopic,
+                    relayToken = relayToken,
                     appVersion = appVersion
                 )
             } else {
@@ -78,14 +88,18 @@ object PairingManager {
         prefs.pairedServerName = info.serverName
         prefs.pairedServerSeed = info.seed
         prefs.pairedServerTopic = info.topic
+        prefs.relayHost = info.relayHost.ifBlank { "relay.codepenguin.in" }
+        prefs.relayTopic = info.relayTopic.ifBlank { "spe_${info.topic.take(32)}" }
+        prefs.relayToken = info.relayToken
 
-        // If endpoints are provided from QR code, store primary endpoint in serverUrl
-        val primaryEndpoint = info.endpoints.firstOrNull { !it.contains("127.0.0.1") && !it.contains("localhost") }
-            ?: info.endpoints.firstOrNull()
-
-        if (!primaryEndpoint.isNullOrBlank()) {
-            prefs.serverUrl = primaryEndpoint
-            prefs.addSavedServer(primaryEndpoint)
+        // Store all candidate endpoints from QR code for seamless adapter failover
+        if (info.endpoints.isNotEmpty()) {
+            val validEndpoints = info.endpoints.filter {
+                !it.contains("127.0.0.1") && !it.contains("localhost") && !it.contains("169.254.")
+            }
+            val endpointsToSave = validEndpoints.ifEmpty { info.endpoints }
+            prefs.savedServers = endpointsToSave
+            prefs.serverUrl = endpointsToSave.first()
         }
     }
 

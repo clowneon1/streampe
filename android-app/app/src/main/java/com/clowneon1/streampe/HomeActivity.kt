@@ -111,8 +111,14 @@ class HomeActivity : AppCompatActivity() {
     }
 
     fun onConnectedToServer() {
-        syncConnectionUI(true)
-        switchStreamTab(0)
+        val currentFrag = supportFragmentManager.findFragmentById(R.id.containerContent)
+        val alreadyInConnectedView = currentFrag !is ConnectFragment && currentFrag != null && layoutBottomNav.visibility == View.VISIBLE
+        if (!alreadyInConnectedView) {
+            val srvName = prefs.pairedServerName.ifBlank { "StreamPe PC" }
+            syncConnectionUI(true)
+            switchStreamTab(0)
+            StudioToast.show(this, "Connected to $srvName", isSuccess = true)
+        }
     }
 
     fun syncConnectionUI(isConnected: Boolean) {
@@ -191,7 +197,9 @@ class HomeActivity : AppCompatActivity() {
         stopService(Intent(this, NotificationForwarderService::class.java))
         syncConnectionUI(false)
         showConnectScreen()
-        Toast.makeText(this, "Disconnected from server", Toast.LENGTH_SHORT).show()
+        findViewById<View>(android.R.id.content)?.let {
+            StudioToast.show(it, "Disconnected from server")
+        }
     }
 
     private fun autoReconnect() {

@@ -17,7 +17,7 @@ class NotificationForwarderService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private val keepAliveHandler  = Handler(Looper.getMainLooper())
-    private val keepAliveInterval = 25_000L // 25 seconds
+    private val keepAliveInterval = 12_000L // 12 seconds
 
     private val keepAliveRunnable = object : Runnable {
         override fun run() {

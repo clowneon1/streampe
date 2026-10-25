@@ -157,7 +157,7 @@ class NotificationTesterActivity : AppCompatActivity() {
             val appName = if (pos == presets.indexOfFirst { it.label == "Custom" }) "Custom" else preset.appName
 
             if (title.isBlank() || text.isBlank()) {
-                Toast.makeText(this, "Title and text cannot be empty", Toast.LENGTH_SHORT).show()
+                StudioToast.show(this, "Title and text cannot be empty", isError = true)
                 return@setOnClickListener
             }
 
@@ -184,7 +184,7 @@ class NotificationTesterActivity : AppCompatActivity() {
 
             val logLine = "[${preset.label}] $title: $text (BigText: $bigTextVal)\n"
             tvLog.text = logLine + tvLog.text
-            Toast.makeText(this, "\uD83D\uDD14 Sent to OBS!", Toast.LENGTH_SHORT).show()
+            StudioToast.show(this, "Sent to OBS!", isSuccess = true)
         }
 
         btnBack.setOnClickListener { finish() }
@@ -193,7 +193,7 @@ class NotificationTesterActivity : AppCompatActivity() {
     private fun fireNotification(title: String, text: String, bigText: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Permission POST_NOTIFICATIONS not granted", Toast.LENGTH_SHORT).show()
+                StudioToast.show(this, "Permission POST_NOTIFICATIONS not granted", isError = true)
                 return
             }
         }

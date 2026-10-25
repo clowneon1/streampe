@@ -31,7 +31,7 @@ class AlertLogActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnClearLog).setOnClickListener {
             AlertLog.clear()
             refresh()
-            Toast.makeText(this, "Log cleared", Toast.LENGTH_SHORT).show()
+            StudioToast.show(this, "Log cleared", isSuccess = true)
         }
 
         refresh()
@@ -148,12 +148,12 @@ class AlertLogAdapter(
                 }.toString()
             }
             WebSocketManager.send(payloadStr)
-            Toast.makeText(it.context, "Retriggered alert", Toast.LENGTH_SHORT).show()
+            StudioToast.show(it, "Retriggered alert", isSuccess = true)
         }
 
         holder.btnDelete.setOnClickListener {
             onDelete(entry)
-            Toast.makeText(it.context, "Alert deleted", Toast.LENGTH_SHORT).show()
+            StudioToast.show(it, "Alert deleted")
         }
     }
 }

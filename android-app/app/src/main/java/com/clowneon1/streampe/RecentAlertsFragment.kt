@@ -40,7 +40,7 @@ class RecentAlertsFragment : Fragment() {
         btnClearAlerts.setOnClickListener {
             AlertLog.clear()
             refreshAlerts()
-            Toast.makeText(requireContext(), "Alerts log cleared", Toast.LENGTH_SHORT).show()
+            view?.let { StudioToast.show(it, "Alerts log cleared", isSuccess = true) }
         }
 
         etSearchAlerts.addTextChangedListener(object : TextWatcher {

@@ -64,7 +64,7 @@ class AppSelectorFragment : Fragment() {
             val selected = adapter.getSelectedPackages()
             prefs.selectedPackages = selected
             NotificationService.allowedPackages = selected
-            Toast.makeText(requireContext(), "Saved ${selected.size} app(s)", Toast.LENGTH_SHORT).show()
+            view?.let { StudioToast.show(it, "Saved ${selected.size} app(s)", isSuccess = true) }
         }
 
         NotificationService.allowedPackages = savedPkgs

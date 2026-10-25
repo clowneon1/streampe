@@ -34,9 +34,6 @@ class ConnectFragment : Fragment() {
     private lateinit var btnConnectPaired: Button
     private lateinit var btnUnpair: Button
 
-    // Status / Error
-    private lateinit var tvConnectError: TextView
-
     // 5-second connection timeout handler
     private val connectTimeoutHandler = Handler(Looper.getMainLooper())
     private val connectTimeoutRunnable = Runnable {
@@ -44,12 +41,8 @@ class ConnectFragment : Fragment() {
             layoutConnectingProgress.visibility = View.GONE
             btnConnectPaired.isEnabled = true
             btnConnectPaired.text = "Connect to PC"
-            val errorMsg = "Unable to connect. Make sure PC server is online."
-            tvConnectError.text = errorMsg
-            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
-            context?.let {
-                Toast.makeText(it, errorMsg, Toast.LENGTH_SHORT).show()
-            }
+            val errorMsg = "Unable to connect. Make sure PC server is online, or try re-pairing the device."
+            view?.let { StudioToast.show(it, errorMsg, isError = true) }
             WebSocketManager.disconnect()
         }
     }
@@ -59,9 +52,12 @@ class ConnectFragment : Fragment() {
             activity?.runOnUiThread {
                 if (isConnected) {
                     connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
-                    val srvName = prefs.pairedServerName.ifBlank { "StreamPe PC" }
-                    Toast.makeText(context, "Connected to $srvName ✓", Toast.LENGTH_SHORT).show()
                     (activity as? HomeActivity)?.onConnectedToServer()
+                } else if (message.isNotBlank() && !message.contains("Connecting", ignoreCase = true)) {
+                    if (layoutConnectingProgress.visibility == View.VISIBLE) {
+                        connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
+                        view?.let { StudioToast.show(it, message, isError = true) }
+                    }
                 }
                 updateUIState(isConnected, message)
             }
@@ -91,7 +87,7 @@ class ConnectFragment : Fragment() {
             if (WebSocketManager.isConnected()) {
                 updateUIState(true, "Connected")
             } else if (!prefs.isManualDisconnect && prefs.isConnected) {
-                connectToPairedServer()
+                connectToPairedServer(isManual = false)
             } else {
                 updateUIState(false, "")
             }
@@ -107,7 +103,13 @@ class ConnectFragment : Fragment() {
             if (WebSocketManager.isConnected()) {
                 updateUIState(true, "Connected")
             } else if (!prefs.isManualDisconnect && prefs.isConnected) {
-                connectToPairedServer()
+                // If not already connecting, initiate auto-connect quietly
+                if (!WebSocketManager.isConnecting()) {
+                    connectToPairedServer(isManual = false)
+                } else {
+                    val srvName = prefs.pairedServerName.ifBlank { "StreamPe PC" }
+                    updateUIState(false, "Connecting to $srvName…")
+                }
             } else {
                 updateUIState(false, "")
             }
@@ -138,8 +140,6 @@ class ConnectFragment : Fragment() {
         tvConnectingMessage      = view.findViewById(R.id.tvConnectingMessage)
         btnConnectPaired         = view.findViewById(R.id.btnConnectPaired)
         btnUnpair                = view.findViewById(R.id.btnUnpair)
-
-        tvConnectError           = view.findViewById(R.id.tvConnectError)
     }
 
     private fun setupListeners() {
@@ -148,7 +148,7 @@ class ConnectFragment : Fragment() {
         }
 
         btnConnectPaired.setOnClickListener {
-            connectToPairedServer()
+            connectToPairedServer(isManual = true)
         }
 
         btnUnpair.setOnClickListener {
@@ -157,9 +157,8 @@ class ConnectFragment : Fragment() {
     }
 
     private fun startQRScan() {
-        tvConnectError.text = ""
         val scanner = barcodeScanner ?: run {
-            tvConnectError.text = "Barcode scanner unavailable on this device."
+            view?.let { StudioToast.show(it, "Barcode scanner unavailable on this device", isError = true) }
             return
         }
 
@@ -172,16 +171,14 @@ class ConnectFragment : Fragment() {
                 // User cancelled the scan sheet
             }
             .addOnFailureListener { e ->
-                tvConnectError.text = "Scan failed: ${e.localizedMessage ?: "Unknown error"}"
+                view?.let { StudioToast.show(it, "Scan failed: ${e.localizedMessage ?: "Unknown error"}", isError = true) }
             }
     }
 
     private fun handleScannedPayload(rawText: String) {
         val serverInfo = PairingManager.parseQRCode(rawText)
         if (serverInfo == null) {
-            tvConnectError.text = "Invalid StreamPe QR code. Please scan the QR code from the PC Connections tab."
-            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
-            Toast.makeText(requireContext(), "Invalid StreamPe QR Code", Toast.LENGTH_SHORT).show()
+            view?.let { StudioToast.show(it, "Invalid StreamPe QR Code", isError = true) }
             return
         }
 
@@ -189,16 +186,18 @@ class ConnectFragment : Fragment() {
         connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
         WebSocketManager.disconnect()
 
-        // Save pairing only — user must explicitly tap "Connect to PC" to initiate connection
+        // Save pairing credentials and all candidate endpoints
         PairingManager.savePairing(requireContext(), serverInfo)
         prefs.isManualDisconnect = false
-        prefs.isConnected = false
 
-        tvConnectError.text = ""
         updatePairingCardVisibility()
-        updateUIState(false, "")
         val srvName = serverInfo.serverName.ifBlank { "StreamPe PC" }
-        Toast.makeText(requireContext(), "Paired with $srvName! Tap 'Connect to PC' to connect.", Toast.LENGTH_SHORT).show()
+        view?.let { StudioToast.show(it, "Paired with $srvName! Connecting…", isSuccess = true) }
+
+        // Start connection attempt with timeout
+        connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
+        connectTimeoutHandler.postDelayed(connectTimeoutRunnable, 12_000L)
+        connectToPairedServer(isManual = false)
     }
 
     private fun updatePairingCardVisibility() {
@@ -223,7 +222,6 @@ class ConnectFragment : Fragment() {
             layoutConnectingProgress.visibility = View.GONE
             btnConnectPaired.text = "Connected"
             btnConnectPaired.isEnabled = false
-            tvConnectError.text = ""
         } else {
             if (message.contains("Connecting", ignoreCase = true)) {
                 layoutConnectingProgress.visibility = View.VISIBLE
@@ -233,31 +231,30 @@ class ConnectFragment : Fragment() {
                 layoutConnectingProgress.visibility = View.GONE
                 btnConnectPaired.text = "Connect to PC"
                 btnConnectPaired.isEnabled = true
-                if (message.isNotBlank() && message != "Offline" && message != "Disconnected") {
-                    tvConnectError.text = message
-                    tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
-                }
             }
         }
     }
 
-    private fun connectToPairedServer() {
+    private fun connectToPairedServer(isManual: Boolean = false) {
         if (!prefs.isPaired) {
-            tvConnectError.text = "No paired PC found. Please scan the QR code."
-            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
+            if (isManual) {
+                view?.let { StudioToast.show(it, "No paired PC found. Please scan the QR code.", isError = true) }
+            }
             return
         }
 
         val srvName = prefs.pairedServerName.ifBlank { "StreamPe PC" }
         updateUIState(false, "Connecting to $srvName…")
-        Toast.makeText(context, "Connecting to $srvName…", Toast.LENGTH_SHORT).show()
+
+        if (isManual) {
+            view?.let { StudioToast.show(it, "Connecting to $srvName…") }
+            // Enforce 12-second connection try timeout for manual tap (allowing relay handshake)
+            connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
+            connectTimeoutHandler.postDelayed(connectTimeoutRunnable, 12_000L)
+        }
 
         prefs.isManualDisconnect = false
         prefs.isConnected = true
-
-        // Enforce 5-second connection try timeout
-        connectTimeoutHandler.removeCallbacks(connectTimeoutRunnable)
-        connectTimeoutHandler.postDelayed(connectTimeoutRunnable, 5_000L)
 
         val serviceIntent = Intent(requireContext(), NotificationForwarderService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -274,8 +271,6 @@ class ConnectFragment : Fragment() {
         PairingManager.unpair(requireContext())
         WebSocketManager.disconnect()
         updatePairingCardVisibility()
-        tvConnectError.text = "Device unpaired"
-        tvConnectError.setTextColor(Color.parseColor("#71717a"))
-        Toast.makeText(context, "Device unpaired", Toast.LENGTH_SHORT).show()
+        view?.let { StudioToast.show(it, "Device unpaired") }
     }
 }

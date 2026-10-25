@@ -92,7 +92,7 @@ class AppSelectorActivity : AppCompatActivity() {
             val selected = adapter.getSelectedPackages()
             prefs.selectedPackages = selected
             NotificationService.allowedPackages = selected
-            Toast.makeText(this, "\u2705 Saved ${selected.size} app(s)", Toast.LENGTH_SHORT).show()
+            StudioToast.show(this, "Saved ${selected.size} app(s)", isSuccess = true)
         }
 
         btnDisconn.setOnClickListener {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/toastContainer"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/bg_studio_toast"
+    android:paddingStart="10dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp"
+    android:elevation="8dp">
+
+    <!-- Status Badge Container (Circular Tinted) -->
+    <FrameLayout
+        android:id="@+id/layoutToastBadge"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/bg_toast_badge_info">
+
+        <ImageView
+            android:id="@+id/ivToastIcon"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="center"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_toast_info"
+            android:contentDescription="Status Icon" />
+    </FrameLayout>
+
+    <!-- Clean Typography -->
+    <TextView
+        android:id="@+id/tvToastMessage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="9dp"
+        android:textColor="#F4F4F5"
+        android:textSize="13sp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:maxWidth="280dp" />
+
+</LinearLayout>

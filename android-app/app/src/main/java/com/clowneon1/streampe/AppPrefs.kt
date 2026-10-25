@@ -44,6 +44,18 @@ class AppPrefs(context: Context) {
         get() = prefs.getString("paired_server_seed", "") ?: ""
         set(value) = prefs.edit().putString("paired_server_seed", value).apply()
 
+    var relayHost: String
+        get() = prefs.getString("relay_host", "relay.codepenguin.in") ?: "relay.codepenguin.in"
+        set(value) = prefs.edit().putString("relay_host", value).apply()
+
+    var relayTopic: String
+        get() = prefs.getString("relay_topic", "") ?: ""
+        set(value) = prefs.edit().putString("relay_topic", value).apply()
+
+    var relayToken: String
+        get() = prefs.getString("relay_token", "") ?: ""
+        set(value) = prefs.edit().putString("relay_token", value).apply()
+
     val isPaired: Boolean
         get() = pairedServerTopic.isNotBlank() || serverUrl.isNotBlank()
 
@@ -68,6 +80,8 @@ class AppPrefs(context: Context) {
             .remove("paired_server_name")
             .remove("paired_server_topic")
             .remove("paired_server_seed")
+            .remove("relay_topic")
+            .remove("relay_token")
             .remove("server_url")
             .putBoolean("is_connected", false)
             .putBoolean("is_manual_disconnect", false)

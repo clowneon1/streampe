@@ -20,8 +20,8 @@ object WebSocketManager {
     private const val TAG          = "WebSocketManager"
     private const val MAX_QUEUE    = 100
     private const val RECONNECT_MS = 4_000L
-    private const val RELAY_HEARTBEAT_TIMEOUT_MS = 35_000L
-    private const val RELAY_HANDSHAKE_TIMEOUT_MS = 6_000L
+    private const val RELAY_HEARTBEAT_TIMEOUT_MS = 45_000L
+    private const val RELAY_HANDSHAKE_TIMEOUT_MS = 10_000L
 
     interface ConnectionStateListener {
         fun onConnectionStateChanged(isConnected: Boolean, message: String)
@@ -30,8 +30,8 @@ object WebSocketManager {
     private val listeners = CopyOnWriteArrayList<ConnectionStateListener>()
 
     private val client = OkHttpClient.Builder()
-        .pingInterval(15, TimeUnit.SECONDS)
-        .connectTimeout(6, TimeUnit.SECONDS)
+        .pingInterval(10, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .build()
 
@@ -43,8 +43,13 @@ object WebSocketManager {
     private var serverUrl: String     = ""
     private var topicHex: String      = ""
     private var serverSeed: String    = ""
+    private var relayHost: String     = "relay.codepenguin.in"
+    private var relayTopic: String    = ""
+    private var relayToken: String    = ""
     private var deviceId: String      = ""
     private var deviceName: String    = ""
+    private var candidateEndpoints    = listOf<String>()
+    private var candidateIndex        = 0
 
     private var shouldAutoReconnect   = false
     private val isConnected           = AtomicBoolean(false)
@@ -54,6 +59,8 @@ object WebSocketManager {
     private val isLocalConnected      = AtomicBoolean(false)
     private val isRelayConnected      = AtomicBoolean(false)
     private var lastRelayHeartbeatTime = 0L
+    private var lastRelayPingTime     = 0L
+    private var lastLocalProbeTime    = 0L
 
     private val messageQueue          = ArrayDeque<String>(MAX_QUEUE)
     private val handler               = Handler(Looper.getMainLooper())
@@ -61,7 +68,11 @@ object WebSocketManager {
     private val relayHandshakeTimeoutRunnable = Runnable {
         if (!isRelayConnected.get()) {
             Log.w(TAG, "Relay handshake timed out — no response from PC Server")
-            if (!isLocalConnected.get()) {
+            val stale = relayWebSocket
+            relayWebSocket = null
+            try { stale?.close(1000, "Handshake timeout") } catch (_: Exception) {}
+            checkAndUpdateOverallState("relay_handshake_timeout")
+            if (!isLocalConnected.get() && localWebSocket == null) {
                 notifyDisconnected("Server Offline")
                 if (shouldAutoReconnect && !isReconnecting.get() && !isConnecting.get()) {
                     scheduleReconnect()
@@ -73,6 +84,7 @@ object WebSocketManager {
     var onServerUrlChanged: ((String) -> Unit)? = null
 
     fun isConnected(): Boolean = isConnected.get()
+    fun isConnecting(): Boolean = isConnecting.get() || (relayWebSocket != null && !isRelayConnected.get()) || (localWebSocket != null && !isLocalConnected.get())
 
     fun addListener(listener: ConnectionStateListener) {
         listeners.add(listener)
@@ -89,6 +101,10 @@ object WebSocketManager {
     private fun checkAndUpdateOverallState(source: String) {
         val anyConnected = isLocalConnected.get() || isRelayConnected.get()
         val prev = isConnected.getAndSet(anyConnected)
+        if (anyConnected) {
+            isConnecting.set(false)
+            isReconnecting.set(false)
+        }
         if (anyConnected != prev || anyConnected) {
             val msg = if (isLocalConnected.get()) "Connected to PC Server (LAN Direct)" else "Connected to PC Server (E2EE Relay)"
             handler.post {
@@ -102,6 +118,7 @@ object WebSocketManager {
     private fun notifyDisconnected(message: String) {
         if (!isLocalConnected.get() && !isRelayConnected.get()) {
             isConnected.set(false)
+            isConnecting.set(false)
             handler.post {
                 for (l in listeners) {
                     try { l.onConnectionStateChanged(false, message) } catch (_: Exception) {}
@@ -117,8 +134,19 @@ object WebSocketManager {
         deviceName = prefs.deviceName
         topicHex = prefs.pairedServerTopic
         serverSeed = prefs.pairedServerSeed
+        relayHost = prefs.relayHost.ifBlank { "relay.codepenguin.in" }
+        relayTopic = prefs.relayTopic.ifBlank { if (topicHex.isNotBlank()) "spe_${topicHex.take(32)}" else "" }
+        relayToken = prefs.relayToken
 
-        val url = prefs.serverUrl.trim().trimEnd('/')
+        val endpointsList = prefs.savedServers.filter { it.isNotBlank() }.toMutableList()
+        val primary = prefs.serverUrl.trim().trimEnd('/')
+        if (primary.isNotBlank() && !endpointsList.contains(primary)) {
+            endpointsList.add(0, primary)
+        }
+        candidateEndpoints = endpointsList
+        candidateIndex = 0
+
+        val url = primary
         val urlWithoutAndroid = if (url.endsWith("/android")) url.substringBeforeLast("/android") else url
         serverUrl = if (urlWithoutAndroid.isNotBlank()) {
             urlWithoutAndroid.replace("http://", "ws://").replace("https://", "wss://") + "/android"
@@ -196,8 +224,8 @@ object WebSocketManager {
     }
 
     private fun sendOverRelay(payloadText: String) {
-        if (topicHex.isBlank()) return
-        val relayTopic = "spe_${topicHex.take(32)}"
+        val effectiveTopic = relayTopic.ifBlank { if (topicHex.isNotBlank()) "spe_${topicHex.take(32)}" else "" }
+        if (effectiveTopic.isBlank()) return
 
         // Encrypt with AES-256-GCM if serverSeed is available
         val bodyToSend = if (serverSeed.isNotBlank()) {
@@ -207,16 +235,24 @@ object WebSocketManager {
             payloadText
         }
 
-        val request = Request.Builder()
-            .url("https://ntfy.sh/$relayTopic")
+        val cleanHost = getCleanRelayHost()
+        val reqBuilder = Request.Builder()
+            .url("https://$cleanHost/$effectiveTopic")
+            .header("User-Agent", "StreamPe-Android/2.5.0")
             .post(bodyToSend.toRequestBody("application/json".toMediaType()))
-            .build()
+        if (relayToken.isNotBlank()) {
+            reqBuilder.header("Authorization", "Bearer $relayToken")
+        }
+        val request = reqBuilder.build()
 
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: java.io.IOException) {
                 Log.w(TAG, "Relay publish error: ${e.message}")
             }
             override fun onResponse(call: Call, response: Response) {
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "Relay publish HTTP error ${response.code}: ${response.message}")
+                }
                 response.close()
             }
         })
@@ -246,14 +282,25 @@ object WebSocketManager {
                 } catch (_: Exception) {
                     localWebSocket?.send("{\"type\":\"ping\"}")
                 }
+            } else if (candidateEndpoints.isNotEmpty() || serverUrl.isNotBlank()) {
+                // If on Relay, periodically probe local socket every 15s to restore fast LAN route if PC server returned
+                val now = System.currentTimeMillis()
+                if (now - lastLocalProbeTime >= 15_000L && localWebSocket == null) {
+                    lastLocalProbeTime = now
+                    openLocalSocket()
+                }
             }
-            if (topicHex.isNotBlank() && serverSeed.isNotBlank()) {
+
+            if (!isLocalConnected.get() && topicHex.isNotBlank() && serverSeed.isNotBlank()) {
                 // Heartbeat watchdog for Relay route: check if PC stopped responding
                 if (isRelayConnected.get()) {
                     val elapsed = System.currentTimeMillis() - lastRelayHeartbeatTime
                     if (lastRelayHeartbeatTime > 0 && elapsed > RELAY_HEARTBEAT_TIMEOUT_MS) {
                         Log.w(TAG, "Relay heartbeat expired (${elapsed}ms without PC response). PC Server is offline.")
                         isRelayConnected.set(false)
+                        val staleRelay = relayWebSocket
+                        relayWebSocket = null
+                        try { staleRelay?.close(1000, "Relay heartbeat expired") } catch (_: Exception) {}
                         checkAndUpdateOverallState("relay_heartbeat_timeout")
                         if (!isLocalConnected.get()) {
                             notifyDisconnected("Server Offline")
@@ -264,7 +311,12 @@ object WebSocketManager {
                         return
                     }
                 }
-                sendHandshakeOverRelay(isPing = true)
+                // Send relay application ping every 15 seconds to keep PC Server's 45s activity window refreshed
+                val now = System.currentTimeMillis()
+                if (now - lastRelayPingTime >= 15_000L) {
+                    lastRelayPingTime = now
+                    sendHandshakeOverRelay(isPing = true)
+                }
             }
         } else if (shouldAutoReconnect && !isReconnecting.get() && !isConnecting.get()) {
             scheduleReconnect()
@@ -276,6 +328,8 @@ object WebSocketManager {
         serverUrl = ""
         topicHex = ""
         serverSeed = ""
+        relayTopic = ""
+        relayToken = ""
         handler.removeCallbacksAndMessages(null)
         handler.removeCallbacks(relayHandshakeTimeoutRunnable)
         lastRelayHeartbeatTime = 0L
@@ -315,30 +369,44 @@ object WebSocketManager {
     }
 
     private fun openSockets() {
-        if (serverUrl.isBlank() && topicHex.isBlank()) return
+        val hasLocal = candidateEndpoints.isNotEmpty() || serverUrl.isNotBlank()
+        if (!hasLocal && topicHex.isBlank()) return
 
-        // 1. Connect Local WebSocket if URL is present and not currently connected
-        if (serverUrl.isNotBlank() && !isLocalConnected.get()) {
+        // 1. Connect Local WebSocket if candidate endpoints exist and not currently connected/connecting
+        if (hasLocal && !isLocalConnected.get() && localWebSocket == null) {
             openLocalSocket()
         }
 
-        // 2. Connect Topic Relay WebSocket if Topic is present and not currently connected
-        if (topicHex.isNotBlank() && !isRelayConnected.get()) {
+        // 2. Connect Topic Relay WebSocket if Topic is present and not currently connected/connecting
+        if (topicHex.isNotBlank() && !isRelayConnected.get() && relayWebSocket == null) {
             openRelaySocket()
         }
     }
 
     private fun openLocalSocket() {
-        if (serverUrl.isBlank()) return
+        val targetRaw = if (candidateEndpoints.isNotEmpty()) {
+            candidateEndpoints[candidateIndex % candidateEndpoints.size]
+        } else serverUrl
+
+        if (targetRaw.isBlank()) return
         val oldWs = localWebSocket
         localWebSocket = null
         try { oldWs?.close(1000, "Replacing socket") } catch (_: Exception) {}
 
-        val request = Request.Builder().url(serverUrl).build()
+        val trimmed = targetRaw.trim().trimEnd('/')
+        val urlWithoutAndroid = if (trimmed.endsWith("/android")) trimmed.substringBeforeLast("/android") else trimmed
+        val wsUrl = urlWithoutAndroid.replace("http://", "ws://").replace("https://", "wss://") + "/android"
+
+        val request = Request.Builder().url(wsUrl).build()
         val currentWs = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
-                if (localWebSocket !== ws) return
-                Log.d(TAG, "Local WebSocket Connected: $serverUrl")
+                if (localWebSocket != null && localWebSocket !== ws) return
+                localWebSocket = ws
+                Log.d(TAG, "Local WebSocket Connected: $wsUrl")
+                serverUrl = wsUrl
+                appContext?.let { ctx ->
+                    AppPrefs(ctx).serverUrl = targetRaw
+                }
                 isLocalConnected.set(true)
                 sendLocalIdent(ws)
                 checkAndUpdateOverallState("local_open")
@@ -352,11 +420,26 @@ object WebSocketManager {
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
                 if (localWebSocket !== ws) return
-                Log.w(TAG, "Local WebSocket offline: ${t.message}")
+                Log.w(TAG, "Local WebSocket offline on $wsUrl: ${t.message}")
                 isLocalConnected.set(false)
-                if (!isRelayConnected.get()) {
+                localWebSocket = null
+
+                // If other candidate LAN endpoints exist from the QR scan, cycle through them!
+                if (candidateEndpoints.isNotEmpty()) {
+                    candidateIndex = (candidateIndex + 1) % candidateEndpoints.size
+                    if (candidateIndex != 0) {
+                        Log.d(TAG, "Failing over to candidate LAN endpoint #${candidateIndex + 1}: ${candidateEndpoints[candidateIndex]}")
+                        openLocalSocket()
+                        return
+                    }
+                }
+
+                checkAndUpdateOverallState("local_failure")
+                if (!isRelayConnected.get() && relayWebSocket == null) {
                     notifyDisconnected("Server Offline")
-                    if (shouldAutoReconnect) scheduleReconnect()
+                }
+                if (shouldAutoReconnect && !isReconnecting.get() && !isConnecting.get()) {
+                    scheduleReconnect()
                 }
             }
 
@@ -364,18 +447,24 @@ object WebSocketManager {
                 if (localWebSocket !== ws) return
                 ws.close(1000, null)
                 isLocalConnected.set(false)
+                localWebSocket = null
+                checkAndUpdateOverallState("local_closing")
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
                 if (localWebSocket !== ws) return
                 isLocalConnected.set(false)
+                localWebSocket = null
                 if (code == 4001 || reason.contains("Revoked", ignoreCase = true)) {
                     handleRevocation(reason)
                     return
                 }
-                if (!isRelayConnected.get()) {
+                checkAndUpdateOverallState("local_closed")
+                if (!isRelayConnected.get() && relayWebSocket == null) {
                     notifyDisconnected("Disconnected")
-                    if (shouldAutoReconnect) scheduleReconnect()
+                }
+                if (shouldAutoReconnect && !isReconnecting.get() && !isConnecting.get()) {
+                    scheduleReconnect()
                 }
             }
         })
@@ -383,24 +472,40 @@ object WebSocketManager {
     }
 
     private fun openRelaySocket() {
-        if (topicHex.isBlank()) return
+        val effectiveTopic = relayTopic.ifBlank { if (topicHex.isNotBlank()) "spe_${topicHex.take(32)}" else "" }
+        if (effectiveTopic.isBlank()) return
         val oldRelay = relayWebSocket
         relayWebSocket = null
         try { oldRelay?.close(1000, "Replacing relay") } catch (_: Exception) {}
 
-        val relayTopic = "spe_${topicHex.take(32)}"
-        val relayUrl = "wss://ntfy.sh/$relayTopic/ws"
-        val request = Request.Builder().url(relayUrl).build()
+        val cleanHost = getCleanRelayHost()
+        val relayUrl = "wss://$cleanHost/$effectiveTopic/ws"
+        val reqBuilder = Request.Builder()
+            .url(relayUrl)
+            .header("User-Agent", "StreamPe-Android/2.5.0")
+        if (relayToken.isNotBlank()) {
+            reqBuilder.header("Authorization", "Bearer $relayToken")
+        }
+        val request = reqBuilder.build()
 
         val currentRelay = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
-                if (relayWebSocket !== ws) return
+                if (relayWebSocket != null && relayWebSocket !== ws) return
+                relayWebSocket = ws
                 Log.d(TAG, "🌐 Cloud Topic Relay connected to broker. Awaiting PC Server Handshake ACK...")
                 // Wait for cryptographic HANDSHAKE_ACK from the PC Server before setting isRelayConnected = true
                 isRelayConnected.set(false)
                 sendHandshakeOverRelay(isPing = false)
                 handler.removeCallbacks(relayHandshakeTimeoutRunnable)
                 handler.postDelayed(relayHandshakeTimeoutRunnable, RELAY_HANDSHAKE_TIMEOUT_MS)
+
+                // Resend handshake request at 2.5s if not yet acknowledged (handles network jitter)
+                handler.postDelayed({
+                    if (relayWebSocket === ws && !isRelayConnected.get()) {
+                        Log.d(TAG, "Retrying relay handshake request...")
+                        sendHandshakeOverRelay(isPing = false)
+                    }
+                }, 2500L)
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
@@ -432,6 +537,7 @@ object WebSocketManager {
                         }
 
                         if (type == "HANDSHAKE_ACK" || type == "PONG") {
+                            if (targetDev.isNotBlank() && targetDev != deviceId) return
                             handler.removeCallbacks(relayHandshakeTimeoutRunnable)
                             lastRelayHeartbeatTime = System.currentTimeMillis()
                             val wasConnected = isRelayConnected.getAndSet(true)
@@ -447,12 +553,18 @@ object WebSocketManager {
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
                 if (relayWebSocket !== ws) return
-                Log.w(TAG, "Relay socket warning: ${t.message}")
+                val is403 = response?.code == 403 || (t.message?.contains("403", ignoreCase = true) == true)
+                Log.w(TAG, "Relay socket warning: ${t.message} (HTTP ${response?.code})")
                 handler.removeCallbacks(relayHandshakeTimeoutRunnable)
                 isRelayConnected.set(false)
-                if (!isLocalConnected.get()) {
-                    notifyDisconnected("Server Offline")
-                    if (shouldAutoReconnect) scheduleReconnect()
+                relayWebSocket = null
+                checkAndUpdateOverallState("relay_failure")
+                if (!isLocalConnected.get() && localWebSocket == null) {
+                    val errMsg = if (is403) "Relay Authorization Failed (Re-scan QR Code)" else "Server Offline"
+                    notifyDisconnected(errMsg)
+                    if (shouldAutoReconnect && !is403 && !isReconnecting.get() && !isConnecting.get()) {
+                        scheduleReconnect()
+                    }
                 }
             }
 
@@ -461,15 +573,21 @@ object WebSocketManager {
                 ws.close(1000, null)
                 handler.removeCallbacks(relayHandshakeTimeoutRunnable)
                 isRelayConnected.set(false)
+                relayWebSocket = null
+                checkAndUpdateOverallState("relay_closing")
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
                 if (relayWebSocket !== ws) return
                 handler.removeCallbacks(relayHandshakeTimeoutRunnable)
                 isRelayConnected.set(false)
-                if (!isLocalConnected.get()) {
+                relayWebSocket = null
+                checkAndUpdateOverallState("relay_closed")
+                if (!isLocalConnected.get() && localWebSocket == null) {
                     notifyDisconnected("Disconnected")
-                    if (shouldAutoReconnect) scheduleReconnect()
+                    if (shouldAutoReconnect && !isReconnecting.get() && !isConnecting.get()) {
+                        scheduleReconnect()
+                    }
                 }
             }
         })
@@ -539,13 +657,13 @@ object WebSocketManager {
 
     private fun scheduleReconnect() {
         if (!shouldAutoReconnect) return
-        if (isConnected.get()) return
-        if (serverUrl.isBlank() && topicHex.isBlank()) return
+        if (isLocalConnected.get() && isRelayConnected.get()) return
+        if (serverUrl.isBlank() && topicHex.isBlank() && candidateEndpoints.isEmpty()) return
         if (isReconnecting.getAndSet(true)) return
 
         handler.postDelayed({
             isReconnecting.set(false)
-            if (shouldAutoReconnect && !isConnected.get()) {
+            if (shouldAutoReconnect && (!isLocalConnected.get() || !isRelayConnected.get())) {
                 openSockets()
             }
         }, RECONNECT_MS)
@@ -572,5 +690,14 @@ object WebSocketManager {
             i += 2
         }
         return data
+    }
+
+    private fun getCleanRelayHost(): String {
+        return relayHost.trim().trimEnd('/')
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .removePrefix("wss://")
+            .removePrefix("ws://")
+            .ifBlank { "relay.codepenguin.in" }
     }
 }
