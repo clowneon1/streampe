@@ -46,7 +46,7 @@ class ConnectFragment : Fragment() {
             btnConnectPaired.text = "Connect to PC"
             val errorMsg = "Unable to connect. Make sure PC server is online."
             tvConnectError.text = errorMsg
-            tvConnectError.setTextColor(Color.parseColor("#ef4444"))
+            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
             context?.let {
                 Toast.makeText(it, errorMsg, Toast.LENGTH_SHORT).show()
             }
@@ -180,7 +180,7 @@ class ConnectFragment : Fragment() {
         val serverInfo = PairingManager.parseQRCode(rawText)
         if (serverInfo == null) {
             tvConnectError.text = "Invalid StreamPe QR code. Please scan the QR code from the PC Connections tab."
-            tvConnectError.setTextColor(Color.parseColor("#ef4444"))
+            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
             Toast.makeText(requireContext(), "Invalid StreamPe QR Code", Toast.LENGTH_SHORT).show()
             return
         }
@@ -235,7 +235,7 @@ class ConnectFragment : Fragment() {
                 btnConnectPaired.isEnabled = true
                 if (message.isNotBlank() && message != "Offline" && message != "Disconnected") {
                     tvConnectError.text = message
-                    tvConnectError.setTextColor(Color.parseColor("#ef4444"))
+                    tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
                 }
             }
         }
@@ -244,7 +244,7 @@ class ConnectFragment : Fragment() {
     private fun connectToPairedServer() {
         if (!prefs.isPaired) {
             tvConnectError.text = "No paired PC found. Please scan the QR code."
-            tvConnectError.setTextColor(Color.parseColor("#ef4444"))
+            tvConnectError.setTextColor(Color.parseColor("#FFFFFF"))
             return
         }
 

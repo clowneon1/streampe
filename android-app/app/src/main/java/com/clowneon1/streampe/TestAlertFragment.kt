@@ -92,8 +92,32 @@ class TestAlertFragment : Fragment() {
         val tvOutput  = view.findViewById<TextView>(R.id.tvTestOutput)
 
         val labels = presets.map { it.label }
-        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, labels)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val adapter = object : ArrayAdapter<String>(requireContext(), R.layout.spinner_item, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                if (v is TextView) {
+                    v.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.textMain))
+                }
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent)
+                if (v is TextView) {
+                    val isSelected = (position == spinner.selectedItemPosition)
+                    v.setTextColor(
+                        if (isSelected) androidx.core.content.ContextCompat.getColor(context, R.color.accentLight)
+                        else androidx.core.content.ContextCompat.getColor(context, R.color.textMain)
+                    )
+                    v.setBackgroundColor(
+                        if (isSelected) androidx.core.content.ContextCompat.getColor(context, R.color.accentSurface)
+                        else androidx.core.content.ContextCompat.getColor(context, R.color.surface1)
+                    )
+                }
+                return v
+            }
+        }
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         spinner.adapter = adapter
 
         fun applyPreset(pos: Int) {

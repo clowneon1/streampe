@@ -17,13 +17,13 @@
         <EditText
             android:id="@+id/etSearchApps"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="42dp"
             android:hint="Search payment apps…"
             android:inputType="text"
-            android:background="@color/surface2"
+            android:background="@drawable/bg_search_box"
             android:textColor="@color/textMain"
             android:textColorHint="@color/textDim"
-            android:textSize="12.5sp"
+            android:textSize="13sp"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:singleLine="true" />
