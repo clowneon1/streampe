@@ -93,6 +93,9 @@ class P2PClient {
         serverSeed: payload.seed,
         topicHex: payload.topic,
         endpoints: payload.endpoints || [],
+        relayHost: payload.relayHost || 'relay.codepenguin.in',
+        relayTopic: payload.relayTopic || `spe_${payload.topic.slice(0, 32)}`,
+        relayToken: payload.relayToken || '',
         port: payload.port || 2907,
         active: true,
         pairedAt: Date.now()
@@ -124,11 +127,18 @@ class P2PClient {
   }
 
   _connectServerRelay(server) {
-    const relayTopic = `spe_${server.topicHex.slice(0, 32)}`;
-    const relayUrl = `wss://ntfy.sh/${relayTopic}/ws`;
+    const relayHost = server.relayHost || 'relay.codepenguin.in';
+    const relayTopic = server.relayTopic || `spe_${server.topicHex.slice(0, 32)}`;
+    const relayUrl = `wss://${relayHost}/${relayTopic}/ws`;
+    const wsHeaders = {
+      'User-Agent': 'StreamPe-Client/2.5.0'
+    };
+    if (server.relayToken) {
+      wsHeaders['Authorization'] = `Bearer ${server.relayToken}`;
+    }
 
     try {
-      const ws = new WebSocket(relayUrl);
+      const ws = new WebSocket(relayUrl, { headers: wsHeaders });
       this.relaySockets.set(server.serverId, ws);
 
       ws.on('open', () => {
@@ -196,18 +206,25 @@ class P2PClient {
 
   _sendEncryptedRelay(server, data) {
     try {
-      const relayTopic = `spe_${server.topicHex.slice(0, 32)}`;
+      const relayHost = server.relayHost || 'relay.codepenguin.in';
+      const relayTopic = server.relayTopic || `spe_${server.topicHex.slice(0, 32)}`;
       const envelope = p2pCrypto.encrypt(data, server.serverSeed, {
         senderId: this.deviceId
       });
       const postData = JSON.stringify(envelope);
 
-      const req = https.request(`https://ntfy.sh/${relayTopic}`, {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(postData),
+        'User-Agent': 'StreamPe-Client/2.5.0'
+      };
+      if (server.relayToken) {
+        headers['Authorization'] = `Bearer ${server.relayToken}`;
+      }
+
+      const req = https.request(`https://${relayHost}/${relayTopic}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(postData)
-        }
+        headers
       });
       req.on('error', () => {});
       req.write(postData);

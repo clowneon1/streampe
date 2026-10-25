@@ -19,13 +19,17 @@ const p2pCrypto = require('./p2p-crypto');
 class P2PManager {
   constructor(options = {}) {
     this.baseDir = options.baseDir || (getDefaultAppDataDir ? getDefaultAppDataDir() : path.join(process.env.APPDATA || os.tmpdir(), 'StreamPe'));
-    this.dataDir = path.join(this.baseDir, 'data');
+    const isDataSubdir = path.basename(this.baseDir).toLowerCase() === 'data';
+    this.dataDir = isDataSubdir ? this.baseDir : path.join(this.baseDir, 'data');
     this.identityFile = path.join(this.dataDir, 'p2p-identity.json');
     this.pairedClientsFile = path.join(this.dataDir, 'paired-clients.json');
     this.revokedClientsFile = path.join(this.dataDir, 'revoked-clients.json');
 
     this.serverName = options.serverName || os.hostname() || 'StreamPe Server';
     this.serverPort = options.serverPort || 2907;
+    this.relayHost = (options.relayHost || process.env.STREAMPE_RELAY_HOST || 'relay.codepenguin.in').trim();
+    this.relayTopic = null;
+    this.relayToken = null;
     this.serverId = null;
     this.serverSeed = null;
     this.topicBuffer = null;
@@ -54,15 +58,20 @@ class P2PManager {
 
   _loadRevokedClients() {
     try {
-      if (fs.existsSync(this.revokedClientsFile)) {
-        const raw = fs.readFileSync(this.revokedClientsFile, 'utf8');
+      let fileToRead = this.revokedClientsFile;
+      if (!fs.existsSync(fileToRead)) {
+        const nested = path.join(this.dataDir, 'data', 'revoked-clients.json');
+        if (fs.existsSync(nested)) fileToRead = nested;
+      }
+      if (fs.existsSync(fileToRead)) {
+        const raw = fs.readFileSync(fileToRead, 'utf8');
         const data = JSON.parse(raw);
         if (Array.isArray(data)) {
           this.revokedClientIds = new Set(data);
           return;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
     this.revokedClientIds = new Set();
   }
 
@@ -82,14 +91,24 @@ class P2PManager {
 
   _loadIdentity() {
     try {
-      if (fs.existsSync(this.identityFile)) {
-        const raw = fs.readFileSync(this.identityFile, 'utf8');
+      let fileToRead = this.identityFile;
+      if (!fs.existsSync(fileToRead)) {
+        const nested = path.join(this.dataDir, 'data', 'p2p-identity.json');
+        if (fs.existsSync(nested)) fileToRead = nested;
+      }
+      if (fs.existsSync(fileToRead)) {
+        const raw = fs.readFileSync(fileToRead, 'utf8');
         const data = JSON.parse(raw);
         if (data.serverSeed && data.serverId) {
           this.serverId = data.serverId;
           this.serverSeed = data.serverSeed;
           this.serverName = data.serverName || this.serverName;
+          this.relayTopic = data.relayTopic || null;
+          this.relayToken = data.relayToken || null;
           this._computeTopic();
+          if (fileToRead !== this.identityFile) {
+            this._saveIdentity();
+          }
           return;
         }
       }
@@ -121,6 +140,8 @@ class P2PManager {
         serverName: this.serverName,
         serverSeed: this.serverSeed,
         topicHex: this.topicHex,
+        relayTopic: this.relayTopic,
+        relayToken: this.relayToken,
         updatedAt: Date.now()
       };
       fs.writeFileSync(this.identityFile, JSON.stringify(payload, null, 2), 'utf8');
@@ -131,11 +152,19 @@ class P2PManager {
 
   _loadPairedClients() {
     try {
-      if (fs.existsSync(this.pairedClientsFile)) {
-        const raw = fs.readFileSync(this.pairedClientsFile, 'utf8');
+      let fileToRead = this.pairedClientsFile;
+      if (!fs.existsSync(fileToRead)) {
+        const nested = path.join(this.dataDir, 'data', 'paired-clients.json');
+        if (fs.existsSync(nested)) fileToRead = nested;
+      }
+      if (fs.existsSync(fileToRead)) {
+        const raw = fs.readFileSync(fileToRead, 'utf8');
         const data = JSON.parse(raw);
         if (Array.isArray(data)) {
           this.pairedClients = data;
+          if (fileToRead !== this.pairedClientsFile) {
+            this._savePairedClients();
+          }
           return;
         }
       }
@@ -164,12 +193,12 @@ class P2PManager {
       const port = this.serverPort || 2907;
       for (const name of Object.keys(interfaces)) {
         for (const iface of interfaces[name]) {
-          if (iface.family === 'IPv4' && !iface.internal) {
+          if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.') && !iface.address.startsWith('127.')) {
             list.push(`http://${iface.address}:${port}`);
           }
         }
       }
-    } catch (_) {}
+    } catch (_) { }
     return list;
   }
 
@@ -187,6 +216,9 @@ class P2PManager {
       topic: this.topicHex,
       port: this.serverPort || 2907,
       endpoints,
+      relayHost: this.relayHost,
+      relayTopic: this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`,
+      relayToken: this.relayToken || '',
       appVersion: APP_VERSION || '2.5.0'
     };
     return JSON.stringify(payload);
@@ -196,6 +228,7 @@ class P2PManager {
    * Renders a QR code Data URL or SVG string for displaying in the dashboard.
    */
   async getPairingQRCode(type = 'dataurl') {
+    await this._ensureRelayRegistration();
     const rawPayload = this.getPairingPayload();
     if (type === 'svg') {
       return await QRCode.toString(rawPayload, { type: 'svg', margin: 2, color: { dark: '#000000', light: '#ffffff' } });
@@ -209,6 +242,62 @@ class P2PManager {
   }
 
   /**
+   * Ensures this PC Server is registered with the authenticated relay broker (e.g. relay.codepenguin.in).
+   */
+  async _ensureRelayRegistration() {
+    if (this.relayToken && this.relayTopic) return;
+
+    try {
+      const instanceId = this.serverId || `inst_${this.topicHex.slice(0, 16)}`;
+      const regUrl = `https://${this.relayHost}/register`;
+      const postData = JSON.stringify({
+        app_name: 'streampe',
+        instance_id: instanceId
+      });
+
+      const res = await new Promise((resolve, reject) => {
+        const req = https.request(regUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(postData),
+            'User-Agent': 'StreamPe-PC/2.5.0'
+          },
+          timeout: 8000
+        }, (resp) => {
+          let body = '';
+          resp.on('data', chunk => body += chunk);
+          resp.on('end', () => {
+            try {
+              resolve({ statusCode: resp.statusCode, data: JSON.parse(body) });
+            } catch (err) {
+              reject(err);
+            }
+          });
+        });
+        req.on('error', reject);
+        req.on('timeout', () => { req.destroy(new Error('Registration timeout')); });
+        req.write(postData);
+        req.end();
+      });
+
+      if (res.statusCode === 200 && res.data && res.data.success) {
+        this.relayTopic = res.data.topic;
+        this.relayToken = res.data.token;
+        this._saveIdentity();
+        console.log(`[P2PManager] 🔑 Registered with ${this.relayHost} (Topic: ${this.relayTopic})`);
+      } else {
+        console.warn(`[P2PManager] Registration returned ${res.statusCode}:`, res.data?.error || 'Unknown error');
+      }
+    } catch (err) {
+      console.warn(`[P2PManager] Could not register with relay host:`, err.message);
+      if (!this.relayTopic) {
+        this.relayTopic = `spe_${this.topicHex.slice(0, 32)}`;
+      }
+    }
+  }
+
+  /**
    * Starts the Zero-Knowledge Dual-Route P2P Engine & Cloud Topic Relay Bridge.
    */
   async start() {
@@ -216,6 +305,7 @@ class P2PManager {
     this.running = true;
 
     console.log(`[P2PManager] Initializing Zero-Knowledge P2P Dual-Route Engine (Topic: ${this.topicHex.slice(0, 12)}...)`);
+    await this._ensureRelayRegistration();
     this._startRelayBridge();
 
     console.log(`[P2PManager] ✅ Zero-Knowledge Dual-Route Engine active (Local LAN & E2EE Cloud Relay).`);
@@ -229,18 +319,24 @@ class P2PManager {
     if (this.relayWs) {
       const old = this.relayWs;
       this.relayWs = null;
-      try { old.close(); } catch (_) {}
+      try { old.close(); } catch (_) { }
     }
-    const relayTopic = `spe_${this.topicHex.slice(0, 32)}`;
-    const relayUrl = `wss://ntfy.sh/${relayTopic}/ws`;
+    const relayTopic = this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`;
+    const relayUrl = `wss://${this.relayHost}/${relayTopic}/ws`;
+    const wsHeaders = {
+      'User-Agent': 'StreamPe-PC/2.5.0'
+    };
+    if (this.relayToken) {
+      wsHeaders['Authorization'] = `Bearer ${this.relayToken}`;
+    }
 
     try {
-      const ws = new WebSocket(relayUrl);
+      const ws = new WebSocket(relayUrl, { headers: wsHeaders });
       this.relayWs = ws;
 
       ws.on('open', () => {
         if (this.relayWs !== ws) return;
-        console.log(`[P2PManager] 🌐 Cloud Topic Relay connected (Channel: ${relayTopic.slice(0, 16)}...)`);
+        console.log(`[P2PManager] 🌐 Cloud Topic Relay connected (Channel: ${relayTopic.slice(0, 20)}...)`);
       });
 
       ws.on('message', (data) => {
@@ -258,7 +354,7 @@ class P2PManager {
             if (msg && msg.serverId === this.serverId) return;
             this._handleRelayMessage(msg);
           }
-        } catch (_) {}
+        } catch (_) { }
       });
 
       ws.on('close', () => {
@@ -302,11 +398,14 @@ class P2PManager {
 
     let parsed = msg;
 
+    let isEncrypted = false;
+
     // 1. Check if message is an AES-256-GCM encrypted envelope
     if (typeof msg === 'object' && msg.iv && msg.data && msg.tag) {
       try {
         const decryptedStr = p2pCrypto.decrypt(msg, this.serverSeed);
         parsed = JSON.parse(decryptedStr);
+        isEncrypted = true;
         if (msg.senderId && !parsed.clientDeviceId) {
           parsed.clientDeviceId = msg.senderId;
         }
@@ -320,8 +419,9 @@ class P2PManager {
         if (obj.iv && obj.data && obj.tag) {
           const decryptedStr = p2pCrypto.decrypt(obj, this.serverSeed);
           parsed = JSON.parse(decryptedStr);
+          isEncrypted = true;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (!parsed || typeof parsed !== 'object') return;
@@ -342,7 +442,7 @@ class P2PManager {
     }
 
     // Verify HMAC if plaintext/legacy packet was sent without AES encryption
-    if (!parsed.encrypted && hmac) {
+    if (!isEncrypted && hmac) {
       if (!this._verifyHmac(clientDeviceId, timestamp, hmac)) {
         console.warn('[P2PManager] Ignored unencrypted relay message with invalid HMAC signature');
         return;
@@ -354,6 +454,7 @@ class P2PManager {
 
     const isPayment = type === 'PAYMENT_NOTIFICATION' || type === 'payment_notification' || type === 'notification' || (parsed.amount && parsed.sender);
     if (type === 'HANDSHAKE_REQ' || type === 'PING') {
+      console.log(`[P2PManager] 🤝 Received ${type} via Cloud Topic Relay from ${clientDeviceName || clientDeviceId}`);
       this._sendRelayResponse({
         type: type === 'HANDSHAKE_REQ' ? 'HANDSHAKE_ACK' : 'PONG',
         serverId: this.serverId,
@@ -374,25 +475,38 @@ class P2PManager {
    */
   _sendRelayResponse(data) {
     try {
-      const relayTopic = `spe_${this.topicHex.slice(0, 32)}`;
-      
+      const relayTopic = this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`;
+
       // Encrypt the response payload with AES-256-GCM
       const envelope = p2pCrypto.encrypt(data, this.serverSeed, {
         serverId: this.serverId
       });
       const postData = JSON.stringify(envelope);
 
-      const req = https.request(`https://ntfy.sh/${relayTopic}`, {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(postData),
+        'User-Agent': 'StreamPe-PC/2.5.0'
+      };
+      if (this.relayToken) {
+        headers['Authorization'] = `Bearer ${this.relayToken}`;
+      }
+
+      const req = https.request(`https://${this.relayHost}/${relayTopic}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(postData)
+        headers
+      }, (res) => {
+        if (res.statusCode >= 400) {
+          console.warn(`[P2PManager] Cloud Topic Relay HTTP ${res.statusCode} from ${this.relayHost}`);
         }
+        res.resume();
       });
-      req.on('error', () => {});
+      req.on('error', (err) => {
+        console.warn('[P2PManager] Relay response post error:', err.message);
+      });
       req.write(postData);
       req.end();
-    } catch (_) {}
+    } catch (_) { }
   }
 
   /**
@@ -401,14 +515,14 @@ class P2PManager {
   async stop() {
     this.running = false;
     if (this.relayWs) {
-      try { this.relayWs.close(); } catch (_) {}
+      try { this.relayWs.close(); } catch (_) { }
       this.relayWs = null;
     }
     for (const [deviceId, socket] of this.activeSockets.entries()) {
       try {
         if (typeof socket.destroy === 'function') socket.destroy();
         else if (typeof socket.close === 'function') socket.close();
-      } catch (_) {}
+      } catch (_) { }
     }
     this.activeSockets.clear();
     console.log('[P2PManager] Zero-Knowledge P2P Manager stopped.');
@@ -429,7 +543,7 @@ class P2PManager {
         reason: 'PAIRING_KEY_RESET',
         timestamp: Date.now()
       });
-    } catch (_) {}
+    } catch (_) { }
 
     // 2. Disconnect and notify any direct sockets
     for (const [deviceId, socket] of this.activeSockets.entries()) {
@@ -439,13 +553,13 @@ class P2PManager {
         else if (typeof socket.write === 'function') socket.write(msg);
         if (typeof socket.destroy === 'function') socket.destroy();
         else if (typeof socket.close === 'function') socket.close();
-      } catch (_) {}
+      } catch (_) { }
     }
     this.activeSockets.clear();
 
     // 3. Close old relay bridge
     if (this.relayWs) {
-      try { this.relayWs.close(); } catch (_) {}
+      try { this.relayWs.close(); } catch (_) { }
       this.relayWs = null;
     }
 
@@ -455,8 +569,11 @@ class P2PManager {
     this.revokedClientIds.clear();
     this._saveRevokedClients();
 
-    // 5. Generate fresh credentials
+    // 5. Generate fresh credentials & register fresh relay topic/token
+    this.relayTopic = null;
+    this.relayToken = null;
     this._generateNewIdentity();
+    await this._ensureRelayRegistration();
 
     if (this.running) {
       this._startRelayBridge();
@@ -489,7 +606,7 @@ class P2PManager {
         else if (typeof socket.write === 'function') socket.write(msg);
         if (typeof socket.destroy === 'function') socket.destroy();
         else if (typeof socket.close === 'function') socket.close();
-      } catch (_) {}
+      } catch (_) { }
       this.activeSockets.delete(deviceId);
     }
 
@@ -519,6 +636,7 @@ class P2PManager {
       this.pairedClients[existingIdx].online = true;
       if (clientDeviceName) this.pairedClients[existingIdx].name = clientDeviceName;
     } else {
+      console.log(`[P2PManager] 📱 Paired new device: ${clientDeviceName || 'Mobile Companion'} (${clientDeviceId})`);
       this.pairedClients.push({
         id: clientDeviceId,
         name: clientDeviceName || 'Mobile Companion',

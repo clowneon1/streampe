@@ -3303,6 +3303,7 @@ wss.on('connection', (ws, req) => {
           }
           ws.deviceId = msg.clientDeviceId;
           if (typeof p2pManager !== 'undefined' && p2pManager) {
+            p2pManager.activeSockets.set(msg.clientDeviceId, ws);
             p2pManager.recordDeviceActivity(msg.clientDeviceId, msg.clientDeviceName);
           }
         }
@@ -3329,14 +3330,19 @@ wss.on('connection', (ws, req) => {
 
     ws.on('error', (err) => {
       androidClients.delete(ws);
+      if (ws.deviceId && typeof p2pManager !== 'undefined' && p2pManager) {
+        p2pManager.activeSockets.delete(ws.deviceId);
+      }
       log.warn('WS', `Android socket error: ${err.message}`);
     });
 
     ws.on('close', () => {
       androidClients.delete(ws);
       if (ws.deviceId && typeof p2pManager !== 'undefined' && p2pManager) {
+        p2pManager.activeSockets.delete(ws.deviceId);
         const client = p2pManager.pairedClients.find(c => c.id === ws.deviceId);
         if (client && !p2pManager.activeSockets.has(ws.deviceId)) {
+          client.online = false;
           client.lastSeen = Date.now();
         }
       }
