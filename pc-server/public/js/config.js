@@ -295,7 +295,6 @@ document.addEventListener('DOMContentLoaded', () => {
     getCurrentLangKey(lang) {
       if (lang === 'html') return 'customHTML';
       if (lang === 'css') return 'customCSS';
-      if (lang === 'js') return 'customJS';
       return 'customHTML';
     },
 
@@ -480,9 +479,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       let mode = 'htmlmixed';
       if (lang === 'css') mode = 'css';
-      if (lang === 'js') mode = 'javascript';
 
-      // Auto set bottom tab to classes for CSS, or vars for HTML/JS
+      // Auto set bottom tab to classes for CSS, or vars for HTML
       this.activeBottomTab = lang === 'css' ? 'classes' : 'vars';
       document.querySelectorAll('.code-studio-bottom-tab').forEach(t => {
         t.classList.toggle('active', t.dataset.bottomTab === this.activeBottomTab);
@@ -632,21 +630,17 @@ document.addEventListener('DOMContentLoaded', () => {
       if (this.activeWidget === 'alerts') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customJS;
       } else if (this.activeWidget === 'goal') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customJS;
       } else if (this.activeWidget === 'list') {
         const activeList = currentListConfig();
         const kind = (activeList && activeList.type === 'recent') ? 'recent' : 'leaderboard';
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customJS;
       } else if (this.activeWidget === 'cycling') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customJS;
       }
 
       this.editor.setValue(defaultCode);
@@ -1184,8 +1178,7 @@ document.addEventListener('DOMContentLoaded', () => {
       template.code = {
         enableCustomCode: checked('chk-enable-custom-code', false),
         customHTML: val('input-custom-html', (typeof prevTplCode.customHTML === 'string') ? prevTplCode.customHTML : ConfigSchema.DEFAULT_CODE.alert.customHTML),
-        customCSS: val('input-custom-css', (typeof prevTplCode.customCSS === 'string') ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS),
-        customJS: val('input-custom-js', (typeof prevTplCode.customJS === 'string') ? prevTplCode.customJS : ConfigSchema.DEFAULT_CODE.alert.customJS)
+        customCSS: val('input-custom-css', (typeof prevTplCode.customCSS === 'string') ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS)
       };
 
       const prevTTS = template.tts || ConfigSchema.TTS_DEFAULTS;
@@ -1232,8 +1225,7 @@ document.addEventListener('DOMContentLoaded', () => {
     goal.code = {
       enableCustomCode: checked('chk-enable-goal-custom-code', false),
       customHTML: (typeof prevGoalCode.customHTML === 'string') ? prevGoalCode.customHTML : ConfigSchema.DEFAULT_CODE.goal.customHTML,
-      customCSS: (typeof prevGoalCode.customCSS === 'string') ? prevGoalCode.customCSS : ConfigSchema.DEFAULT_CODE.goal.customCSS,
-      customJS: (typeof prevGoalCode.customJS === 'string') ? prevGoalCode.customJS : ConfigSchema.DEFAULT_CODE.goal.customJS
+      customCSS: (typeof prevGoalCode.customCSS === 'string') ? prevGoalCode.customCSS : ConfigSchema.DEFAULT_CODE.goal.customCSS
     };
 
     const activeList = currentListConfig();
@@ -1272,8 +1264,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeList.code = {
         enableCustomCode: checked('chk-enable-list-custom-code', false),
         customHTML: (typeof prevListCode.customHTML === 'string') ? prevListCode.customHTML : listDefault.customHTML,
-        customCSS: (typeof prevListCode.customCSS === 'string') ? prevListCode.customCSS : listDefault.customCSS,
-        customJS: (typeof prevListCode.customJS === 'string') ? prevListCode.customJS : listDefault.customJS
+        customCSS: (typeof prevListCode.customCSS === 'string') ? prevListCode.customCSS : listDefault.customCSS
       };
 
       if (activeList.type === 'leaderboard') {
@@ -1336,8 +1327,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cycling.code = {
       enableCustomCode: checked('chk-enable-cycling-custom-code', false),
       customHTML: (typeof prevCyclingCode.customHTML === 'string') ? prevCyclingCode.customHTML : ConfigSchema.DEFAULT_CODE.cycling.customHTML,
-      customCSS: (typeof prevCyclingCode.customCSS === 'string') ? prevCyclingCode.customCSS : ConfigSchema.DEFAULT_CODE.cycling.customCSS,
-      customJS: (typeof prevCyclingCode.customJS === 'string') ? prevCyclingCode.customJS : ConfigSchema.DEFAULT_CODE.cycling.customJS
+      customCSS: (typeof prevCyclingCode.customCSS === 'string') ? prevCyclingCode.customCSS : ConfigSchema.DEFAULT_CODE.cycling.customCSS
     };
 
     config.widgets.cycling = cycling;
@@ -1389,7 +1379,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setChecked('chk-enable-custom-code', template.code.enableCustomCode);
       setVal('input-custom-html', template.code.customHTML);
       setVal('input-custom-css', template.code.customCSS);
-      setVal('input-custom-js', template.code.customJS);
 
       const tts = template.tts || ConfigSchema.TTS_DEFAULTS;
       setChecked('tpl-tts-enabled', tts.enabled);
@@ -1432,7 +1421,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setChecked('chk-enable-goal-custom-code', goal.code.enableCustomCode);
     setVal('input-goal-custom-html', goal.code.customHTML);
     setVal('input-goal-custom-css', goal.code.customCSS);
-    setVal('input-goal-custom-js', goal.code.customJS);
 
     renderListConfigDropdown();
     const activeList = currentListConfig();
@@ -1473,7 +1461,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setChecked('chk-enable-list-custom-code', activeList.code?.enableCustomCode);
       setVal('input-list-custom-html', activeList.code?.customHTML || '');
       setVal('input-list-custom-css', activeList.code?.customCSS || '');
-      setVal('input-list-custom-js', activeList.code?.customJS || '');
     }
 
     const cycling = config.widgets.cycling;
@@ -1517,7 +1504,6 @@ document.addEventListener('DOMContentLoaded', () => {
         setChecked('chk-enable-cycling-custom-code', cycling.code.enableCustomCode);
         setVal('input-cycling-custom-html', cycling.code.customHTML);
         setVal('input-cycling-custom-css', cycling.code.customCSS);
-        setVal('input-cycling-custom-js', cycling.code.customJS);
       }
     }
 
@@ -2627,26 +2613,21 @@ document.addEventListener('DOMContentLoaded', () => {
     'css-transparent': '\n.alert-box {\n  background: transparent !important;\n  box-shadow: none !important;\n  backdrop-filter: none !important;\n}',
     'css-large-media': '\n.alert-media {\n  width: 100% !important;\n  max-width: 100% !important;\n  height: auto !important;\n}',
     'css-glow': '\n.alert-box {\n  box-shadow: 0 0 25px var(--accent-color), inset 0 0 15px var(--accent-color) !important;\n}',
-    'js-log': '\nconsole.log("[Payment Alert]", notifData.sender, notifData.amount);',
-    'js-scale': '\nalertBox.style.transform = "scale(1.15)";\nsetTimeout(() => alertBox.style.transform = "scale(1)", 300);',
 
     // List & Leaderboard Snippets
     'html-lb-default': ConfigSchema.DEFAULT_CODE.leaderboard.customHTML,
     'html-recent-default': ConfigSchema.DEFAULT_CODE.recent.customHTML,
     'css-lb-transparent': '\n.lb-card {\n  background: transparent !important;\n  box-shadow: none !important;\n}',
     'css-lb-glow-ranks': '\n.rank-1 { box-shadow: 0 0 16px rgba(255, 183, 3, 0.4) !important; }\n.rank-2 { box-shadow: 0 0 14px rgba(213, 186, 255, 0.35) !important; }\n.rank-3 { box-shadow: 0 0 12px rgba(145, 70, 255, 0.3) !important; }',
-    'css-lb-no-row-bg': '\n.lb-row {\n  background: transparent !important;\n  border-color: rgba(255, 255, 255, 0.05) !important;\n}',
-    'js-lb-log': '\nconsole.log("[List Overlay Items]", items);'
+    'css-lb-no-row-bg': '\n.lb-row {\n  background: transparent !important;\n  border-color: rgba(255, 255, 255, 0.05) !important;\n}'
   };
 
   function snippetTarget(key) {
     if (key.startsWith('html-lb-') || key.startsWith('html-recent-')) return el('input-list-custom-html');
     if (key.startsWith('css-lb-')) return el('input-list-custom-css');
-    if (key.startsWith('js-lb-')) return el('input-list-custom-js');
 
     if (key.startsWith('html-')) return el('input-custom-html');
-    if (key.startsWith('css-')) return el('input-custom-css');
-    return el('input-custom-js');
+    return el('input-custom-css');
   }
 
   function updateSnippetButtonStates() {
@@ -2705,7 +2686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncLivePreview();
       }));
     });
-    ['input-custom-html', 'input-custom-css', 'input-custom-js'].forEach(id => {
+    ['input-custom-html', 'input-custom-css'].forEach(id => {
       const node = el(id);
       if (node) node.addEventListener('input', updateSnippetButtonStates);
     });
@@ -3106,12 +3087,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ── Code reset buttons
-    [['btn-reset-alert-code', 'alert', ['input-custom-html', 'input-custom-css', 'input-custom-js']],
-    ['btn-reset-goal-code', 'goal', ['input-goal-custom-html', 'input-goal-custom-css', 'input-goal-custom-js']],
-    ['btn-reset-lb-code', 'leaderboard', ['input-lb-custom-html', 'input-lb-custom-css', 'input-lb-custom-js']],
-    ['btn-reset-recent-code', 'recent', ['input-recent-custom-html', 'input-recent-custom-css', 'input-recent-custom-js']],
-    ['btn-reset-list-code', 'list', ['input-list-custom-html', 'input-list-custom-css', 'input-list-custom-js']],
-    ['btn-reset-cycling-code', 'cycling', ['input-cycling-custom-html', 'input-cycling-custom-css', 'input-cycling-custom-js']]
+    [['btn-reset-alert-code', 'alert', ['input-custom-html', 'input-custom-css']],
+    ['btn-reset-goal-code', 'goal', ['input-goal-custom-html', 'input-goal-custom-css']],
+    ['btn-reset-lb-code', 'leaderboard', ['input-lb-custom-html', 'input-lb-custom-css']],
+    ['btn-reset-recent-code', 'recent', ['input-recent-custom-html', 'input-recent-custom-css']],
+    ['btn-reset-list-code', 'list', ['input-list-custom-html', 'input-list-custom-css']],
+    ['btn-reset-cycling-code', 'cycling', ['input-cycling-custom-html', 'input-cycling-custom-css']]
     ].forEach(([btnId, kind, ids]) => {
       const btn = el(btnId);
       if (!btn) return;
@@ -3125,7 +3106,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         setVal(ids[0], defaults.customHTML);
         setVal(ids[1], defaults.customCSS);
-        setVal(ids[2], defaults.customJS);
         ids.forEach(id => {
           if (editors[id]) pulseEditorElement(editors[id]);
         });

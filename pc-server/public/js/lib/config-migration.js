@@ -90,8 +90,7 @@
       code: compact({
         enableCustomCode: adv.enableCustomCode !== undefined ? adv.enableCustomCode : adv.enableCustomCSS,
         customHTML: adv.customHTML,
-        customCSS: adv.customCSS,
-        customJS: adv.customJS
+        customCSS: adv.customCSS
       })
     };
   }
@@ -101,8 +100,7 @@
     return compact({
       enableCustomCode: src.enableCustomCode,
       customHTML: src.customHTML,
-      customCSS: src.customCSS,
-      customJS: src.customJS
+      customCSS: src.customCSS
     });
   }
 
@@ -254,7 +252,7 @@
       style: { backgroundOpacity: 0, borderWidth: 0, padding: 0 },
       image: { imageUrl: '', gifUrl: '', size: 0 },
       sound: { soundUrl: '', soundVolume: 0 },
-      code: { enableCustomCode: true, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: true, customHTML: '', customCSS: '' }
     });
 
     return {

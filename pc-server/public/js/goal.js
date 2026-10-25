@@ -68,37 +68,6 @@
     customStyleEl.textContent = (goal.code.enableCustomCode !== false ? (goal.code.customCSS || '') : '');
 
     renderGoalWidget(goal);
-    executeCustomJS(goal);
-  }
-
-  function executeCustomJS(goal) {
-    if (goal.code.enableCustomCode === false || !goal.code.customJS || !goal.code.customJS.trim()) return;
-
-    try {
-      const rawCurrent = parseFloat(goal.currentAmount);
-      const current = Number.isFinite(rawCurrent) ? rawCurrent : 0;
-      const rawTarget = parseFloat(goal.targetAmount);
-      const target = Number.isFinite(rawTarget) ? rawTarget : 5000;
-      const rawPercent = target > 0 ? (current / target) * 100 : (current > 0 ? 100 : 0);
-      const allowOverflow = !!goal.allowOverflow;
-      const percent = allowOverflow
-        ? Math.max(0, rawPercent)
-        : Math.min(100, Math.max(0, rawPercent));
-
-      const context = {
-        title: goal.title,
-        targetAmount: target,
-        currentAmount: current,
-        percent: percent,
-        endDate: goal.endDate || '',
-        config: goal
-      };
-
-      const fn = new Function('context', 'goalContainer', goal.code.customJS);
-      fn(context, document.getElementById('goal-container'));
-    } catch (err) {
-      console.warn('[Goal] Custom JS execution error:', err);
-    }
   }
 
   function renderGoalWidget(goal) {

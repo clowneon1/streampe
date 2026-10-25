@@ -57,8 +57,7 @@
   0% { opacity: 0; transform: translateY(60px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`,
-      customJS: `console.log('[Alert]', notifData.sender, notifData.amount);`
+.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`
     },
     goal: {
       customHTML: `<div class="goal-card">
@@ -110,8 +109,7 @@
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 14px; font-size: 13px; font-weight: 700; color: #ffffff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); pointer-events: none;
-}`,
-      customJS: `console.log('[Goal Sync]');`
+}`
     },
     leaderboard: {
       customHTML: `<div class="lb-card">
@@ -157,8 +155,7 @@
 .lb-row.rank-3 { background: rgba(145, 70, 255, 0.06); border-color: rgba(145, 70, 255, 0.35); }
 .rank-3 .lb-badge { background: rgba(145, 70, 255, 0.2); color: #c499ff; border: 1px solid rgba(145, 70, 255, 0.5); }
 .rank-3 .lb-amount { color: #c499ff; font-weight: 750; }
-.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Leaderboard Sync]');`
+.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     recent: {
       customHTML: `<div class="lb-card">
@@ -192,8 +189,7 @@
 }
 .lb-row:hover { border-color: rgba(145, 70, 255, 0.4); box-shadow: 0 0 12px rgba(145, 70, 255, 0.18); }
 .lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Recent Sync]');`
+.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     list: {
       customHTML: `<div class="lb-card">
@@ -225,8 +221,7 @@
   transition: all 0.2s ease;
 }
 .lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[List Sync]');`
+.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     cycling: {
       customHTML: `<div class="cycling-card effect-in-{{transitionIn}}">
@@ -247,8 +242,7 @@
   font-family: 'Inter', -apple-system, sans-serif;
 }
 .cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, #d5baff); font-weight: 800; letter-spacing: 0.05em; }
-.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`,
-      customJS: `console.log('[Cycling Widget Sync]');`
+.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`
     }
   };
 
@@ -435,7 +429,7 @@
     },
     animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
     layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-    code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+    code: { enableCustomCode: false, customHTML: '', customCSS: '' }
   };
 
   const WIDGET_DEFAULTS = {
@@ -454,7 +448,7 @@
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     goal: {
       enabled: true,
@@ -479,7 +473,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 600 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     leaderboard: {
       enabled: true,
@@ -501,7 +495,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     recent: {
       enabled: true,
@@ -523,7 +517,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     cycling: {
       enabled: true,
@@ -551,7 +545,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 350 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     }
   };
 
@@ -676,8 +670,7 @@
     return {
       enableCustomCode: bool(src.enableCustomCode, false),
       customHTML: typeof src.customHTML === 'string' ? src.customHTML : defaults.customHTML,
-      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS,
-      customJS: typeof src.customJS === 'string' ? src.customJS : defaults.customJS
+      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS
     };
   }
 
@@ -935,7 +928,7 @@
         style: { backgroundOpacity: 0, borderWidth: 0, padding: 0 },
         image: { imageUrl: '', gifUrl: '', size: 0 },
         sound: { soundUrl: '', soundVolume: 0 },
-        code: { enableCustomCode: true, customHTML: '', customCSS: '', customJS: '' }
+        code: { enableCustomCode: true, customHTML: '', customCSS: '' }
       });
       const topSupporters = this.createListConfig('top-supporters', { id: 'top-supporters', name: 'Top Supporters', isDefault: true, isBuiltin: true });
       const recentDonations = this.createListConfig('recent-donations', { id: 'recent-donations', name: 'Recent Donations', isDefault: true, isBuiltin: true });

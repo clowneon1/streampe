@@ -343,14 +343,6 @@
       alertBoxNode = alertBox;
     }
 
-    if (isCodeEnabled && code.customJS && code.customJS.trim()) {
-      try {
-        new Function('notifData', 'alertBox', 'settings', code.customJS)(notifData, alertBoxNode, resolved);
-      } catch (e) {
-        console.warn('[Overlay] Custom JS execution error:', e.message);
-      }
-    }
-
     // 1. Play alert chime sound
     if (resolved.sound && resolved.sound.soundUrl) {
       playSound(resolved.sound.soundUrl);

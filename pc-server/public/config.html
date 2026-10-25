@@ -792,8 +792,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Alert Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override visual theme with custom HTML, CSS
-                      &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override visual theme with custom HTML &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-custom-code" />
@@ -809,7 +808,6 @@
 
               <textarea id="input-custom-html" style="display: none;"></textarea>
               <textarea id="input-custom-css" style="display: none;"></textarea>
-              <textarea id="input-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1165,7 +1163,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed directly in
+                  <strong>Security Warning:</strong> Custom HTML and CSS are rendered directly in
                   OBS / browser sources.
                 </div>
               </div>
@@ -1175,8 +1173,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Goal Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override goal bar styling with custom HTML,
-                      CSS &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override goal bar styling with custom HTML &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-goal-custom-code" />
@@ -1192,7 +1189,6 @@
 
               <textarea id="input-goal-custom-html" style="display: none;"></textarea>
               <textarea id="input-goal-custom-css" style="display: none;"></textarea>
-              <textarea id="input-goal-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1564,7 +1560,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed at your own
+                  <strong>Security Warning:</strong> Custom HTML and CSS are rendered at your own
                   risk. Verify code before running to ensure it performs safely.
                 </div>
               </div>
@@ -1574,8 +1570,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom List Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override list/feed layout with custom HTML,
-                      CSS &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override list/feed layout with custom HTML &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-list-custom-code" />
@@ -1591,7 +1586,6 @@
 
               <textarea id="input-list-custom-html" style="display: none;"></textarea>
               <textarea id="input-list-custom-css" style="display: none;"></textarea>
-              <textarea id="input-list-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1926,7 +1920,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed at your own
+                  <strong>Security Warning:</strong> Custom HTML and CSS are rendered at your own
                   risk. Verify code before running to ensure it performs safely.
                 </div>
               </div>
@@ -1937,7 +1931,7 @@
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Cycling Code</div>
                     <div style="font-size: 12px; color: var(--text-dim);">Override cycling banner theme with custom
-                      HTML, CSS &amp; JS</div>
+                      HTML &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-cycling-custom-code"
@@ -1955,7 +1949,6 @@
 
               <textarea id="input-cycling-custom-html" style="display: none;"></textarea>
               <textarea id="input-cycling-custom-css" style="display: none;"></textarea>
-              <textarea id="input-cycling-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1967,6 +1960,8 @@
             <h2 class="panel-title"><i data-lucide="send"></i> Custom Event Dispatcher &amp; Tester</h2>
             <p class="panel-desc">Dispatch realistic mobile payment notifications to OBS overlays. Select a payment
               provider, enter sender &amp; amount, and test regex parsing &amp; visual alerts.</p>
+          </div>
+
           <!-- Quick Presets -->
           <div class="form-group"
             style="background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
@@ -3179,9 +3174,6 @@
           </button>
           <button class="code-studio-lang-btn" type="button" data-studio-lang="css">
             <i data-lucide="palette"></i> CSS
-          </button>
-          <button class="code-studio-lang-btn" type="button" data-studio-lang="js">
-            <i data-lucide="terminal"></i> JS
           </button>
         </div>
 
