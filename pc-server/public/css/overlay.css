@@ -2,7 +2,7 @@
 
 :root {
   --bg-color: #131315;
-  --bg-opacity: 85;
+  --bg-opacity: 0;
   --accent-color: #9146ff;
   --text-color: #ffffff;
   --border-radius: 8px;
@@ -55,12 +55,12 @@ body {
   background-color: rgba(var(--bg-r, 19),
       var(--bg-g, 19),
       var(--bg-b, 21),
-      calc(var(--bg-opacity) / 100));
+      calc(var(--bg-opacity, 0) / 100));
   border-left: var(--border-width, 0px) solid var(--accent-color);
   border-radius: var(--border-radius);
   padding: var(--padding);
   color: var(--text-color);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, calc(0.4 * var(--bg-opacity, 85) / 100)), 0 0 15px rgba(145, 70, 255, calc(0.2 * var(--bg-opacity, 85) / 100));
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
