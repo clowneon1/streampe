@@ -65,7 +65,16 @@
       customStyleEl.id = 'custom-goal-css';
       document.head.appendChild(customStyleEl);
     }
-    customStyleEl.textContent = (goal.code.enableCustomCode !== false ? (goal.code.customCSS || '') : '');
+    const isCustom = Boolean(goal.code && goal.code.enableCustomCode);
+    customStyleEl.textContent = isCustom ? (goal.code.customCSS || '') : '';
+
+    if (typeof WidgetRuntime !== 'undefined' && WidgetRuntime.setCustomCodeIsolation) {
+      WidgetRuntime.setCustomCodeIsolation(isCustom);
+    } else {
+      const baseSheet = document.getElementById('base-widget-stylesheet');
+      if (baseSheet) baseSheet.disabled = isCustom;
+      if (document.body) document.body.classList.toggle('custom-code-active', isCustom);
+    }
 
     renderGoalWidget(goal);
   }
@@ -110,7 +119,7 @@
     const goalTitle = TemplateEngine.render(goal.text.titleTemplate || goal.title || 'Payment Goal', context);
     context.title = goalTitle; // Use the rendered title for custom HTML
 
-    if (goal.code && goal.code.enableCustomCode !== false) {
+    if (goal.code && goal.code.enableCustomCode) {
       container.innerHTML = (typeof goal.code.customHTML === 'string' && goal.code.customHTML)
         ? TemplateEngine.render(goal.code.customHTML, context)
         : '';

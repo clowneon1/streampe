@@ -63,7 +63,16 @@
       customStyleEl.id = 'custom-cycling-css';
       document.head.appendChild(customStyleEl);
     }
-    customStyleEl.textContent = (widget.code && widget.code.enableCustomCode !== false) ? (widget.code.customCSS || '') : '';
+    const isCustom = Boolean(widget.code && widget.code.enableCustomCode);
+    customStyleEl.textContent = isCustom ? (widget.code.customCSS || '') : '';
+
+    if (typeof WidgetRuntime !== 'undefined' && WidgetRuntime.setCustomCodeIsolation) {
+      WidgetRuntime.setCustomCodeIsolation(isCustom);
+    } else {
+      const baseSheet = document.getElementById('base-widget-stylesheet');
+      if (baseSheet) baseSheet.disabled = isCustom;
+      if (document.body) document.body.classList.toggle('custom-code-active', isCustom);
+    }
 
     // Restart timer if timer is not running or if critical parameters change
     if (!cycleTimer || widget.cycleDuration !== oldDuration || widget.enabled !== oldEnabled || widget.items?.length !== oldItemsLength) {
@@ -164,7 +173,7 @@
 
     const inEffect = widget.transitionIn || widget.transitionEffect || 'slide-up';
 
-    if (widget.code && widget.code.enableCustomCode !== false) {
+    if (widget.code && widget.code.enableCustomCode) {
       const rendered = (typeof widget.code.customHTML === 'string' && widget.code.customHTML)
         ? TemplateEngine.render(widget.code.customHTML, {
             label: TemplateEngine.escapeHtml(label),

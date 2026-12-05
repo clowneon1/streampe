@@ -98,6 +98,29 @@ assert.ok(configHtmlIds.has('code-studio-char-info'), 'config.html must contain 
 assert.ok(configHtmlIds.has('code-studio-mode-pill'), 'config.html must contain #code-studio-mode-pill');
 console.log('  ✅ PASS: Code Studio status bar elements verified.');
 
+// ── Test 5: Overlay Decoupling & Baseline Viewport Contract ──
+console.log('\n--- Test 5: Overlay Decoupling & Baseline Viewport Contract ---');
+const baselineCssPath = path.join(publicDir, 'css', 'baseline.css');
+assert.ok(fs.existsSync(baselineCssPath), 'baseline.css must exist');
+const baselineCss = fs.readFileSync(baselineCssPath, 'utf8');
+assert.ok(baselineCss.includes('body.custom-code-active'), 'baseline.css must define custom-code-active viewport reset');
+
+const overlayFiles = ['overlay.html', 'goal.html', 'list.html', 'leaderboard.html', 'recent.html', 'cycling-widget.html'];
+overlayFiles.forEach(file => {
+  const filePath = path.join(publicDir, file);
+  assert.ok(fs.existsSync(filePath), `${file} must exist`);
+  const content = fs.readFileSync(filePath, 'utf8');
+  assert.ok(content.includes('/css/baseline.css'), `${file} must link /css/baseline.css`);
+  assert.ok(content.includes('id="base-widget-stylesheet"'), `${file} must have base stylesheet tagged with id="base-widget-stylesheet"`);
+});
+
+const widgetRuntimePath = path.join(publicDir, 'js', 'lib', 'widget-runtime.js');
+assert.ok(fs.existsSync(widgetRuntimePath), 'widget-runtime.js must exist');
+const runtimeContent = fs.readFileSync(widgetRuntimePath, 'utf8');
+assert.ok(runtimeContent.includes('setCustomCodeIsolation'), 'widget-runtime.js must implement setCustomCodeIsolation');
+console.log('  ✅ PASS: 100% of overlay targets fulfill True Custom CSS Decoupling contract.');
+
 console.log('\n========================================');
-console.log('📊 UI DOM Contract Summary: 4 passed, 0 failed');
+console.log('📊 UI DOM Contract Summary: 5 passed, 0 failed');
 console.log('========================================\n');
+

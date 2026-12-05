@@ -113,6 +113,24 @@
       customStyleEl.textContent = cssText || '';
     },
 
+    setCustomCodeIsolation(isCustom) {
+      const active = Boolean(isCustom);
+      const baseStylesheet = document.getElementById('base-widget-stylesheet')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/overlay.css"]')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/goal.css"]')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/list.css"]')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/leaderboard.css"]')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/recent.css"]')
+        || document.querySelector('link[rel="stylesheet"][href*="/css/cycling-widget.css"]');
+
+      if (baseStylesheet) {
+        baseStylesheet.disabled = active;
+      }
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('custom-code-active', active);
+      }
+    },
+
     // ── PostMessage Live Preview Protocol ───────────────────────────
     setupPostMessageListener() {
       window.addEventListener('message', (event) => {

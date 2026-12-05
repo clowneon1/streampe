@@ -311,6 +311,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!codeObj) return;
       const key = this.getCurrentLangKey(this.activeLang);
       codeObj[key] = this.editor.getValue();
+      codeObj.enableCustomCode = true;
+
+      // Keep hidden fallback DOM elements in sync
+      if (this.activeWidget === 'alerts') {
+        const htmlNode = el('input-custom-html');
+        const cssNode = el('input-custom-css');
+        if (htmlNode && key === 'customHTML') htmlNode.value = codeObj.customHTML;
+        if (cssNode && key === 'customCSS') cssNode.value = codeObj.customCSS;
+      }
     },
 
     init() {
@@ -363,6 +372,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const res = await saveToServer();
           if (res && res.ok) {
             showToast('<i data-lucide="check"></i> Code changes saved successfully!', 'success');
+          } else {
+            showToast('<i data-lucide="alert-triangle"></i> ' + (res?.error || 'Save failed'), 'error');
           }
         });
       }
@@ -421,6 +432,25 @@ document.addEventListener('DOMContentLoaded', () => {
     open(widget = 'alerts', lang = 'html') {
       this.activeWidget = widget;
       this.activeLang = lang;
+
+      // Ensure custom code toggle is activated on open
+      const codeObj = this.getCodeObject();
+      if (codeObj) {
+        codeObj.enableCustomCode = true;
+        if (widget === 'alerts') {
+          const chk = el('chk-enable-custom-code');
+          if (chk) chk.checked = true;
+        } else if (widget === 'goal') {
+          const chk = el('chk-enable-goal-custom-code');
+          if (chk) chk.checked = true;
+        } else if (widget === 'list') {
+          const chk = el('chk-enable-list-custom-code');
+          if (chk) chk.checked = true;
+        } else if (widget === 'cycling') {
+          const chk = el('chk-enable-cycling-custom-code');
+          if (chk) chk.checked = true;
+        }
+      }
 
       const meta = this.widgetTargetMap[widget] || this.widgetTargetMap.alerts;
       const badgeEl = el('code-studio-badge');
@@ -1175,10 +1205,12 @@ document.addEventListener('DOMContentLoaded', () => {
         width: numVal('tpl-layout-width', template.layout.width)
       });
       const prevTplCode = template.code || ConfigSchema.DEFAULT_CODE.alert;
+      const domHtml = val('input-custom-html', '');
+      const domCss = val('input-custom-css', '');
       template.code = {
-        enableCustomCode: checked('chk-enable-custom-code', false),
-        customHTML: val('input-custom-html', (typeof prevTplCode.customHTML === 'string') ? prevTplCode.customHTML : ConfigSchema.DEFAULT_CODE.alert.customHTML),
-        customCSS: val('input-custom-css', (typeof prevTplCode.customCSS === 'string') ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS)
+        enableCustomCode: checked('chk-enable-custom-code', prevTplCode.enableCustomCode !== undefined ? prevTplCode.enableCustomCode : false),
+        customHTML: (domHtml && domHtml.trim()) ? domHtml : ((typeof prevTplCode.customHTML === 'string' && prevTplCode.customHTML) ? prevTplCode.customHTML : ConfigSchema.DEFAULT_CODE.alert.customHTML),
+        customCSS: (domCss && domCss.trim()) ? domCss : ((typeof prevTplCode.customCSS === 'string' && prevTplCode.customCSS) ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS)
       };
 
       const prevTTS = template.tts || ConfigSchema.TTS_DEFAULTS;

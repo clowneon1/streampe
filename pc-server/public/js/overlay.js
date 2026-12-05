@@ -67,7 +67,16 @@
       document.head.appendChild(customStyleEl);
     }
     const code = resolved.code || {};
-    customStyleEl.textContent = code.enableCustomCode !== false ? (code.customCSS || '') : '';
+    const isCustom = Boolean(code && code.enableCustomCode);
+    customStyleEl.textContent = isCustom ? (code.customCSS || '') : '';
+
+    if (typeof WidgetRuntime !== 'undefined' && WidgetRuntime.setCustomCodeIsolation) {
+      WidgetRuntime.setCustomCodeIsolation(isCustom);
+    } else {
+      const baseSheet = document.getElementById('base-widget-stylesheet');
+      if (baseSheet) baseSheet.disabled = isCustom;
+      if (document.body) document.body.classList.toggle('custom-code-active', isCustom);
+    }
   }
 
   /** Store a new config and apply default settings render with active template. */
@@ -310,7 +319,7 @@
     const titleText = TemplateEngine.render(resolved.text.titleTemplate, notifData);
     const subtitleText = TemplateEngine.render(resolved.text.subtitleTemplate, notifData);
     const code = resolved.code || {};
-    const isCodeEnabled = code.enableCustomCode !== false;
+    const isCodeEnabled = Boolean(code && code.enableCustomCode);
 
     let alertBoxNode = null;
 
@@ -344,7 +353,7 @@
     }
 
     // 1. Play alert chime sound
-    if (resolved.sound && resolved.sound.soundUrl) {
+    if (!notifData._silentPreview && resolved.sound && resolved.sound.soundUrl) {
       playSound(resolved.sound.soundUrl);
     }
 
@@ -356,7 +365,7 @@
     const pitch = parseInt(ttsConfig ? ttsConfig.pitch : 0, 10) || 0;
     const voice = (ttsConfig && ttsConfig.voice) || 'en-IN-NeerjaNeural';
 
-    if (ttsConfig && ttsConfig.enabled && ttsText) {
+    if (!notifData._silentPreview && ttsConfig && ttsConfig.enabled && ttsText) {
       if (preloadedAudio) {
         activeTTSAudio = preloadedAudio;
         preloadedAudio.volume = volume;
@@ -388,32 +397,58 @@
 
     const animDur = parseInt(resolved.animation.duration, 10) || 600;
 
-    activeAlertTimeout = setTimeout(() => {
-      console.log('[Overlay] Alert display duration elapsed. Exiting alert.');
-      if (activeAudio) {
-        const fadeOut = setInterval(() => {
-          if (activeAudio && activeAudio.volume > 0.05) {
-            activeAudio.volume = Math.max(0, activeAudio.volume - 0.05);
-          } else {
-            if (activeAudio) { activeAudio.pause(); activeAudio = null; }
-            clearInterval(fadeOut);
+    if (!notifData._previewPersistent) {
+      activeAlertTimeout = setTimeout(() => {
+        console.log('[Overlay] Alert display duration elapsed. Exiting alert.');
+        if (activeAudio) {
+          const fadeOut = setInterval(() => {
+            if (activeAudio && activeAudio.volume > 0.05) {
+              activeAudio.volume = Math.max(0, activeAudio.volume - 0.05);
+            } else {
+              if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+              clearInterval(fadeOut);
+            }
+          }, 30);
+        }
+        stopTTS();
+        if (alertBoxNode) {
+          alertBoxNode.classList.remove(`anim-enter-${animType}`);
+          alertBoxNode.classList.add(`anim-exit-${animType}`);
+        }
+        setTimeout(() => {
+          if (container.contains(alertBoxNode)) container.innerHTML = '';
+          if (isIframePreview) {
+            renderPersistentPreview();
           }
-        }, 30);
-      }
-      stopTTS();
-      if (alertBoxNode) {
-        alertBoxNode.classList.remove(`anim-enter-${animType}`);
-        alertBoxNode.classList.add(`anim-exit-${animType}`);
-      }
-      setTimeout(() => {
-        if (container.contains(alertBoxNode)) container.innerHTML = '';
-      }, animDur);
-    }, displayDur);
+        }, animDur);
+      }, displayDur);
+    }
   }
 
   // ── WebSocket Handler ─────────────────────────────────────────
   let ws = null;
-  const isIframePreview = window.parent && window.parent !== window;
+  const isIframePreview = (window.parent && window.parent !== window) || location.search.includes('preview=true');
+
+  const DEFAULT_SAMPLE_ALERT = {
+    sender: 'Rahul Kumar',
+    amount: '₹500',
+    amountValue: 500,
+    sourceApp: 'Google Pay',
+    message: 'Coffee Payment Received',
+    timestamp: Date.now()
+  };
+
+  function renderPersistentPreview() {
+    const sample = {
+      ...DEFAULT_SAMPLE_ALERT,
+      alertTemplateId: config.activeTemplateId,
+      _silentPreview: true,
+      _previewPersistent: true
+    };
+    const amount = TemplateMatcher.parseAmount(sample.amountValue);
+    const resolved = TemplateMatcher.resolve(config, amount, config.activeTemplateId);
+    displayAlert(resolved, sample, null, '');
+  }
 
   function connectWebSocket() {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -446,15 +481,14 @@
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data) return;
-    if (data.type === 'SETTINGS_UPDATED') {
-      applySettings(data.payload);
+    if (data.type === 'SETTINGS_UPDATED' || data.type === 'config') {
+      applySettings(data.payload || data.config);
+      if (isIframePreview) {
+        renderPersistentPreview();
+      }
     } else if (data.type === 'TRIGGER_TEST_ALERT') {
       const sample = data.data || {
-        sender: 'Rahul Kumar',
-        amount: '₹500',
-        sourceApp: 'Google Pay',
-        message: 'Coffee Payment Received',
-        timestamp: Date.now()
+        ...DEFAULT_SAMPLE_ALERT
       };
       if (!sample.alertTemplateId && config.activeTemplateId) {
         sample.alertTemplateId = config.activeTemplateId;
@@ -468,6 +502,7 @@
     connectWebSocket();
     if (isIframePreview) {
       window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, '*');
+      renderPersistentPreview();
     }
   });
 

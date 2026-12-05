@@ -24,16 +24,33 @@
     {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
   </div>
 </div>`,
-      customCSS: `/* StreamPe Alert Box */
+      customCSS: `/* Container Canvas */
+#overlay-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* StreamPe Alert Box */
 .alert-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 100%;
+  text-align: center;
+  width: var(--width, 400px);
   border-left: var(--border-width, 0px) solid var(--accent-color, #9146ff);
   border-radius: var(--border-radius, 8px);
   padding: var(--padding, 20px);
   font-family: 'Inter', -apple-system, sans-serif;
+}
+
+.alert-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 /* Media Positioning */
@@ -74,8 +91,17 @@
     </div>
   </div>
 </div>`,
-      customCSS: `.goal-card {
-  width: 100%;
+      customCSS: `/* Container Canvas */
+#goal-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.goal-card {
+  width: var(--goal-width, 600px);
   background: rgba(19, 19, 21, calc(var(--goal-bg-opacity, 88) / 100));
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--goal-border-radius, 8px);
@@ -119,8 +145,17 @@
     <!-- Rows are injected by the renderer -->
   </div>
 </div>`,
-      customCSS: `.lb-card {
-  width: 100%;
+      customCSS: `/* Container Canvas */
+#leaderboard-container, #list-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.lb-card {
+  width: var(--lb-width, 450px);
   background: rgba(19, 19, 21, calc(var(--lb-bg-opacity, 88) / 100));
   border: var(--lb-border-width, 1px) solid var(--lb-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--lb-border-radius, 8px);
@@ -165,8 +200,17 @@
     <!-- Rows are injected by the renderer -->
   </div>
 </div>`,
-      customCSS: `.lb-card {
-  width: 100%;
+      customCSS: `/* Container Canvas */
+#recent-container, #list-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.lb-card {
+  width: var(--recent-width, 450px);
   background: rgba(19, 19, 21, calc(var(--recent-bg-opacity, 88) / 100));
   border: var(--recent-border-width, 1px) solid var(--recent-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--recent-border-radius, 8px);
@@ -198,8 +242,17 @@
     <!-- Rows are injected by the renderer -->
   </div>
 </div>`,
-      customCSS: `.lb-card {
-  width: 100%;
+      customCSS: `/* Container Canvas */
+#list-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.lb-card {
+  width: var(--list-width, 450px);
   background: rgba(19, 19, 21, calc(var(--list-bg-opacity, 88) / 100));
   border: var(--list-border-width, 1px) solid var(--list-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--list-border-radius, 8px);
@@ -229,7 +282,17 @@
     <div class="cycling-text">{{text}}</div>
   </div>
 </div>`,
-      customCSS: `.cycling-card {
+      customCSS: `/* Container Canvas */
+#cycling-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.cycling-card {
+  width: var(--cycling-width, 360px);
   background: var(--cycling-bg-color, rgba(19, 19, 21, 0.88));
   border: var(--cycling-border-width, 1px) solid var(--cycling-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--cycling-border-radius, 8px);

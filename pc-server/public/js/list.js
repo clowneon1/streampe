@@ -121,7 +121,16 @@
       customStyleEl.id = 'custom-list-css';
       document.head.appendChild(customStyleEl);
     }
-    customStyleEl.textContent = (listConfig.code?.enableCustomCode !== false ? (listConfig.code?.customCSS || '') : '');
+    const isCustom = Boolean(listConfig.code && listConfig.code.enableCustomCode);
+    customStyleEl.textContent = isCustom ? (listConfig.code.customCSS || '') : '';
+
+    if (typeof WidgetRuntime !== 'undefined' && WidgetRuntime.setCustomCodeIsolation) {
+      WidgetRuntime.setCustomCodeIsolation(isCustom);
+    } else {
+      const baseSheet = document.getElementById('base-widget-stylesheet');
+      if (baseSheet) baseSheet.disabled = isCustom;
+      if (document.body) document.body.classList.toggle('custom-code-active', isCustom);
+    }
 
     renderListWidget(listConfig);
   }

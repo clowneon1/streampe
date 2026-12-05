@@ -60,7 +60,16 @@
       customStyleEl.id = 'custom-lb-css';
       document.head.appendChild(customStyleEl);
     }
-    customStyleEl.textContent = (lb.code.enableCustomCode !== false ? (lb.code.customCSS || '') : '');
+    const isCustom = Boolean(lb.code && lb.code.enableCustomCode);
+    customStyleEl.textContent = isCustom ? (lb.code.customCSS || '') : '';
+
+    if (typeof WidgetRuntime !== 'undefined' && WidgetRuntime.setCustomCodeIsolation) {
+      WidgetRuntime.setCustomCodeIsolation(isCustom);
+    } else {
+      const baseSheet = document.getElementById('base-widget-stylesheet');
+      if (baseSheet) baseSheet.disabled = isCustom;
+      if (document.body) document.body.classList.toggle('custom-code-active', isCustom);
+    }
 
     renderLeaderboardWidget(lb);
   }
@@ -94,7 +103,7 @@
       formattedTotal: formattedTotal
     });
 
-    if (lb.code && lb.code.enableCustomCode !== false) {
+    if (lb.code && lb.code.enableCustomCode) {
       container.innerHTML = (typeof lb.code.customHTML === 'string' && lb.code.customHTML)
         ? TemplateEngine.render(lb.code.customHTML, {
             title: lbTitle,
