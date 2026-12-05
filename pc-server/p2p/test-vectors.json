@@ -1,0 +1,69 @@
+{
+  "description": "StreamPe sync protocol v3 interop vectors. HKDF-SHA256(salt=\"streampe/v3\"); pairingKey info=\"pair\", encKey info=\"enc\"; AES-256-GCM with AAD \"streampe|3|<kid>|<dir>\"; plaintext is compact JSON.",
+  "cases": [
+    {
+      "name": "pair_req",
+      "pairingToken": "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
+      "encKey": "3b4ac8f50810392cfe3e5554e14deeea1a24384cd12ee0c59f48882255edc367",
+      "plaintext": {
+        "type": "PAIR_REQ",
+        "deviceId": "dev_test01",
+        "deviceName": "Test Phone",
+        "mid": "00000000000000000000000000000000",
+        "ts": 1767225600000
+      },
+      "envelope": {
+        "v": 3,
+        "kid": "pair:0123456789abcdef",
+        "dir": "d2s",
+        "iv": "000102030405060708090a0b",
+        "data": "83876d03376c9160a9cc09196d67a929badf98b59a7dfc4cd936001e200f4f1579c4c2230bb83d6dc3a5b72c2f657e8cf57e332fefccf8b2bfa1d1ce9b774c424d493252f2002a2f3322868231842d32326d13aac3ca4b42253eb37029a8b60fd6810516d601c9581970d510f638c7c0f8997ccd4de998d85d7511f1842ed77309",
+        "tag": "650f7b0d23d3fd4c8ab6ca38a723b590"
+      }
+    },
+    {
+      "name": "payment",
+      "deviceKey": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "encKey": "acb0932b36e92d4181e65e153d6922010bc88f1bb00aa2b1361acbe6e3201b55",
+      "plaintext": {
+        "type": "PAYMENT",
+        "alertId": "com.google.android.apps.nbu.paisa.user|0|123|1767225600000",
+        "notification": {
+          "packageName": "com.google.android.apps.nbu.paisa.user",
+          "title": "Payment received",
+          "text": "Rahul paid you ₹100"
+        },
+        "mid": "11111111111111111111111111111111",
+        "ts": 1767225600000
+      },
+      "envelope": {
+        "v": 3,
+        "kid": "dev_test01",
+        "dir": "d2s",
+        "iv": "0c0d0e0f1011121314151617",
+        "data": "022aed6fd411e43aab0c90fda478e4b4823b2fdbae4f483c0cee50e6ac90cab5aead23e9d14397827cfaa43dc9f362fbb1420df9c635e0f645e067236d79a1599ff8bf8e2ae2e31d4ea640344d43c1d92dc71c10775376046069388dd893513c57d6f33cdd6f488bf42b17169af3732d7abb906747c49a2dc7ba89a1ba87379558cc4305d0246bbc4cdb59878efef4fa176870b1945705200eb1d8a8cc8d85e6cf5f41a5aae8181d0d44a5009d76a6e9f23a48b54bbab4bbe336e80c1c469afa901b87af064811a281a6c03bdfc43fdc78da71807d5be2ec2a738b464ce685f4811ed3d0f5cfa5e8821a9e9061ecc3a2afaa2c1b39b29bfca0f38d11a70045e57b95e17070d98fbc0e988c0d7daaab56aba31281ddbdd7",
+        "tag": "417b5c6aebe129f2382e28b5ded94975"
+      }
+    },
+    {
+      "name": "ack",
+      "deviceKey": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "encKey": "acb0932b36e92d4181e65e153d6922010bc88f1bb00aa2b1361acbe6e3201b55",
+      "plaintext": {
+        "type": "ACK",
+        "alertId": "com.google.android.apps.nbu.paisa.user|0|123|1767225600000",
+        "status": "accepted",
+        "mid": "22222222222222222222222222222222",
+        "ts": 1767225600000
+      },
+      "envelope": {
+        "v": 3,
+        "kid": "dev_test01",
+        "dir": "s2d",
+        "iv": "18191a1b1c1d1e1f20212223",
+        "data": "ef9995b8f00778be82bfd263551108916d0863497c5f68c65315a5d56d7b49fa0c139af0885271ed55569114ca13957a9126de50bc73781dbd084203d4dee82b00da4beeebc4d6bc5690949d69204bff98b1b0db4be6c785973f1f3342b1ba882af10208569b3f41f5bb516ea10488b652e95a289bc5ca2e4bc06e81bf3a1f1fe0a03c585af3326a720ae45a45391fcdb7419005135df0e9c4ddc782aff354ec806a7e6747",
+        "tag": "f215d85768cc188e7df6a76918150ef8"
+      }
+    }
+  ]
+}

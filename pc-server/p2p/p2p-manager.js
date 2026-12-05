@@ -1,672 +1,534 @@
 /**
- * StreamPe - Zero-Knowledge Dual-Route P2P Manager (PC Server Engine)
+ * StreamPe sync protocol v3 — PC side.
+ * Spec: specs/sync-protocol-v3.md
  *
- * Provides decentralized, zero-configuration peer-to-peer connectivity
- * bypassing router AP isolation and CGNAT (JioFiber/AirFiber/Airtel) with
- * end-to-end AES-256-GCM authenticated encryption.
+ * Two routes, one envelope format:
+ *   LAN   : ws://<pc>:<port>/android  (attachLanSocket)
+ *   Relay : ntfy-style pub/sub at relayHost (WS subscribe + HTTP POST)
+ * Every inbound frame must be a v3 envelope that authenticates under a
+ * per-device key (or a live one-time pairing key). Everything else is dropped.
  */
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const http = require('http');
 const https = require('https');
 const { WebSocket } = require('ws');
 const QRCode = require('qrcode');
 const { getDefaultAppDataDir, APP_VERSION } = require('../constants');
-const p2pCrypto = require('./p2p-crypto');
+const pc = require('./p2p-crypto');
+const { writeJsonAtomic, readJsonSafe } = require('./secure-file');
+
+const DEVICE_ID_RE = /^[A-Za-z0-9_-]{4,64}$/;
+const MAX_RELAY_FRAME = 64 * 1024;
+const USER_AGENT = `StreamPe-PC/${APP_VERSION || 'dev'}`;
 
 class P2PManager {
   constructor(options = {}) {
-    this.baseDir = options.baseDir || (getDefaultAppDataDir ? getDefaultAppDataDir() : path.join(process.env.APPDATA || os.tmpdir(), 'StreamPe'));
-    const isDataSubdir = path.basename(this.baseDir).toLowerCase() === 'data';
-    this.dataDir = isDataSubdir ? this.baseDir : path.join(this.baseDir, 'data');
+    this.baseDir = options.baseDir || (getDefaultAppDataDir ? getDefaultAppDataDir() : path.join(os.tmpdir(), 'StreamPe'));
+    this.dataDir = path.basename(this.baseDir).toLowerCase() === 'data' ? this.baseDir : path.join(this.baseDir, 'data');
     this.identityFile = path.join(this.dataDir, 'p2p-identity.json');
     this.pairedClientsFile = path.join(this.dataDir, 'paired-clients.json');
-    this.revokedClientsFile = path.join(this.dataDir, 'revoked-clients.json');
 
     this.serverName = options.serverName || os.hostname() || 'StreamPe Server';
     this.serverPort = options.serverPort || 2907;
-    this.relayHost = (options.relayHost || process.env.STREAMPE_RELAY_HOST || 'relay.codepenguin.in').trim();
+    this.relayHost = String(options.relayHost || process.env.STREAMPE_RELAY_HOST || 'relay.codepenguin.in').trim();
+    this.relayEnabled = options.relayEnabled !== false;
+
+    this.now = options.now || Date.now;
+    this.replayWindowMs = options.replayWindowMs || 5 * 60 * 1000;
+    this.pairingTtlMs = options.pairingTtlMs || 10 * 60 * 1000;
+    this.helloTimeoutMs = options.helloTimeoutMs || 5000;
+    this.presenceFlushMs = options.presenceFlushMs || 60 * 1000;
+    this.maxPendingPairings = 5;
+
+    this.onPaymentNotification = options.onPaymentNotification || null; // (notification) => 'accepted'|'duplicate'|'rejected'
+    this.onStatusChange = options.onStatusChange || null;
+    this.onDevicesChanged = options.onDevicesChanged || null;
+
+    this.serverId = null;
+    this.serverSeed = null; // local-only; used for the display fingerprint
+    this.topicHex = null;
     this.relayTopic = null;
     this.relayToken = null;
-    this.serverId = null;
-    this.serverSeed = null;
-    this.topicBuffer = null;
-    this.topicHex = null;
+
+    this.devices = new Map();          // deviceId -> { id, name, key, encKey, pairedAt, lastSeen }
+    this.pendingPairings = new Map();  // pid -> { encKey, exp }
+    this.seenMids = new Map();         // mid -> expiry
+    this.activeSockets = new Map();    // deviceId -> LAN ws
 
     this.running = false;
     this.relayWs = null;
-    this.activeSockets = new Map(); // clientDeviceId -> socket
-    this.pairedClients = [];
-    this.revokedClientIds = new Set();
+    this._relayAttempts = 0;
+    this._relayOpenedAt = 0;
+    this._reconnectTimer = null;
+    this._presenceTimer = null;
+    this._presenceDirty = false;
 
-    this.onPaymentNotification = options.onPaymentNotification || null;
-    this.onStatusChange = options.onStatusChange || null;
-
-    this._ensureDirs();
+    fs.mkdirSync(this.dataDir, { recursive: true });
     this._loadIdentity();
-    this._loadPairedClients();
-    this._loadRevokedClients();
+    this._loadDevices();
   }
 
-  _ensureDirs() {
-    if (!fs.existsSync(this.dataDir)) {
-      fs.mkdirSync(this.dataDir, { recursive: true });
-    }
-  }
-
-  _loadRevokedClients() {
-    try {
-      let fileToRead = this.revokedClientsFile;
-      if (!fs.existsSync(fileToRead)) {
-        const nested = path.join(this.dataDir, 'data', 'revoked-clients.json');
-        if (fs.existsSync(nested)) fileToRead = nested;
-      }
-      if (fs.existsSync(fileToRead)) {
-        const raw = fs.readFileSync(fileToRead, 'utf8');
-        const data = JSON.parse(raw);
-        if (Array.isArray(data)) {
-          this.revokedClientIds = new Set(data);
-          return;
-        }
-      }
-    } catch (_) { }
-    this.revokedClientIds = new Set();
-  }
-
-  _saveRevokedClients() {
-    try {
-      this._ensureDirs();
-      fs.writeFileSync(this.revokedClientsFile, JSON.stringify(Array.from(this.revokedClientIds), null, 2), 'utf8');
-    } catch (e) {
-      console.error('[P2PManager] Failed to save revoked clients file:', e.message);
-    }
-  }
-
-  isDeviceRevoked(deviceId) {
-    if (!deviceId) return false;
-    return this.revokedClientIds.has(deviceId);
-  }
-
+  // ── Persistence ────────────────────────────────────────────────────────
   _loadIdentity() {
-    try {
-      let fileToRead = this.identityFile;
-      if (!fs.existsSync(fileToRead)) {
-        const nested = path.join(this.dataDir, 'data', 'p2p-identity.json');
-        if (fs.existsSync(nested)) fileToRead = nested;
-      }
-      if (fs.existsSync(fileToRead)) {
-        const raw = fs.readFileSync(fileToRead, 'utf8');
-        const data = JSON.parse(raw);
-        if (data.serverSeed && data.serverId) {
-          this.serverId = data.serverId;
-          this.serverSeed = data.serverSeed;
-          this.serverName = data.serverName || this.serverName;
-          this.relayTopic = data.relayTopic || null;
-          this.relayToken = data.relayToken || null;
-          this._computeTopic();
-          if (fileToRead !== this.identityFile) {
-            this._saveIdentity();
-          }
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn('[P2PManager] Failed to load identity, generating new one:', e.message);
+    const { data, source } = readJsonSafe(this.identityFile, d => d && typeof d.serverId === 'string' && /^[0-9a-f]{64}$/i.test(d.serverSeed || ''));
+    if (source === 'corrupt') console.error('[P2P] p2p-identity.json was corrupt and had no usable backup; quarantined and regenerated.');
+    if (data) {
+      this.serverId = data.serverId;
+      this.serverSeed = data.serverSeed;
+      this.serverName = data.serverName || this.serverName;
+      this.relayTopic = data.relayTopic || null;
+      this.relayToken = data.relayToken || null;
+    } else {
+      this.serverId = `srv_${pc.randomHex(6)}`;
+      this.serverSeed = pc.randomHex(32);
     }
-    this._generateNewIdentity();
-  }
-
-  _generateNewIdentity() {
-    this.serverId = `srv_${crypto.randomBytes(6).toString('hex')}`;
-    this.serverSeed = crypto.randomBytes(32).toString('hex');
-    this._computeTopic();
-    this._saveIdentity();
-  }
-
-  _computeTopic() {
-    // One-way SHA-256 hash of the server seed forms the discovery topic
-    const hash = crypto.createHash('sha256').update(this.serverSeed).digest();
-    this.topicBuffer = hash;
-    this.topicHex = hash.toString('hex');
+    this.topicHex = pc.deriveTopicHex(this.serverSeed);
+    if (source !== 'primary') this._saveIdentity();
   }
 
   _saveIdentity() {
     try {
-      this._ensureDirs();
-      const payload = {
+      writeJsonAtomic(this.identityFile, {
         serverId: this.serverId,
         serverName: this.serverName,
         serverSeed: this.serverSeed,
-        topicHex: this.topicHex,
         relayTopic: this.relayTopic,
         relayToken: this.relayToken,
-        updatedAt: Date.now()
-      };
-      fs.writeFileSync(this.identityFile, JSON.stringify(payload, null, 2), 'utf8');
+        protocol: pc.PROTOCOL_VERSION,
+        updatedAt: this.now()
+      });
     } catch (e) {
-      console.error('[P2PManager] Failed to save identity file:', e.message);
+      console.error('[P2P] Failed to save identity:', e.message);
     }
   }
 
-  _loadPairedClients() {
+  _loadDevices() {
+    const { data, source } = readJsonSafe(this.pairedClientsFile, d => Array.isArray(d));
+    if (source === 'corrupt') console.error('[P2P] paired-clients.json was corrupt and had no usable backup; quarantined. Phones must re-pair.');
+    if (source === 'backup') console.warn('[P2P] paired-clients.json restored from backup.');
+    this.devices.clear();
+    for (const d of data || []) {
+      // v2 records have no per-device key: they cannot talk v3 and must re-pair.
+      if (!d || !DEVICE_ID_RE.test(d.id || '') || !/^[0-9a-f]{64}$/i.test(d.key || '')) continue;
+      this.devices.set(d.id, { id: d.id, name: d.name || 'Mobile Companion', key: d.key, encKey: pc.deriveEncKey(d.key), pairedAt: d.pairedAt || 0, lastSeen: d.lastSeen || 0 });
+    }
+  }
+
+  _saveDevices() {
+    this._presenceDirty = false;
     try {
-      let fileToRead = this.pairedClientsFile;
-      if (!fs.existsSync(fileToRead)) {
-        const nested = path.join(this.dataDir, 'data', 'paired-clients.json');
-        if (fs.existsSync(nested)) fileToRead = nested;
-      }
-      if (fs.existsSync(fileToRead)) {
-        const raw = fs.readFileSync(fileToRead, 'utf8');
-        const data = JSON.parse(raw);
-        if (Array.isArray(data)) {
-          this.pairedClients = data;
-          if (fileToRead !== this.pairedClientsFile) {
-            this._savePairedClients();
-          }
-          return;
-        }
-      }
+      writeJsonAtomic(this.pairedClientsFile, Array.from(this.devices.values()).map(d => ({
+        id: d.id, name: d.name, key: d.key, pairedAt: d.pairedAt, lastSeen: d.lastSeen
+      })));
     } catch (e) {
-      console.warn('[P2PManager] Failed to load paired clients:', e.message);
+      console.error('[P2P] Failed to save paired devices:', e.message);
     }
-    this.pairedClients = [];
+    if (this.onDevicesChanged) { try { this.onDevicesChanged(); } catch (_) { } }
   }
 
-  _savePairedClients() {
-    try {
-      this._ensureDirs();
-      fs.writeFileSync(this.pairedClientsFile, JSON.stringify(this.pairedClients, null, 2), 'utf8');
-    } catch (e) {
-      console.error('[P2PManager] Failed to save paired clients file:', e.message);
+  _touchPresence(device) {
+    device.lastSeen = this.now();
+    this._presenceDirty = true;
+    if (!this._presenceTimer) {
+      this._presenceTimer = setTimeout(() => {
+        this._presenceTimer = null;
+        if (this._presenceDirty) this._saveDevices();
+      }, this.presenceFlushMs);
+      if (this._presenceTimer.unref) this._presenceTimer.unref();
     }
   }
 
-  /**
-   * Resolves active IPv4 local network endpoints for fast direct LAN connection.
-   */
+  // ── Pairing ────────────────────────────────────────────────────────────
   getEndpoints() {
     const list = [];
     try {
-      const interfaces = os.networkInterfaces();
-      const port = this.serverPort || 2907;
-      for (const name of Object.keys(interfaces)) {
-        for (const iface of interfaces[name]) {
-          if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.') && !iface.address.startsWith('127.')) {
-            list.push(`http://${iface.address}:${port}`);
-          }
+      for (const ifaces of Object.values(os.networkInterfaces())) {
+        for (const i of ifaces || []) {
+          if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')) list.push(`http://${i.address}:${this.serverPort}`);
         }
       }
     } catch (_) { }
     return list;
   }
 
-  /**
-   * Generates the pairing payload string for the mobile companion app QR code.
-   * Contains the 32-byte secret seed for AES-256-GCM optical key exchange.
-   */
+  createPairingToken() {
+    this._prunePairings();
+    while (this.pendingPairings.size >= this.maxPendingPairings) {
+      this.pendingPairings.delete(this.pendingPairings.keys().next().value);
+    }
+    const pid = pc.randomHex(8);
+    const ptk = pc.randomHex(32);
+    const exp = this.now() + this.pairingTtlMs;
+    this.pendingPairings.set(pid, { encKey: pc.deriveEncKey(pc.derivePairingKey(ptk)), exp });
+    return { pid, ptk, exp };
+  }
+
+  _prunePairings() {
+    const t = this.now();
+    for (const [pid, p] of this.pendingPairings) if (p.exp <= t) this.pendingPairings.delete(pid);
+  }
+
+  /** Creates a fresh one-time pairing token and returns the QR JSON string. */
   getPairingPayload() {
-    const endpoints = this.getEndpoints();
-    const payload = {
-      v: 2,
+    const { pid, ptk, exp } = this.createPairingToken();
+    return JSON.stringify({
+      v: pc.PROTOCOL_VERSION,
       sid: this.serverId,
       name: this.serverName,
-      seed: this.serverSeed,
-      topic: this.topicHex,
-      port: this.serverPort || 2907,
-      endpoints,
-      relayHost: this.relayHost,
-      relayTopic: this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`,
+      pid, ptk, exp,
+      port: this.serverPort,
+      endpoints: this.getEndpoints(),
+      relayHost: this.relayTopic ? this.relayHost : '',
+      relayTopic: this.relayTopic || '',
       relayToken: this.relayToken || '',
-      appVersion: APP_VERSION || '2.5.0'
-    };
-    return JSON.stringify(payload);
+      appVersion: APP_VERSION || ''
+    });
   }
 
-  /**
-   * Renders a QR code Data URL or SVG string for displaying in the dashboard.
-   */
+  async createPairing() {
+    if (this.relayEnabled) await this._ensureRelayRegistration();
+    const payload = this.getPairingPayload();
+    const qrDataUrl = await QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 2, scale: 6 });
+    return { payload, qrDataUrl, expiresAt: JSON.parse(payload).exp };
+  }
+
+  // Back-compat for callers that only want the image.
   async getPairingQRCode(type = 'dataurl') {
-    await this._ensureRelayRegistration();
-    const rawPayload = this.getPairingPayload();
-    if (type === 'svg') {
-      return await QRCode.toString(rawPayload, { type: 'svg', margin: 2, color: { dark: '#000000', light: '#ffffff' } });
-    }
-    return await QRCode.toDataURL(rawPayload, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      scale: 6,
-      color: { dark: '#000000', light: '#ffffff' }
-    });
+    const { payload, qrDataUrl } = await this.createPairing();
+    if (type === 'svg') return QRCode.toString(payload, { type: 'svg', margin: 2 });
+    return qrDataUrl;
+  }
+
+  // ── Envelope handling (shared by both routes) ───────────────────────────
+  _checkFresh(msg) {
+    const t = this.now();
+    if (Math.abs(t - msg.ts) > this.replayWindowMs) return 'stale';
+    for (const [mid, exp] of this.seenMids) { if (exp > t) break; this.seenMids.delete(mid); }
+    if (this.seenMids.has(msg.mid)) return 'replay';
+    this.seenMids.set(msg.mid, t + 2 * this.replayWindowMs);
+    return null;
   }
 
   /**
-   * Ensures this PC Server is registered with the authenticated relay broker (e.g. relay.codepenguin.in).
+   * Authenticates and dispatches one inbound frame.
+   * `reply(type, body)` sends back on the same route. Returns the deviceId on success, else null.
    */
-  async _ensureRelayRegistration() {
-    if (this.relayToken && this.relayTopic) return;
+  handleEnvelope(env, route) {
+    if (!pc.isEnvelope(env) || env.dir !== 'd2s') return null;
 
-    try {
-      const instanceId = this.serverId || `inst_${this.topicHex.slice(0, 16)}`;
-      const regUrl = `https://${this.relayHost}/register`;
-      const postData = JSON.stringify({
-        app_name: 'streampe',
-        instance_id: instanceId
-      });
+    if (env.kid.startsWith('pair:')) return this._handlePairRequest(env, route);
 
-      const res = await new Promise((resolve, reject) => {
-        const req = https.request(regUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(postData),
-            'User-Agent': 'StreamPe-PC/2.5.0'
-          },
-          timeout: 8000
-        }, (resp) => {
-          let body = '';
-          resp.on('data', chunk => body += chunk);
-          resp.on('end', () => {
-            try {
-              resolve({ statusCode: resp.statusCode, data: JSON.parse(body) });
-            } catch (err) {
-              reject(err);
-            }
-          });
-        });
-        req.on('error', reject);
-        req.on('timeout', () => { req.destroy(new Error('Registration timeout')); });
-        req.write(postData);
-        req.end();
-      });
+    const device = this.devices.get(env.kid);
+    if (!device) return null;
+    let msg;
+    try { msg = pc.open(env, device.encKey); } catch (_) { return null; }
+    if (this._checkFresh(msg)) return null;
 
-      if (res.statusCode === 200 && res.data && res.data.success) {
-        this.relayTopic = res.data.topic;
-        this.relayToken = res.data.token;
-        this._saveIdentity();
-        console.log(`[P2PManager] 🔑 Registered with ${this.relayHost} (Topic: ${this.relayTopic})`);
-      } else {
-        console.warn(`[P2PManager] Registration returned ${res.statusCode}:`, res.data?.error || 'Unknown error');
-      }
-    } catch (err) {
-      console.warn(`[P2PManager] Could not register with relay host:`, err.message);
-      if (!this.relayTopic) {
-        this.relayTopic = `spe_${this.topicHex.slice(0, 32)}`;
-      }
-    }
-  }
+    this._touchPresence(device);
+    const reply = (type, body) => this._sendTo(device, type, body, route);
 
-  /**
-   * Starts the Zero-Knowledge Dual-Route P2P Engine & Cloud Topic Relay Bridge.
-   */
-  async start() {
-    if (this.running) return;
-    this.running = true;
-
-    console.log(`[P2PManager] Initializing Zero-Knowledge P2P Dual-Route Engine (Topic: ${this.topicHex.slice(0, 12)}...)`);
-    await this._ensureRelayRegistration();
-    this._startRelayBridge();
-
-    console.log(`[P2PManager] ✅ Zero-Knowledge Dual-Route Engine active (Local LAN & E2EE Cloud Relay).`);
-    if (this.onStatusChange) this.onStatusChange({ running: true, topicHex: this.topicHex });
-  }
-
-  /**
-   * Connects to the public Pub/Sub Topic Relay WebSocket bridge for mobile clients.
-   */
-  _startRelayBridge() {
-    if (this.relayWs) {
-      const old = this.relayWs;
-      this.relayWs = null;
-      try { old.close(); } catch (_) { }
-    }
-    const relayTopic = this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`;
-    const relayUrl = `wss://${this.relayHost}/${relayTopic}/ws`;
-    const wsHeaders = {
-      'User-Agent': 'StreamPe-PC/2.5.0'
-    };
-    if (this.relayToken) {
-      wsHeaders['Authorization'] = `Bearer ${this.relayToken}`;
-    }
-
-    try {
-      const ws = new WebSocket(relayUrl, { headers: wsHeaders });
-      this.relayWs = ws;
-
-      ws.on('open', () => {
-        if (this.relayWs !== ws) return;
-        console.log(`[P2PManager] 🌐 Cloud Topic Relay connected (Channel: ${relayTopic.slice(0, 20)}...)`);
-      });
-
-      ws.on('message', (data) => {
-        if (this.relayWs !== ws) return;
-        try {
-          const frame = JSON.parse(data.toString());
-          if (frame.event === 'message' && frame.message) {
-            let msg;
-            try {
-              msg = JSON.parse(frame.message);
-            } catch (_) {
-              msg = frame.message;
-            }
-            // Ignore self responses published by server
-            if (msg && msg.serverId === this.serverId) return;
-            this._handleRelayMessage(msg);
+    switch (msg.type) {
+      case 'HELLO':
+        if (typeof msg.deviceName === 'string' && msg.deviceName && msg.deviceName.length <= 64 && msg.deviceName !== device.name) {
+          device.name = msg.deviceName;
+          this._saveDevices();
+        }
+        reply('HELLO_ACK', { serverId: this.serverId, serverName: this.serverName });
+        break;
+      case 'PING':
+        reply('PONG', {});
+        break;
+      case 'PAYMENT': {
+        const alertId = typeof msg.alertId === 'string' ? msg.alertId.slice(0, 128) : '';
+        if (!alertId || !msg.notification || typeof msg.notification !== 'object') {
+          reply('ACK', { alertId, status: 'rejected' });
+          break;
+        }
+        let status = 'accepted';
+        if (this.onPaymentNotification) {
+          try {
+            status = this.onPaymentNotification({ ...msg.notification, alertId, clientDeviceId: device.id }) || 'accepted';
+          } catch (e) {
+            console.error('[P2P] payment handler error:', e.message);
+            status = 'rejected';
           }
-        } catch (_) { }
-      });
-
-      ws.on('close', () => {
-        if (this.relayWs === ws && this.running) {
-          setTimeout(() => {
-            if (this.relayWs === ws && this.running) this._startRelayBridge();
-          }, 4000);
         }
-      });
-
-      ws.on('error', (err) => {
-        if (this.relayWs === ws) {
-          console.warn('[P2PManager] Cloud Topic Relay connection warning:', err.message);
-        }
-      });
-    } catch (e) {
-      console.warn('[P2PManager] Failed to init relay bridge:', e.message);
-    }
-  }
-
-  _verifyHmac(clientDeviceId, timestamp, providedHmac) {
-    if (!providedHmac || typeof providedHmac !== 'string') return false;
-    const data = String(clientDeviceId) + String(timestamp);
-    try {
-      const keyBuf = Buffer.from(this.serverSeed, 'hex');
-      const hmacHex = crypto.createHmac('sha256', keyBuf).update(data).digest('hex');
-      if (providedHmac.toLowerCase() === hmacHex.toLowerCase()) return true;
-
-      const hmacUtf8 = crypto.createHmac('sha256', this.serverSeed).update(data).digest('hex');
-      return providedHmac.toLowerCase() === hmacUtf8.toLowerCase();
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /**
-   * Processes incoming relay messages, automatically decrypting AES-256-GCM envelopes.
-   */
-  _handleRelayMessage(msg) {
-    if (!msg) return;
-
-    let parsed = msg;
-
-    let isEncrypted = false;
-
-    // 1. Check if message is an AES-256-GCM encrypted envelope
-    if (typeof msg === 'object' && msg.iv && msg.data && msg.tag) {
-      try {
-        const decryptedStr = p2pCrypto.decrypt(msg, this.serverSeed);
-        parsed = JSON.parse(decryptedStr);
-        isEncrypted = true;
-        if (msg.senderId && !parsed.clientDeviceId) {
-          parsed.clientDeviceId = msg.senderId;
-        }
-      } catch (err) {
-        console.warn('[P2PManager] ❌ Failed to decrypt relay envelope (invalid key or tampering):', err.message);
-        return;
+        reply('ACK', { alertId, status });
+        break;
       }
-    } else if (typeof msg === 'string') {
-      try {
-        const obj = JSON.parse(msg);
-        if (obj.iv && obj.data && obj.tag) {
-          const decryptedStr = p2pCrypto.decrypt(obj, this.serverSeed);
-          parsed = JSON.parse(decryptedStr);
-          isEncrypted = true;
-        }
-      } catch (_) { }
+      default:
+        break;
     }
-
-    if (!parsed || typeof parsed !== 'object') return;
-
-    const { clientDeviceId, clientDeviceName, timestamp, hmac, type } = parsed;
-    if (!clientDeviceId) return;
-
-    // Reject if device is revoked
-    if (this.isDeviceRevoked(clientDeviceId)) {
-      console.warn(`[P2PManager] ⛔ Blocked relay message from revoked device: ${clientDeviceId}`);
-      this._sendRelayResponse({
-        type: 'REVOKED',
-        reason: 'DEVICE_REMOVED_BY_HOST',
-        targetDeviceId: clientDeviceId,
-        timestamp: Date.now()
-      });
-      return;
-    }
-
-    // Verify HMAC if plaintext/legacy packet was sent without AES encryption
-    if (!isEncrypted && hmac) {
-      if (!this._verifyHmac(clientDeviceId, timestamp, hmac)) {
-        console.warn('[P2PManager] Ignored unencrypted relay message with invalid HMAC signature');
-        return;
-      }
-    }
-
-    // Register / update device
-    this.recordDeviceActivity(clientDeviceId, clientDeviceName);
-
-    const isPayment = type === 'PAYMENT_NOTIFICATION' || type === 'payment_notification' || type === 'notification' || (parsed.amount && parsed.sender);
-    if (type === 'HANDSHAKE_REQ' || type === 'PING') {
-      console.log(`[P2PManager] 🤝 Received ${type} via Cloud Topic Relay from ${clientDeviceName || clientDeviceId}`);
-      this._sendRelayResponse({
-        type: type === 'HANDSHAKE_REQ' ? 'HANDSHAKE_ACK' : 'PONG',
-        serverId: this.serverId,
-        serverName: this.serverName,
-        targetDeviceId: clientDeviceId,
-        timestamp: Date.now()
-      });
-    } else if (isPayment) {
-      console.log(`[P2PManager] 💳 Received encrypted payment notification via Cloud Topic Relay from ${clientDeviceName || clientDeviceId}`);
-      if (this.onPaymentNotification) {
-        this.onPaymentNotification(parsed.payload || parsed);
-      }
-    }
+    return device.id;
   }
 
-  /**
-   * Dispatches an encrypted AES-256-GCM response over the relay topic.
-   */
-  _sendRelayResponse(data) {
-    try {
-      const relayTopic = this.relayTopic || `spe_${this.topicHex.slice(0, 32)}`;
+  _handlePairRequest(env, route) {
+    const pid = env.kid.slice(5);
+    this._prunePairings();
+    const pending = this.pendingPairings.get(pid);
+    if (!pending) return null;
+    let msg;
+    try { msg = pc.open(env, pending.encKey); } catch (_) { return null; }
+    if (msg.type !== 'PAIR_REQ' || this._checkFresh(msg)) return null;
+    if (!DEVICE_ID_RE.test(msg.deviceId || '')) return null;
 
-      // Encrypt the response payload with AES-256-GCM
-      const envelope = p2pCrypto.encrypt(data, this.serverSeed, {
-        serverId: this.serverId
-      });
-      const postData = JSON.stringify(envelope);
+    this.pendingPairings.delete(pid); // single use
 
-      const headers = {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(postData),
-        'User-Agent': 'StreamPe-PC/2.5.0'
-      };
-      if (this.relayToken) {
-        headers['Authorization'] = `Bearer ${this.relayToken}`;
-      }
-
-      const req = https.request(`https://${this.relayHost}/${relayTopic}`, {
-        method: 'POST',
-        headers
-      }, (res) => {
-        if (res.statusCode >= 400) {
-          console.warn(`[P2PManager] Cloud Topic Relay HTTP ${res.statusCode} from ${this.relayHost}`);
-        }
-        res.resume();
-      });
-      req.on('error', (err) => {
-        console.warn('[P2PManager] Relay response post error:', err.message);
-      });
-      req.write(postData);
-      req.end();
-    } catch (_) { }
-  }
-
-  /**
-   * Stops the P2P Manager and disconnects relay sockets.
-   */
-  async stop() {
-    this.running = false;
-    if (this.relayWs) {
-      try { this.relayWs.close(); } catch (_) { }
-      this.relayWs = null;
-    }
-    for (const [deviceId, socket] of this.activeSockets.entries()) {
-      try {
-        if (typeof socket.destroy === 'function') socket.destroy();
-        else if (typeof socket.close === 'function') socket.close();
-      } catch (_) { }
-    }
-    this.activeSockets.clear();
-    console.log('[P2PManager] Zero-Knowledge P2P Manager stopped.');
-    if (this.onStatusChange) this.onStatusChange({ running: false });
-  }
-
-  /**
-   * Resets the topic, generates a fresh 32-byte secret seed,
-   * revokes and clears all paired devices, unbinds old relay topic, and binds to the new topic.
-   */
-  async resetTopic() {
-    console.log('[P2PManager] 🔄 Resetting server seed and topic key...');
-
-    // 1. Broadcast REVOCATION notice to any active peers over relay before unbinding
-    try {
-      this._sendRelayResponse({
-        type: 'REVOKED',
-        reason: 'PAIRING_KEY_RESET',
-        timestamp: Date.now()
-      });
-    } catch (_) { }
-
-    // 2. Disconnect and notify any direct sockets
-    for (const [deviceId, socket] of this.activeSockets.entries()) {
-      try {
-        const msg = JSON.stringify({ type: 'REVOKED', reason: 'PAIRING_KEY_RESET' }) + '\n';
-        if (typeof socket.send === 'function') socket.send(msg);
-        else if (typeof socket.write === 'function') socket.write(msg);
-        if (typeof socket.destroy === 'function') socket.destroy();
-        else if (typeof socket.close === 'function') socket.close();
-      } catch (_) { }
-    }
-    this.activeSockets.clear();
-
-    // 3. Close old relay bridge
-    if (this.relayWs) {
-      try { this.relayWs.close(); } catch (_) { }
-      this.relayWs = null;
-    }
-
-    // 4. Clean out paired devices and revoked lists
-    this.pairedClients = [];
-    this._savePairedClients();
-    this.revokedClientIds.clear();
-    this._saveRevokedClients();
-
-    // 5. Generate fresh credentials & register fresh relay topic/token
-    this.relayTopic = null;
-    this.relayToken = null;
-    this._generateNewIdentity();
-    await this._ensureRelayRegistration();
-
-    if (this.running) {
-      this._startRelayBridge();
-    }
-
-    console.log(`[P2PManager] ✅ New topic active: ${this.topicHex} (Paired devices cleared)`);
-    if (this.onStatusChange) this.onStatusChange({ running: true, topicHex: this.topicHex });
-
-    return {
-      serverId: this.serverId,
-      serverName: this.serverName,
-      topicHex: this.topicHex,
-      qrDataUrl: await this.getPairingQRCode('dataurl')
+    const existing = this.devices.get(msg.deviceId);
+    if (existing) this._closeLan(existing.id, 4000, 'Re-paired');
+    const key = pc.randomHex(32);
+    const now = this.now();
+    const device = {
+      id: msg.deviceId,
+      name: (typeof msg.deviceName === 'string' && msg.deviceName.slice(0, 64)) || 'Mobile Companion',
+      key, encKey: pc.deriveEncKey(key), pairedAt: now, lastSeen: now
     };
+    this.devices.set(device.id, device);
+    this._saveDevices();
+    console.log(`[P2P] Paired device ${device.name} (${device.id})`);
+
+    const ack = pc.seal({ type: 'PAIR_ACK', deviceId: device.id, deviceKey: key, serverId: this.serverId, serverName: this.serverName },
+      pending.encKey, env.kid, 's2d', { now: this.now });
+    this._deliver(ack, route);
+    return device.id;
   }
 
-  /**
-   * Revokes and removes a device from the persistent registry and immediately terminates its socket.
-   */
-  revokeDevice(deviceId) {
-    console.log(`[P2PManager] Revoking device: ${deviceId}`);
-    this.revokedClientIds.add(deviceId);
-    this._saveRevokedClients();
-
-    const socket = this.activeSockets.get(deviceId);
-    if (socket) {
-      try {
-        const msg = JSON.stringify({ type: 'REVOKED', reason: 'DEVICE_REMOVED_BY_HOST' }) + '\n';
-        if (typeof socket.send === 'function') socket.send(msg);
-        else if (typeof socket.write === 'function') socket.write(msg);
-        if (typeof socket.destroy === 'function') socket.destroy();
-        else if (typeof socket.close === 'function') socket.close();
-      } catch (_) { }
-      this.activeSockets.delete(deviceId);
-    }
-
-    // Broadcast revocation notification over relay
-    this._sendRelayResponse({
-      type: 'REVOKED',
-      reason: 'DEVICE_REMOVED_BY_HOST',
-      targetDeviceId: deviceId,
-      timestamp: Date.now()
-    });
-
-    const prevLen = this.pairedClients.length;
-    this.pairedClients = this.pairedClients.filter(c => c.id !== deviceId);
-    this._savePairedClients();
-
-    return this.pairedClients.length < prevLen || true;
+  // ── Outbound ───────────────────────────────────────────────────────────
+  _sendTo(device, type, body, route) {
+    const env = pc.seal({ type, ...body }, device.encKey, device.id, 's2d', { now: this.now });
+    this._deliver(env, route || { kind: this.activeSockets.has(device.id) ? 'lan' : 'relay', ws: this.activeSockets.get(device.id) });
   }
 
-  recordDeviceActivity(clientDeviceId, clientDeviceName) {
-    if (!clientDeviceId) return false;
-    if (this.isDeviceRevoked(clientDeviceId)) return false;
-
-    const now = Date.now();
-    const existingIdx = this.pairedClients.findIndex(c => c.id === clientDeviceId);
-    if (existingIdx !== -1) {
-      this.pairedClients[existingIdx].lastSeen = now;
-      this.pairedClients[existingIdx].online = true;
-      if (clientDeviceName) this.pairedClients[existingIdx].name = clientDeviceName;
+  _deliver(env, route) {
+    const frame = JSON.stringify(env);
+    if (route && route.kind === 'lan' && route.ws) {
+      try { if (route.ws.readyState === 1) route.ws.send(frame); } catch (_) { }
     } else {
-      console.log(`[P2PManager] 📱 Paired new device: ${clientDeviceName || 'Mobile Companion'} (${clientDeviceId})`);
-      this.pairedClients.push({
-        id: clientDeviceId,
-        name: clientDeviceName || 'Mobile Companion',
-        pairedAt: now,
-        lastSeen: now,
-        online: true
-      });
+      this._relayPost(frame);
     }
-    this._savePairedClients();
+  }
+
+  sendToDevice(deviceId, type, body = {}) {
+    const device = this.devices.get(deviceId);
+    if (!device) return false;
+    this._sendTo(device, type, body);
     return true;
   }
 
-  markDeviceOffline(deviceId) {
-    if (!deviceId) return;
-    const client = this.pairedClients.find(c => c.id === deviceId);
-    if (client) {
-      client.online = false;
-      client.lastSeen = Date.now() - 120000;
-      this._savePairedClients();
+  broadcastNetworkChanged(endpoints = this.getEndpoints()) {
+    for (const id of this.devices.keys()) this.sendToDevice(id, 'NETWORK_CHANGED', { endpoints });
+  }
+
+  // ── LAN route ──────────────────────────────────────────────────────────
+  /** Takes ownership of a /android WebSocket. Unauthenticated sockets are closed after helloTimeoutMs. */
+  attachLanSocket(ws) {
+    ws.deviceId = null;
+    const timer = setTimeout(() => {
+      if (!ws.deviceId) { try { ws.close(4401, 'Authentication required'); } catch (_) { } }
+    }, this.helloTimeoutMs);
+    if (timer.unref) timer.unref();
+
+    ws.on('message', (data) => {
+      if (data.length > MAX_RELAY_FRAME) return;
+      let env;
+      try { env = JSON.parse(data.toString()); } catch (_) { return; }
+      const deviceId = this.handleEnvelope(env, { kind: 'lan', ws });
+      if (deviceId && ws.deviceId !== deviceId) {
+        clearTimeout(timer);
+        const prev = this.activeSockets.get(deviceId);
+        if (prev && prev !== ws) { try { prev.close(4000, 'Replaced by newer connection'); } catch (_) { } }
+        ws.deviceId = deviceId;
+        this.activeSockets.set(deviceId, ws);
+      }
+    });
+    ws.on('close', () => {
+      clearTimeout(timer);
+      if (ws.deviceId && this.activeSockets.get(ws.deviceId) === ws) this.activeSockets.delete(ws.deviceId);
+    });
+  }
+
+  _closeLan(deviceId, code, reason) {
+    const ws = this.activeSockets.get(deviceId);
+    if (!ws) return;
+    this.activeSockets.delete(deviceId);
+    try { ws.close(code, reason); } catch (_) { }
+  }
+
+  // ── Relay route ────────────────────────────────────────────────────────
+  _relayBase() {
+    return this.relayHost.includes('://') ? this.relayHost.replace(/\/+$/, '') : `https://${this.relayHost}`;
+  }
+
+  _httpRequest(url, method, body, headers = {}) {
+    return new Promise((resolve, reject) => {
+      const mod = url.startsWith('https:') ? https : http;
+      const req = mod.request(url, {
+        method,
+        headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body || ''), ...headers },
+        timeout: 8000
+      }, (res) => {
+        let buf = '';
+        res.on('data', c => { if (buf.length < MAX_RELAY_FRAME) buf += c; });
+        res.on('end', () => resolve({ statusCode: res.statusCode, body: buf }));
+      });
+      req.on('error', reject);
+      req.on('timeout', () => req.destroy(new Error('timeout')));
+      if (body) req.write(body);
+      req.end();
+    });
+  }
+
+  async _ensureRelayRegistration() {
+    if (!this.relayEnabled || (this.relayToken && this.relayTopic)) return;
+    try {
+      const res = await this._httpRequest(`${this._relayBase()}/register`, 'POST',
+        JSON.stringify({ app_name: 'streampe', instance_id: this.serverId }));
+      const data = JSON.parse(res.body || '{}');
+      if (res.statusCode === 200 && data.success && data.topic && data.token) {
+        this.relayTopic = data.topic;
+        this.relayToken = data.token;
+        this._saveIdentity();
+        console.log(`[P2P] Registered with relay ${this.relayHost}`);
+      } else {
+        console.warn(`[P2P] Relay registration returned ${res.statusCode}; relay route disabled until next attempt.`);
+      }
+    } catch (err) {
+      // R13: no fallback topic — LAN keeps working.
+      console.warn('[P2P] Relay registration failed; relay route disabled until next attempt:', err.message);
     }
   }
 
+  _relayPost(frame) {
+    if (!this.relayTopic || !this.relayToken) return;
+    this._httpRequest(`${this._relayBase()}/${this.relayTopic}`, 'POST', frame, { Authorization: `Bearer ${this.relayToken}` })
+      .then(res => {
+        if (res.statusCode === 401 || res.statusCode === 403) this._invalidateRelayCredentials();
+        else if (res.statusCode >= 400) console.warn(`[P2P] Relay POST HTTP ${res.statusCode}`);
+      })
+      .catch(err => console.warn('[P2P] Relay POST failed:', err.message));
+  }
+
+  _invalidateRelayCredentials() {
+    console.warn('[P2P] Relay rejected credentials; will re-register.');
+    this.relayToken = null;
+    this.relayTopic = null;
+    this._saveIdentity();
+  }
+
+  _scheduleRelayReconnect() {
+    if (!this.running || this._reconnectTimer) return;
+    if (this._relayOpenedAt && this.now() - this._relayOpenedAt > 30000) this._relayAttempts = 0;
+    this._relayOpenedAt = 0;
+    const base = Math.min(60000, 1000 * 2 ** this._relayAttempts);
+    const delay = Math.round(base * (0.5 + Math.random() * 0.5));
+    this._relayAttempts = Math.min(this._relayAttempts + 1, 16);
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null;
+      this._startRelay().catch(() => this._scheduleRelayReconnect());
+    }, delay);
+    if (this._reconnectTimer.unref) this._reconnectTimer.unref();
+  }
+
+  async _startRelay() {
+    if (!this.running || !this.relayEnabled) return;
+    await this._ensureRelayRegistration();
+    if (!this.relayTopic || !this.relayToken) { this._scheduleRelayReconnect(); return; }
+
+    if (this.relayWs) { const old = this.relayWs; this.relayWs = null; try { old.terminate(); } catch (_) { } }
+    const url = `${this._relayBase().replace(/^http/, 'ws')}/${this.relayTopic}/ws`;
+    const ws = new WebSocket(url, { headers: { 'User-Agent': USER_AGENT, Authorization: `Bearer ${this.relayToken}` }, maxPayload: MAX_RELAY_FRAME });
+    this.relayWs = ws;
+
+    ws.on('open', () => {
+      if (this.relayWs !== ws) return;
+      this._relayOpenedAt = this.now();
+      console.log('[P2P] Relay connected.');
+    });
+    ws.on('unexpected-response', (req, res) => {
+      if (res.statusCode === 401 || res.statusCode === 403) this._invalidateRelayCredentials();
+      res.resume();
+      try { req.destroy(); } catch (_) { }
+      if (this.relayWs === ws) { this.relayWs = null; this._scheduleRelayReconnect(); }
+    });
+    ws.on('message', (data) => {
+      if (this.relayWs !== ws) return;
+      let frame;
+      try { frame = JSON.parse(data.toString()); } catch (_) { return; }
+      if (!frame || frame.event !== 'message' || typeof frame.message !== 'string') return;
+      let env;
+      try { env = JSON.parse(frame.message); } catch (_) { return; }
+      this.handleEnvelope(env, { kind: 'relay' });
+    });
+    ws.on('close', () => {
+      if (this.relayWs === ws) { this.relayWs = null; this._scheduleRelayReconnect(); }
+    });
+    ws.on('error', (err) => {
+      if (this.relayWs === ws) console.warn('[P2P] Relay socket error:', err.message);
+    });
+  }
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────
+  async start() {
+    if (this.running) return;
+    this.running = true;
+    await this._startRelay().catch(e => console.warn('[P2P] relay start:', e.message));
+    if (this.onStatusChange) this.onStatusChange({ running: true, topicHex: this.topicHex });
+  }
+
+  async stop() {
+    this.running = false;
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    if (this._presenceTimer) { clearTimeout(this._presenceTimer); this._presenceTimer = null; }
+    if (this._presenceDirty) this._saveDevices();
+    if (this.relayWs) { try { this.relayWs.terminate(); } catch (_) { } this.relayWs = null; }
+    for (const id of Array.from(this.activeSockets.keys())) this._closeLan(id, 1001, 'Server stopping');
+    if (this.onStatusChange) this.onStatusChange({ running: false });
+  }
+
+  /** Revokes one device: notify it (encrypted), close its socket, delete its key. */
+  revokeDevice(deviceId, reason = 'DEVICE_REMOVED_BY_HOST') {
+    const device = this.devices.get(deviceId);
+    if (!device) return false;
+    this._sendTo(device, 'REVOKED', { reason });
+    this._closeLan(deviceId, 4001, 'Device revoked');
+    this.devices.delete(deviceId);
+    this._saveDevices();
+    console.log(`[P2P] Revoked device ${deviceId}`);
+    return true;
+  }
+
+  /** Revokes every device, invalidates pairing tokens and rotates relay credentials. */
+  async resetTopic() {
+    for (const id of Array.from(this.devices.keys())) this.revokeDevice(id, 'PAIRING_KEY_RESET');
+    this.pendingPairings.clear();
+    this.seenMids.clear();
+    this.serverSeed = pc.randomHex(32);
+    this.topicHex = pc.deriveTopicHex(this.serverSeed);
+    this.relayTopic = null;
+    this.relayToken = null;
+    this._saveIdentity();
+    if (this.running) {
+      if (this.relayWs) { const old = this.relayWs; this.relayWs = null; try { old.terminate(); } catch (_) { } }
+      this._relayAttempts = 0;
+      await this._startRelay().catch(() => { });
+    }
+    if (this.onStatusChange) this.onStatusChange({ running: this.running, topicHex: this.topicHex });
+    const { qrDataUrl } = await this.createPairing();
+    return { serverId: this.serverId, serverName: this.serverName, topicHex: this.topicHex, qrDataUrl };
+  }
+
   getPairedDevices() {
-    const now = Date.now();
-    return this.pairedClients.map(c => ({
-      id: c.id,
-      name: c.name,
-      pairedAt: c.pairedAt,
-      lastSeen: c.lastSeen,
-      online: this.activeSockets.has(c.id) || (c.lastSeen && (now - c.lastSeen < 45000))
+    const t = this.now();
+    return Array.from(this.devices.values()).map(d => ({
+      id: d.id,
+      name: d.name,
+      pairedAt: d.pairedAt,
+      lastSeen: d.lastSeen,
+      online: this.activeSockets.has(d.id) || (d.lastSeen && t - d.lastSeen < 45000)
     }));
   }
 

@@ -14,6 +14,7 @@ const aliasesStore = require('./aliases-store');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
 const P2PManager = require('./p2p/p2p-manager');
+const AlertDedupe = require('./p2p/alert-dedupe');
 const {
   APP_NAME,
   APP_VERSION,
@@ -1702,8 +1703,15 @@ function autoMigrateInitialDonations() {
 
 autoMigrateInitialDonations();
 
-// ── Alert ID deduplication ────────────────────────────────────────────
-const processedAlertIds = new Set();
+// ── Alert ID deduplication (persisted; checked BEFORE overlay broadcast) ──
+const processedAlertIds = new AlertDedupe({
+  file: path.join(path.basename(writableBaseDir).toLowerCase() === 'data' ? writableBaseDir : path.join(writableBaseDir, 'data'), 'processed-alerts.json')
+});
+
+function resolveAlertId(notification) {
+  return notification.alertId || notification.eventId || notification.id ||
+    (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null);
+}
 
 function broadcastSettings(settings) {
   const target = settings || alertSettings;
@@ -1762,9 +1770,9 @@ function processPaymentForGoalAndLeaderboard(notification) {
       return;
     }
 
-    const alertId = notification.alertId || notification.eventId || notification.id || (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null);
+    const alertId = resolveAlertId(notification);
     if (alertId && processedAlertIds.has(alertId)) {
-      log.dedup('Dedup', `alertId ${alertId} already processed — overlay only`);
+      log.dedup('Dedup', `alertId ${alertId} already recorded — skipping ledger write`);
       return;
     }
 
@@ -2719,8 +2727,7 @@ app.post('/api/config', (req, res) => {
 // ── Zero-Knowledge Dual-Route P2P REST Endpoints ──────────────────────
 app.get('/api/p2p/pairing', async (req, res) => {
   try {
-    const qrDataUrl = await p2pManager.getPairingQRCode('dataurl');
-    const payload = p2pManager.getPairingPayload();
+    const { qrDataUrl, expiresAt } = await p2pManager.createPairing();
     res.json({
       ok: true,
       success: true,
@@ -2728,7 +2735,7 @@ app.get('/api/p2p/pairing', async (req, res) => {
       serverName: p2pManager.serverName,
       topicHex: p2pManager.topicHex,
       qrDataUrl,
-      payload
+      expiresAt
     });
   } catch (err) {
     res.status(500).json({ ok: false, success: false, error: err.message });
@@ -2737,15 +2744,7 @@ app.get('/api/p2p/pairing', async (req, res) => {
 
 const handleResetTopic = async (req, res) => {
   try {
-    // Notify and disconnect all currently connected companion phones over local WebSocket
-    androidClients.forEach(client => {
-      try {
-        client.send(JSON.stringify({ type: 'REVOKED', reason: 'PAIRING_KEY_RESET' }));
-        client.close(4001, 'Pairing Key Reset');
-      } catch (_) {}
-    });
-    androidClients.clear();
-
+    // Manager sends encrypted REVOKED to every device and closes their sockets.
     const result = await p2pManager.resetTopic();
     res.json({ ok: true, success: true, ...result });
   } catch (err) {
@@ -2769,15 +2768,6 @@ app.delete('/api/p2p/devices/:id', (req, res) => {
   try {
     const deviceId = req.params.id;
     const success = p2pManager.revokeDevice(deviceId);
-    androidClients.forEach(client => {
-      if (client.deviceId === deviceId) {
-        try {
-          client.send(JSON.stringify({ type: 'REVOKED', reason: 'DEVICE_REMOVED_BY_HOST' }));
-          client.close(4001, 'Device Revoked');
-        } catch (_) {}
-        androidClients.delete(client);
-      }
-    });
     res.json({ ok: true, success: true, revoked: success });
   } catch (err) {
     res.status(500).json({ ok: false, success: false, error: err.message });
@@ -3207,18 +3197,28 @@ app.post('/api/test', (req, res) => {
 });
 
 // ── Unified Payment Processing Pipeline ─────────────────────────────────
+// Returns 'accepted' | 'duplicate' | 'rejected' (used for the v3 ACK).
 function handleIncomingPaymentNotification(notification) {
   try {
     const appName = notification.appName || notification.packageName || 'Payment App';
     const title = notification.title || '';
     const text = notification.text || '';
 
-    if (!title && !text && !notification.amount) return;
+    if (!title && !text && !notification.amount) return 'rejected';
+
+    const alertId = resolveAlertId(notification);
+    if (alertId && processedAlertIds.has(alertId)) {
+      log.dedup('Dedup', `alertId ${alertId} already processed — dropped before broadcast`);
+      return 'duplicate';
+    }
 
     const parsed = parsePayment(notification);
-    if (!parsed && notification.source !== 'tester' && !notification.sender) {
+    // Unparsed payloads are only accepted from the local tester, or when the
+    // device supplies an explicit sender AND a positive amount.
+    const hasExplicit = !!notification.sender && parseAmountNum(notification.amount) > 0;
+    if (!parsed && notification.source !== 'tester' && !hasExplicit) {
       log.debug('PaymentParser', `Ignored non-payment or unparseable notification from ${appName}: "${title || text}"`);
-      return;
+      return 'rejected';
     }
 
     const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
@@ -3249,9 +3249,12 @@ function handleIncomingPaymentNotification(notification) {
 
     // Always process for leaderboard/goal regardless of overlay status
     processPaymentForGoalAndLeaderboard(decorated);
+    if (alertId) processedAlertIds.add(alertId);
+    return 'accepted';
 
   } catch (e) {
     log.error('PaymentPipeline', 'Error processing notification: ' + e.message);
+    return 'rejected';
   }
 }
 
@@ -3259,9 +3262,7 @@ function handleIncomingPaymentNotification(notification) {
 const p2pManager = new P2PManager({
   baseDir: writableBaseDir,
   serverName: os.hostname() || 'StreamPe Server',
-  onPaymentNotification: (notif) => {
-    handleIncomingPaymentNotification(notif);
-  }
+  onPaymentNotification: (notif) => handleIncomingPaymentNotification(notif)
 });
 
 // ── WebSocket Handler ───────────────────────────────────────────────────
@@ -3271,84 +3272,22 @@ wss.on('connection', (ws, req) => {
   const remoteIp = req.socket?.remoteAddress || '';
 
   if (clientType === 'android') {
-    const rawIp = req.socket?.remoteAddress || '';
-    const normIp = rawIp.replace(/^::ffff:/, '');
-
-    // Evict any stale or duplicate android sockets from the same IP address
-    for (const existing of androidClients) {
-      if (existing === ws) continue;
-      const existingNormIp = (existing.remoteIp || '').replace(/^::ffff:/, '');
-      if (existing.readyState !== 1 || (normIp && existingNormIp === normIp)) {
-        androidClients.delete(existing);
-        try { existing.terminate(); } catch (_) { }
-      }
-    }
-    ws.remoteIp = normIp;
+    // v3: every frame must be an authenticated envelope; the manager closes
+    // the socket (4401) if it does not authenticate within the timeout.
+    ws.remoteIp = remoteIp.replace(/^::ffff:/, '');
     androidClients.add(ws);
-    log.info('WS', `Android connected [IP: ${normIp || 'unknown'}] (${androidClients.size} active)`);
+    log.info('WS', `Android socket opened [IP: ${ws.remoteIp || 'unknown'}] (${androidClients.size} active)`);
 
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
-
-    ws.on('message', (data) => {
-      try {
-        const raw = data.toString();
-        const msg = JSON.parse(raw);
-        if (msg.clientDeviceId) {
-          if (typeof p2pManager !== 'undefined' && p2pManager && p2pManager.isDeviceRevoked(msg.clientDeviceId)) {
-            log.warn('WS', `Rejected message from revoked device: ${msg.clientDeviceId}`);
-            try {
-              ws.send(JSON.stringify({ type: 'REVOKED', reason: 'DEVICE_REMOVED_BY_HOST' }));
-              ws.close(4001, 'Device Revoked');
-            } catch (_) {}
-            androidClients.delete(ws);
-            return;
-          }
-          ws.deviceId = msg.clientDeviceId;
-          if (typeof p2pManager !== 'undefined' && p2pManager) {
-            p2pManager.activeSockets.set(msg.clientDeviceId, ws);
-            p2pManager.recordDeviceActivity(msg.clientDeviceId, msg.clientDeviceName);
-          }
-        }
-        if (msg.type === 'ping' || msg.type === 'IDENT' || msg.type === 'HANDSHAKE_REQ') {
-          if (msg.type === 'ping') {
-            try { ws.send(JSON.stringify({ type: 'pong', timestamp: Date.now() })); } catch (_) {}
-          } else if (msg.type === 'IDENT' || msg.type === 'HANDSHAKE_REQ') {
-            try {
-              ws.send(JSON.stringify({
-                type: 'HANDSHAKE_RES',
-                status: 'ACCEPTED',
-                serverId: p2pManager ? p2pManager.serverId : '',
-                serverName: p2pManager ? p2pManager.serverName : ''
-              }));
-            } catch (_) {}
-          }
-          return;
-        }
-        handleIncomingPaymentNotification(msg);
-      } catch (e) {
-        log.error('WS', 'Parse error: ' + e.message);
-      }
-    });
+    p2pManager.attachLanSocket(ws);
 
     ws.on('error', (err) => {
       androidClients.delete(ws);
-      if (ws.deviceId && typeof p2pManager !== 'undefined' && p2pManager) {
-        p2pManager.activeSockets.delete(ws.deviceId);
-      }
       log.warn('WS', `Android socket error: ${err.message}`);
     });
-
     ws.on('close', () => {
       androidClients.delete(ws);
-      if (ws.deviceId && typeof p2pManager !== 'undefined' && p2pManager) {
-        p2pManager.activeSockets.delete(ws.deviceId);
-        const client = p2pManager.pairedClients.find(c => c.id === ws.deviceId);
-        if (client && !p2pManager.activeSockets.has(ws.deviceId)) {
-          client.online = false;
-          client.lastSeen = Date.now();
-        }
-      }
       log.info('WS', `Android disconnected (${getActiveWsCount(androidClients)} active)`);
     });
 
@@ -3459,7 +3398,7 @@ function startNetworkChangeListener() {
       if (activeServerPort) {
         saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
         const payload = JSON.stringify({ type: 'network_changed', primaryIp: currentIp });
-        androidClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
+        p2pManager.broadcastNetworkChanged();
         obsClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
       }
     }
@@ -3479,11 +3418,18 @@ if (process.platform === 'win32' && process.stdin && process.stdin.isTTY) {
   } catch (_) { }
 }
 
+function shutdownSync() {
+  try { processedAlertIds.flush(); } catch (_) { }
+  p2pManager.stop().catch(() => { });
+}
+
 process.on('SIGINT', () => {
+  shutdownSync();
   setTimeout(() => process.exit(0), 50);
 });
 
 process.on('SIGTERM', () => {
+  shutdownSync();
   setTimeout(() => process.exit(0), 50);
 });
 
@@ -3520,7 +3466,7 @@ function startServer(portIdx = 0) {
     const ips = getLocalIpAddresses();
     log.info('Server', `\n🚀 StreamPe PC Server Running!`);
     log.info('Server', `   -------------------------------------------------`);
-    log.info('Server', `   📱 Zero-Knowledge Relay:    spe_${p2pManager.topicHex.slice(0, 16)}...`);
+    log.info('Server', `   📱 Sync protocol v3:        ${p2pManager.devices.size} paired device(s), relay ${p2pManager.relayEnabled ? p2pManager.relayHost : "off"}`);
     log.info('Server', `   📱 Direct LAN Endpoint:     http://${primaryIp}:${activeServerPort}`);
     ips.forEach(ip => log.info('Server', `      Network Adapter [${ip.name}]: ${ip.address}`));
     log.info('Server', `   🖥️ OBS Config Dashboard:   http://${primaryIp}:${activeServerPort}/config`);

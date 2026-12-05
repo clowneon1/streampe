@@ -1,295 +1,182 @@
 /**
- * StreamPe - Zero-Knowledge Dual-Route P2P Client Engine
+ * StreamPe sync protocol v3 — reference phone-side client (Node).
+ * Spec: specs/sync-protocol-v3.md. The Android WebSocketManager must
+ * behave the same way; tests drive the PC through this class.
  *
- * Runs on Mobile Companion / Hybrid test clients to connect directly to paired
- * PC servers over local LAN WebSocket or E2EE Cloud Topic Relay.
+ * Single PC per client (StreamPe pairs one phone with one PC).
  */
 
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
+const http = require('http');
 const https = require('https');
 const { WebSocket } = require('ws');
-const p2pCrypto = require('./p2p-crypto');
+const pc = require('./p2p-crypto');
 
 class P2PClient {
   constructor(options = {}) {
-    this.storagePath = options.storagePath || null;
-    this.deviceId = options.deviceId || `streampe_${crypto.randomBytes(6).toString('hex')}`;
-    this.deviceName = options.deviceName || os.hostname() || 'Mobile Device';
+    this.deviceId = options.deviceId || `dev_${crypto.randomBytes(6).toString('hex')}`;
+    this.deviceName = options.deviceName || 'Test Phone';
+    this.now = options.now || Date.now;
+    this.ackTimeoutMs = options.ackTimeoutMs || 5000;
 
-    this.servers = []; // Array of { serverId, serverName, serverSeed, topicHex, active: true, pairedAt }
-    this.connections = new Map(); // serverId -> socket
-    this.relaySockets = new Map(); // serverId -> ws
+    this.server = options.server || null; // { serverId, serverName, deviceKey, endpoints, relayBase, relayTopic, relayToken }
+    this.encKey = this.server ? pc.deriveEncKey(this.server.deviceKey) : null;
 
-    this.onConnectionChange = options.onConnectionChange || null;
-    this.onRevoked = options.onRevoked || null;
-
-    this._loadRegistry();
+    this.lan = null;
+    this.relayWs = null;
+    this.outbox = new Map();   // alertId -> notification (until ACKed)
+    this.received = [];        // decrypted s2d messages, for tests
+    this.revoked = null;
+    this._waiters = [];
+    this._seenMids = new Set();
   }
 
-  _loadRegistry() {
-    if (this.storagePath && fs.existsSync(this.storagePath)) {
-      try {
-        const raw = fs.readFileSync(this.storagePath, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.servers)) this.servers = parsed.servers;
-        if (parsed.deviceId) this.deviceId = parsed.deviceId;
-        if (parsed.deviceName) this.deviceName = parsed.deviceName;
-      } catch (e) {
-        console.warn('[P2PClient] Failed to load registry from file:', e.message);
-      }
-    } else if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
-      try {
-        const raw = localStorage.getItem('streampe_paired_servers');
-        if (raw) this.servers = JSON.parse(raw);
-        const storedId = localStorage.getItem('streampe_client_device_id');
-        if (storedId) this.deviceId = storedId;
-        else localStorage.setItem('streampe_client_device_id', this.deviceId);
-      } catch (e) {
-        console.warn('[P2PClient] Failed to load from localStorage:', e.message);
-      }
+  // ── helpers ──
+  static relayBaseFromQr(q) {
+    if (!q.relayHost) return '';
+    return q.relayHost.includes('://') ? q.relayHost.replace(/\/+$/, '') : `https://${q.relayHost}`;
+  }
+
+  /** Resolves with the first message matching pred received at index >= since. */
+  _waitFor(pred, since = 0, timeoutMs = this.ackTimeoutMs) {
+    const hit = this.received.slice(since).find(pred);
+    if (hit) return Promise.resolve(hit);
+    return new Promise((resolve, reject) => {
+      const w = { pred, resolve };
+      w.timer = setTimeout(() => { this._waiters = this._waiters.filter(x => x !== w); reject(new Error('timeout')); }, timeoutMs);
+      this._waiters.push(w);
+    });
+  }
+
+  _onFrame(raw, pairing) {
+    let env;
+    try { env = JSON.parse(raw); } catch (_) { return; }
+    if (!pc.isEnvelope(env) || env.dir !== 's2d') return; // drop plaintext / own frames
+    let msg;
+    if (pairing && env.kid === `pair:${pairing.pid}`) {
+      try { msg = pc.open(env, pairing.encKey); } catch (_) { return; }
+    } else if (this.encKey && env.kid === this.deviceId) {
+      try { msg = pc.open(env, this.encKey); } catch (_) { return; }
+    } else {
+      return;
+    }
+    if (this._seenMids.has(msg.mid)) return; // same frame via two routes
+    this._seenMids.add(msg.mid);
+    this.received.push(msg);
+    if (msg.type === 'ACK' && msg.status !== 'rejected') this.outbox.delete(msg.alertId);
+    if (msg.type === 'REVOKED') { this.revoked = msg.reason; this.server = null; this.encKey = null; }
+    if (msg.type === 'NETWORK_CHANGED' && this.server && Array.isArray(msg.endpoints)) this.server.endpoints = msg.endpoints;
+    for (const w of this._waiters.slice()) {
+      if (w.pred(msg)) { clearTimeout(w.timer); this._waiters = this._waiters.filter(x => x !== w); w.resolve(msg); }
     }
   }
 
-  _saveRegistry() {
-    if (this.storagePath) {
-      try {
-        const dir = path.dirname(this.storagePath);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(this.storagePath, JSON.stringify({
-          deviceId: this.deviceId,
-          deviceName: this.deviceName,
-          servers: this.servers
-        }, null, 2), 'utf8');
-      } catch (e) {
-        console.error('[P2PClient] Failed to save registry file:', e.message);
-      }
-    } else if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-      try {
-        localStorage.setItem('streampe_paired_servers', JSON.stringify(this.servers));
-        localStorage.setItem('streampe_client_device_id', this.deviceId);
-      } catch (e) {
-        console.error('[P2PClient] Failed to save to localStorage:', e.message);
-      }
-    }
+  _openWs(url, pairing) {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(url);
+      ws.on('open', () => resolve(ws));
+      ws.on('error', reject);
+      ws.on('message', d => this._onFrame(d.toString(), pairing));
+    });
   }
 
-  /**
-   * Parses scanned QR code payload and registers the paired PC server.
-   */
-  pairFromQr(qrPayloadStr) {
-    try {
-      const payload = typeof qrPayloadStr === 'string' ? JSON.parse(qrPayloadStr) : qrPayloadStr;
-      if (!payload.sid || !payload.seed || !payload.topic) {
-        throw new Error('Invalid StreamPe pairing QR payload format');
-      }
-
-      const existingIdx = this.servers.findIndex(s => s.serverId === payload.sid);
-      const serverEntry = {
-        serverId: payload.sid,
-        serverName: payload.name || 'StreamPe Server',
-        serverSeed: payload.seed,
-        topicHex: payload.topic,
-        endpoints: payload.endpoints || [],
-        relayHost: payload.relayHost || 'relay.codepenguin.in',
-        relayTopic: payload.relayTopic || `spe_${payload.topic.slice(0, 32)}`,
-        relayToken: payload.relayToken || '',
-        port: payload.port || 2907,
-        active: true,
-        pairedAt: Date.now()
-      };
-
-      if (existingIdx !== -1) {
-        this.servers[existingIdx] = serverEntry;
-      } else {
-        this.servers.push(serverEntry);
-      }
-      this._saveRegistry();
-
-      return { ok: true, server: serverEntry };
-    } catch (err) {
-      return { ok: false, error: err.message };
-    }
+  async _openRelay(base, topic, token, pairing) {
+    const url = `${base.replace(/^http/, 'ws')}/${topic}/ws`;
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${token}` } });
+      ws.on('open', () => resolve(ws));
+      ws.on('error', reject);
+      ws.on('message', d => {
+        try { const f = JSON.parse(d.toString()); if (f.event === 'message') this._onFrame(f.message, pairing); } catch (_) { }
+      });
+    });
   }
 
-  /**
-   * Starts connection monitoring for all registered servers (direct LAN and relay).
-   */
-  async start() {
-    console.log(`[P2PClient] Starting Zero-Knowledge P2P client with ${this.servers.length} paired servers...`);
-    for (const server of this.servers) {
-      if (server.active && server.topicHex) {
-        this._connectServerRelay(server);
-      }
-    }
+  _relayPost(base, topic, token, env) {
+    const body = JSON.stringify(env);
+    const mod = base.startsWith('https:') ? https : http;
+    return new Promise((resolve, reject) => {
+      const req = mod.request(`${base}/${topic}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
+        res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('error', reject);
+      req.end(body);
+    });
   }
 
-  _connectServerRelay(server) {
-    const relayHost = server.relayHost || 'relay.codepenguin.in';
-    const relayTopic = server.relayTopic || `spe_${server.topicHex.slice(0, 32)}`;
-    const relayUrl = `wss://${relayHost}/${relayTopic}/ws`;
-    const wsHeaders = {
-      'User-Agent': 'StreamPe-Client/2.5.0'
+  // ── pairing ──
+  /** Pairs using a scanned QR payload. route: 'lan' | 'relay'. */
+  async pair(qrString, route = 'lan') {
+    const q = JSON.parse(qrString);
+    if (q.v !== pc.PROTOCOL_VERSION || !/^[0-9a-f]{64}$/i.test(q.ptk || '') || !q.pid) throw new Error('Invalid or unsupported QR');
+    if (q.exp && q.exp < this.now()) throw new Error('QR expired');
+    const pairing = { pid: q.pid, encKey: pc.deriveEncKey(pc.derivePairingKey(q.ptk)) };
+    const env = pc.seal({ type: 'PAIR_REQ', deviceId: this.deviceId, deviceName: this.deviceName }, pairing.encKey, `pair:${q.pid}`, 'd2s', { now: this.now });
+    const relayBase = P2PClient.relayBaseFromQr(q);
+
+    const since = this.received.length;
+    let ws;
+    if (route === 'lan') {
+      ws = await this._openWs(`${q.endpoints[0].replace(/^http/, 'ws')}/android`, pairing);
+      ws.send(JSON.stringify(env));
+    } else {
+      ws = await this._openRelay(relayBase, q.relayTopic, q.relayToken, pairing);
+      await this._relayPost(relayBase, q.relayTopic, q.relayToken, env);
+    }
+    const ack = await this._waitFor(m => m.type === 'PAIR_ACK', since);
+    this.server = {
+      serverId: ack.serverId, serverName: ack.serverName, deviceKey: ack.deviceKey,
+      endpoints: q.endpoints || [], relayBase, relayTopic: q.relayTopic, relayToken: q.relayToken
     };
-    if (server.relayToken) {
-      wsHeaders['Authorization'] = `Bearer ${server.relayToken}`;
-    }
-
-    try {
-      const ws = new WebSocket(relayUrl, { headers: wsHeaders });
-      this.relaySockets.set(server.serverId, ws);
-
-      ws.on('open', () => {
-        console.log(`[P2PClient] 🌐 Connected to Relay channel for server "${server.serverName}"`);
-        this.connections.set(server.serverId, ws);
-        if (this.onConnectionChange) this.onConnectionChange({ serverId: server.serverId, connected: true });
-
-        // Send encrypted handshake request
-        this._sendRelayHandshake(server);
-      });
-
-      ws.on('message', (data) => {
-        try {
-          const frame = JSON.parse(data.toString());
-          if (frame.event === 'message' && frame.message) {
-            let msg;
-            try { msg = JSON.parse(frame.message); } catch (_) { msg = frame.message; }
-
-            // Decrypt if AES-256-GCM envelope
-            if (typeof msg === 'object' && msg.iv && msg.data && msg.tag) {
-              try {
-                const decryptedStr = p2pCrypto.decrypt(msg, server.serverSeed);
-                msg = JSON.parse(decryptedStr);
-              } catch (_) {
-                return;
-              }
-            }
-
-            if (msg.targetDeviceId && msg.targetDeviceId !== this.deviceId) return;
-
-            if (msg.type === 'REVOKED') {
-              console.warn('[P2PClient] ⚠️ Device access revoked by host server.');
-              this.removeServer(server.serverId);
-              if (this.onRevoked) this.onRevoked(server.serverId);
-            } else if (msg.type === 'HANDSHAKE_ACK' || msg.type === 'PONG') {
-              console.log(`[P2PClient] ✅ Handshake confirmed with "${server.serverName}"`);
-            }
-          }
-        } catch (_) {}
-      });
-
-      ws.on('close', () => {
-        this.connections.delete(server.serverId);
-        this.relaySockets.delete(server.serverId);
-        if (this.onConnectionChange) this.onConnectionChange({ serverId: server.serverId, connected: false });
-      });
-
-      ws.on('error', (err) => {
-        console.warn(`[P2PClient] Relay socket error for ${server.serverId}:`, err.message);
-      });
-    } catch (e) {
-      console.warn(`[P2PClient] Failed to open relay for ${server.serverId}:`, e.message);
-    }
+    this.encKey = pc.deriveEncKey(ack.deviceKey);
+    if (route === 'lan') this.lan = ws; else this.relayWs = ws;
+    return this.server;
   }
 
-  _sendRelayHandshake(server) {
-    const handshakeData = {
-      type: 'HANDSHAKE_REQ',
-      clientDeviceId: this.deviceId,
-      clientDeviceName: this.deviceName,
-      timestamp: Date.now()
-    };
-    this._sendEncryptedRelay(server, handshakeData);
+  // ── sessions ──
+  async connectLan(endpoint = this.server.endpoints[0]) {
+    this.lan = await this._openWs(`${endpoint.replace(/^http/, 'ws')}/android`);
+    const since = this.received.length;
+    this.send('HELLO', { deviceName: this.deviceName }, 'lan');
+    return this._waitFor(m => m.type === 'HELLO_ACK', since);
   }
 
-  _sendEncryptedRelay(server, data) {
-    try {
-      const relayHost = server.relayHost || 'relay.codepenguin.in';
-      const relayTopic = server.relayTopic || `spe_${server.topicHex.slice(0, 32)}`;
-      const envelope = p2pCrypto.encrypt(data, server.serverSeed, {
-        senderId: this.deviceId
-      });
-      const postData = JSON.stringify(envelope);
+  async connectRelay() {
+    const s = this.server;
+    if (this.relayWs) { try { this.relayWs.terminate(); } catch (_) { } }
+    this.relayWs = await this._openRelay(s.relayBase, s.relayTopic, s.relayToken);
+  }
 
-      const headers = {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(postData),
-        'User-Agent': 'StreamPe-Client/2.5.0'
-      };
-      if (server.relayToken) {
-        headers['Authorization'] = `Bearer ${server.relayToken}`;
-      }
+  /** Builds an envelope (exposed so tests can tamper/replay). */
+  seal(type, body = {}) {
+    return pc.seal({ type, ...body }, this.encKey, this.deviceId, 'd2s', { now: this.now });
+  }
 
-      const req = https.request(`https://${relayHost}/${relayTopic}`, {
-        method: 'POST',
-        headers
-      });
-      req.on('error', () => {});
-      req.write(postData);
-      req.end();
-      return true;
-    } catch (_) {
-      return false;
+  sendRaw(env, route) {
+    if ((route || (this.lan && this.lan.readyState === 1 ? 'lan' : 'relay')) === 'lan') {
+      this.lan.send(typeof env === 'string' ? env : JSON.stringify(env));
+      return Promise.resolve();
     }
+    const s = this.server;
+    return this._relayPost(s.relayBase, s.relayTopic, s.relayToken, env);
   }
 
-  async stop() {
-    for (const [sid, ws] of this.relaySockets.entries()) {
-      try { ws.close(); } catch (_) {}
-    }
-    this.relaySockets.clear();
-    this.connections.clear();
+  send(type, body = {}, route) {
+    return this.sendRaw(this.seal(type, body), route);
   }
 
-  /**
-   * Dispatches an encrypted payment notification to all connected paired servers.
-   */
-  sendPayment(paymentData) {
-    let sentCount = 0;
-    const payload = {
-      type: 'payment_notification',
-      ...paymentData,
-      source: 'p2p_companion',
-      clientDeviceId: this.deviceId,
-      clientDeviceName: this.deviceName,
-      timestamp: Date.now()
-    };
-
-    for (const server of this.servers) {
-      if (server.active && server.serverSeed) {
-        if (this._sendEncryptedRelay(server, payload)) {
-          sentCount++;
-        }
-      }
-    }
-    return sentCount;
+  /** Sends a payment and resolves with the server's ACK. Kept in outbox until ACKed. */
+  async sendPayment(alertId, notification, route) {
+    this.outbox.set(alertId, notification);
+    const since = this.received.length;
+    await this.send('PAYMENT', { alertId, notification }, route);
+    return this._waitFor(m => m.type === 'ACK' && m.alertId === alertId, since);
   }
 
-  /**
-   * Removes a paired server from registry and closes active sockets.
-   */
-  removeServer(serverId) {
-    const ws = this.relaySockets.get(serverId);
-    if (ws) {
-      try { ws.close(); } catch (_) {}
-      this.relaySockets.delete(serverId);
-    }
-    this.connections.delete(serverId);
-
-    this.servers = this.servers.filter(s => s.serverId !== serverId);
-    this._saveRegistry();
-    console.log(`[P2PClient] Removed paired server: ${serverId}`);
-  }
-
-  getPairedServers() {
-    return this.servers.map(s => ({
-      serverId: s.serverId,
-      serverName: s.serverName,
-      pairedAt: s.pairedAt,
-      connected: this.connections.has(s.serverId)
-    }));
+  async close() {
+    for (const w of this._waiters) clearTimeout(w.timer);
+    this._waiters = [];
+    for (const ws of [this.lan, this.relayWs]) { if (ws) { try { ws.terminate(); } catch (_) { } } }
+    this.lan = null; this.relayWs = null;
   }
 }
 

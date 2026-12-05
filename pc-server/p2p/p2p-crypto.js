@@ -1,112 +1,122 @@
 /**
- * StreamPe - Zero-Knowledge AES-256-GCM Cryptographic Engine
+ * StreamPe sync protocol v3 — cryptographic primitives.
+ * See specs/sync-protocol-v3.md (§3 keys, §4 envelope).
  *
- * Provides authenticated, end-to-end encryption for peer-to-peer and relay
- * communications between StreamPe PC Server and Mobile Companion apps.
+ * Envelope: { v:3, kid, dir, iv, data, tag }
+ *   AES-256-GCM, 12-byte random IV, 16-byte tag.
+ *   AAD = "streampe|3|<kid>|<dir>"  (binds header fields to the ciphertext)
+ *   plaintext = JSON { type, mid, ts, ...body }
  */
 
 const crypto = require('crypto');
 
-/**
- * Normalizes a hex or string key into a 32-byte Buffer.
- * If key is already a 64-char hex string, parses it.
- * If key is arbitrary string, hashes it with SHA-256 to guarantee 32 bytes.
- */
-function toKeyBuffer(keyInput) {
-  if (Buffer.isBuffer(keyInput)) {
-    if (keyInput.length === 32) return keyInput;
-    return crypto.createHash('sha256').update(keyInput).digest();
-  }
-  if (typeof keyInput === 'string') {
-    const trimmed = keyInput.trim();
-    if (trimmed.length === 64 && /^[0-9a-fA-F]+$/.test(trimmed)) {
-      return Buffer.from(trimmed, 'hex');
-    }
-    return crypto.createHash('sha256').update(trimmed, 'utf8').digest();
-  }
-  throw new Error('Invalid key format. Expected 32-byte Buffer or hex string.');
+const PROTOCOL_VERSION = 3;
+const HKDF_SALT = Buffer.from('streampe/v3', 'utf8');
+const DIRS = new Set(['d2s', 's2d']);
+const HEX64 = /^[0-9a-f]{64}$/i;
+
+function hkdf(ikm, info) {
+  return Buffer.from(crypto.hkdfSync('sha256', ikm, HKDF_SALT, Buffer.from(info, 'utf8'), 32));
+}
+
+function toKey(input) {
+  if (Buffer.isBuffer(input) && input.length === 32) return input;
+  if (typeof input === 'string' && HEX64.test(input)) return Buffer.from(input, 'hex');
+  throw new Error('Key must be 32 bytes (Buffer or 64 hex chars)');
+}
+
+/** Traffic key derived from a device key or pairing key. */
+function deriveEncKey(rootKey) {
+  return hkdf(toKey(rootKey), 'enc');
+}
+
+/** Pairing key derived from the one-time QR pairing token. */
+function derivePairingKey(pairingToken) {
+  return hkdf(toKey(pairingToken), 'pair');
+}
+
+function aad(kid, dir) {
+  return Buffer.from(`streampe|${PROTOCOL_VERSION}|${kid}|${dir}`, 'utf8');
+}
+
+function randomHex(bytes) {
+  return crypto.randomBytes(bytes).toString('hex');
 }
 
 /**
- * Encrypts a UTF-8 string or JSON payload using AES-256-GCM.
- *
- * @param {string|object} plaintext - The message or object to encrypt.
- * @param {string|Buffer} keyInput - The 32-byte secret key (hex or Buffer).
- * @param {object} [metadata] - Optional additional metadata fields to include in envelope.
- * @returns {object} Encrypted envelope with { v: 2, iv, data, tag, timestamp, ...metadata }
+ * Encrypts a message. `encKey` must already be an HKDF-derived traffic key.
+ * Adds a fresh `mid` and `ts` unless supplied (tests may pin them).
  */
-function encrypt(plaintext, keyInput, metadata = {}) {
-  const key = toKeyBuffer(keyInput);
-  const textToEncrypt = typeof plaintext === 'string' ? plaintext : JSON.stringify(plaintext);
-  
-  // Standard 12-byte (96-bit) IV for AES-GCM
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-
-  const ciphertextBuffer = Buffer.concat([
-    cipher.update(textToEncrypt, 'utf8'),
-    cipher.final()
-  ]);
-
-  const authTag = cipher.getAuthTag();
-
+function seal(message, encKey, kid, dir, opts = {}) {
+  if (!kid || typeof kid !== 'string') throw new Error('kid required');
+  if (!DIRS.has(dir)) throw new Error('dir must be d2s or s2d');
+  const body = {
+    ...message,
+    mid: message.mid || randomHex(16),
+    ts: message.ts || (opts.now ? opts.now() : Date.now())
+  };
+  const iv = opts.iv ? Buffer.from(opts.iv, 'hex') : crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', toKey(encKey), iv);
+  cipher.setAAD(aad(kid, dir));
+  const data = Buffer.concat([cipher.update(JSON.stringify(body), 'utf8'), cipher.final()]);
   return {
-    v: 2,
+    v: PROTOCOL_VERSION,
+    kid,
+    dir,
     iv: iv.toString('hex'),
-    data: ciphertextBuffer.toString('hex'),
-    tag: authTag.toString('hex'),
-    timestamp: Date.now(),
-    ...metadata
+    data: data.toString('hex'),
+    tag: cipher.getAuthTag().toString('hex')
   };
 }
 
-/**
- * Decrypts an AES-256-GCM envelope and verifies its authentication tag.
- *
- * @param {object|string} envelope - The encrypted envelope { iv, data, tag }.
- * @param {string|Buffer} keyInput - The 32-byte secret key (hex or Buffer).
- * @returns {string} The decrypted UTF-8 plaintext string.
- * @throws {Error} If authentication fails or envelope format is invalid.
- */
-function decrypt(envelope, keyInput) {
-  const env = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
-
-  if (!env || typeof env !== 'object') {
-    throw new Error('Invalid envelope: must be an object or JSON string');
-  }
-
-  const { iv, data, tag } = env;
-  if (!iv || !data || !tag) {
-    throw new Error('Invalid envelope structure: missing iv, data, or tag');
-  }
-
-  const key = toKeyBuffer(keyInput);
-  const ivBuf = Buffer.from(iv, 'hex');
-  const dataBuf = Buffer.from(data, 'hex');
-  const tagBuf = Buffer.from(tag, 'hex');
-
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, ivBuf);
-  decipher.setAuthTag(tagBuf);
-
-  const decryptedBuffer = Buffer.concat([
-    decipher.update(dataBuf),
-    decipher.final()
-  ]);
-
-  return decryptedBuffer.toString('utf8');
+/** Structural check only — does not decrypt. */
+function isEnvelope(env) {
+  return !!env && typeof env === 'object' &&
+    env.v === PROTOCOL_VERSION &&
+    typeof env.kid === 'string' && env.kid.length > 0 && env.kid.length <= 96 &&
+    DIRS.has(env.dir) &&
+    typeof env.iv === 'string' && /^[0-9a-f]{24}$/i.test(env.iv) &&
+    typeof env.tag === 'string' && /^[0-9a-f]{32}$/i.test(env.tag) &&
+    typeof env.data === 'string' && /^[0-9a-f]*$/i.test(env.data) && env.data.length % 2 === 0;
 }
 
 /**
- * Helper to compute the one-way SHA-256 channel topic from the secret seed.
+ * Decrypts and authenticates an envelope. Throws on any failure.
+ * Returns the parsed plaintext object.
  */
-function deriveTopicHex(seedInput) {
-  const key = toKeyBuffer(seedInput);
-  return crypto.createHash('sha256').update(key).digest('hex');
+function open(env, encKey) {
+  if (!isEnvelope(env)) throw new Error('Not a v3 envelope');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', toKey(encKey), Buffer.from(env.iv, 'hex'));
+  decipher.setAAD(aad(env.kid, env.dir));
+  decipher.setAuthTag(Buffer.from(env.tag, 'hex'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(env.data, 'hex')), decipher.final()]);
+  const msg = JSON.parse(plain.toString('utf8'));
+  if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string' ||
+      typeof msg.mid !== 'string' || typeof msg.ts !== 'number') {
+    throw new Error('Malformed plaintext');
+  }
+  return msg;
+}
+
+/** Display-only topic fingerprint (never used as a key). */
+function deriveTopicHex(seed) {
+  return crypto.createHash('sha256').update(toKey(seed)).digest('hex');
+}
+
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
 }
 
 module.exports = {
-  encrypt,
-  decrypt,
-  toKeyBuffer,
-  deriveTopicHex
+  PROTOCOL_VERSION,
+  seal,
+  open,
+  isEnvelope,
+  deriveEncKey,
+  derivePairingKey,
+  deriveTopicHex,
+  randomHex,
+  timingSafeEqualHex,
+  toKey
 };

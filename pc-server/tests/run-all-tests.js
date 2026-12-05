@@ -19,8 +19,7 @@ const tests = [
   { name: 'UI DOM Contract & Element ID Integrity Tests', file: 'tests/test-ui-dom-contract.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
   { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' },
-  { name: 'Zero-Knowledge Dual-Route P2P Manager & QR Tests', file: 'tests/test-p2p-manager.js' },
-  { name: 'Zero-Knowledge P2P End-to-End Handshake & Streaming Tests', file: 'tests/test-p2p-end-to-end.js' }
+  { name: 'Sync Protocol v3 Acceptance Tests (pairing, auth, replay, revoke, relay)', file: 'tests/test-sync-protocol-v3.js' }
 ];
 
 let failed = false;
