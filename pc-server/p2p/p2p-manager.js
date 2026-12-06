@@ -179,6 +179,8 @@ class P2PManager {
       v: pc.PROTOCOL_VERSION,
       sid: this.serverId,
       name: this.serverName,
+      seed: this.serverSeed,
+      topic: this.topicHex,
       pid, ptk, exp,
       port: this.serverPort,
       endpoints: this.getEndpoints(),
