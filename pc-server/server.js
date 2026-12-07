@@ -14,6 +14,7 @@ require('winston-daily-rotate-file');
 const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
+const storageSafety = require('./storage-safety');
 const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
@@ -138,6 +139,7 @@ app.use([
   '/api/system/open-browser',
   '/api/system/open-explorer',
   '/api/system/pick-folder',
+  '/api/system/paths',
   '/api/system/startup',
   '/api/system/firewall'
 ], requestGuards.desktopOnly);
@@ -422,7 +424,7 @@ if (!isDev) {
   }
 }
 
-const storageRoot = (!isDev && customPaths.storageRootDir && customPaths.storageRootDir.trim())
+const storageRoot = (!isDev && customPaths.storageRootDir && storageSafety.isSafeStorageRoot(customPaths.storageRootDir))
   ? path.resolve(customPaths.storageRootDir.trim())
   : writableBaseDir;
 
@@ -481,7 +483,7 @@ function consolidateLegacyProfileData(dataDir) {
                   }
                 }
                 if (appended > 0) {
-                  fs.writeFileSync(targetCsv, PaymentsCsv.serializeCsv(targetTxs), 'utf8');
+                  storageSafety.writeFileAtomic(targetCsv, PaymentsCsv.serializeCsv(targetTxs));
                 }
               }
               // Safely relocate legacy source file to data/data.old/<profile>/<year>/<file>
@@ -542,7 +544,12 @@ function sanitizeAllLedgerFiles(dataDir) {
         const contentChanged = rawNormalized !== cleanNormalized;
 
         if (rawTxs.length > cleanTxs.length || needsHeaderUpgrade || contentChanged) {
-          fs.writeFileSync(filePath, cleanContent, 'utf8');
+          if (!storageSafety.isSafeToRewriteLedger(rawContent, rawTxs.length)) {
+            console.warn(`[Storage] ⚠️ ${yr}/${m} looks damaged (unbalanced quotes or unreadable rows); left untouched.`);
+            continue;
+          }
+          storageSafety.backupOnce(filePath);
+          storageSafety.writeFileAtomic(filePath, cleanContent);
           if (needsHeaderUpgrade) {
             upgradedCount++;
             console.log(`[Storage] 📦 Upgraded ${yr}/${m}.csv to 10-column canonical schema on disk`);
@@ -1117,8 +1124,10 @@ function getShippedDefaultProfile() {
 
 function loadSettings() {
   try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    // An unreadable file is kept as settings.json.corrupt-<time>, never overwritten.
+    const data = storageSafety.readJsonOrQuarantine(SETTINGS_FILE, (err, movedTo) =>
+      log.error('Settings', `settings.json could not be read (${err.message}); kept as ${movedTo}`));
+    if (data && typeof data === 'object') {
       log.info('Settings', `Loaded from ${SETTINGS_FILE}`);
       return ConfigMigration.migrate(data);
     } else if (fs.existsSync(LEGACY_CONFIG_FILE)) {
@@ -1160,7 +1169,7 @@ function saveSettings(settings) {
       if (cleanSettings.widgets.leaderboard) delete cleanSettings.widgets.leaderboard.supporters;
       if (cleanSettings.widgets.recent) delete cleanSettings.widgets.recent.recentDonations;
     }
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(cleanSettings, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(SETTINGS_FILE, JSON.stringify(cleanSettings, null, 2));
   } catch (e) { log.error('Settings', 'Save error: ' + e.message); }
 }
 
@@ -1168,10 +1177,15 @@ const PROFILES_FILE = path.join(SETTINGS_DIR, 'profiles.json');
 
 function loadProfilesStore() {
   try {
-    if (fs.existsSync(PROFILES_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8'));
+    // An unreadable file is kept as profiles.json.corrupt-<time>, never overwritten.
+    const raw = storageSafety.readJsonOrQuarantine(PROFILES_FILE, (err, movedTo) =>
+      log.error('Profiles', `profiles.json could not be read (${err.message}); kept as ${movedTo}`));
+    {
       if (raw && raw.profiles && Object.keys(raw.profiles).length) {
         const store = ConfigMigration.migrateProfileStore(raw);
+        if (!storageSafety.hasOwn(store.profiles, store.activeProfile)) {
+          store.activeProfile = storageSafety.hasOwn(store.profiles, 'Default') ? 'Default' : Object.keys(store.profiles)[0];
+        }
         saveProfilesStore(store);
         return store;
       }
@@ -1194,7 +1208,7 @@ function saveProfilesStore(store) {
         if (p.widgets.recent) delete p.widgets.recent.recentDonations;
       }
     });
-    fs.writeFileSync(PROFILES_FILE, JSON.stringify(cleanStore, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(PROFILES_FILE, JSON.stringify(cleanStore, null, 2));
   } catch (e) { log.error('Profiles', 'Save error: ' + e.message); }
 }
 
@@ -1343,9 +1357,10 @@ function loadDonations(profileName, monthKey, options = {}) {
         const cleanNormalized = cleanContent.replace(/\r\n/g, '\n').trim();
         const contentChanged = rawNormalized !== cleanNormalized;
 
-        if (rawTxs.length > txs.length || contentChanged) {
+        if ((rawTxs.length > txs.length || contentChanged) && storageSafety.isSafeToRewriteLedger(content, rawTxs.length)) {
           try {
-            fs.writeFileSync(filePath, cleanContent, 'utf8');
+            storageSafety.backupOnce(filePath);
+            storageSafety.writeFileAtomic(filePath, cleanContent);
             if (rawTxs.length > txs.length) {
               log.info('DonationsCSV', `🧹 Auto-sanitized ${rawTxs.length - txs.length} duplicate row(s) in ${filePath}`);
             }
@@ -1406,7 +1421,9 @@ function clearAllDonationLedgers() {
   }
 }
 
-function saveDonations(profileName, transactions) {
+// Writes the months present in `transactions`. Month files that are not in the
+// list are deleted only when the caller passes the complete ledger and says so.
+function saveDonations(profileName, transactions, options = {}) {
   try {
     const groups = {};
     const realTransactions = (transactions || []).filter(t => !t.simulated);
@@ -1435,7 +1452,7 @@ function saveDonations(profileName, transactions) {
     });
 
     // Clean up any historical month shards that exist on disk but now have 0 transactions
-    const existingMonths = getAvailableProfileMonths();
+    const existingMonths = options.pruneMissingMonths === true ? getAvailableProfileMonths() : [];
     for (const ym of existingMonths) {
       if (!groups[ym]) {
         const filePath = getDonationsCsvPath(ym);
@@ -1457,7 +1474,7 @@ function saveDonations(profileName, transactions) {
       const fileDir = path.dirname(filePath);
       if (!fs.existsSync(fileDir)) fs.mkdirSync(fileDir, { recursive: true });
       const content = PaymentsCsv.serializeCsv(txs);
-      fs.writeFileSync(filePath, content, 'utf8');
+      storageSafety.writeFileAtomic(filePath, content);
       donationsCache[`ledger_${ym}`] = txs;
     }
 
@@ -1494,7 +1511,7 @@ function appendDonation(profileName, tx) {
 
     if (!fs.existsSync(filePath)) {
       const content = PaymentsCsv.serializeCsv([rawTx]);
-      fs.writeFileSync(filePath, content, 'utf8');
+      storageSafety.writeFileAtomic(filePath, content);
       donationsCache[cacheKey] = [tx];
     } else {
       fs.appendFileSync(filePath, row, 'utf8');
@@ -1527,7 +1544,8 @@ function migrateLegacyCsvDatabases() {
             const txs = PaymentsCsv.parseCsv(content);
             if (txs.length > 0) {
               log.info('Migration', `Consolidating ${txs.length} legacy transactions to unified ledger...`);
-              saveDonations(null, txs);
+              // Add to whatever is already in the ledger (existing rows win on the same id).
+              saveDonations(null, loadDonations(null).concat(txs));
             }
             fs.renameSync(filePath, filePath + '.bak');
           } catch (err) {
@@ -1550,13 +1568,9 @@ function getMetadataPath() {
 
 function loadProfileMetadata(profileName) {
   const filePath = getMetadataPath();
-  try {
-    if (fs.existsSync(filePath)) {
-      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    }
-  } catch (e) {
-    log.error('Metadata', 'Load error: ' + e.message);
-  }
+  const data = storageSafety.readJsonOrQuarantine(filePath, (err, movedTo) =>
+    log.error('Metadata', `metadata.json could not be read (${err.message}); kept as ${movedTo}`));
+  if (data && typeof data === 'object' && !Array.isArray(data)) return data;
   return {
     goal: { currentAmount: 0 },
     leaderboard: { supporters: {} },
@@ -1569,7 +1583,7 @@ function saveProfileMetadata(profileName, metadata) {
   try {
     const fileDir = path.dirname(filePath);
     if (!fs.existsSync(fileDir)) fs.mkdirSync(fileDir, { recursive: true });
-    fs.writeFileSync(filePath, JSON.stringify(metadata, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(filePath, JSON.stringify(metadata, null, 2));
     return true;
   } catch (e) {
     log.error('Metadata', 'Save error: ' + e.message);
@@ -1578,8 +1592,10 @@ function saveProfileMetadata(profileName, metadata) {
 }
 
 function syncDerivedMetricsToSettings(profileName, broadcast = true, newTx = null, forceRebuild = false) {
-  const profile = profileName || (profilesStore && profilesStore.activeProfile) || 'Default';
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  // A name that is not a real profile (it comes from request parameters) means the active one.
+  const requestedProfile = profileName || (profilesStore && profilesStore.activeProfile) || 'Default';
+  const profile = storageSafety.hasOwn(profilesStore.profiles, requestedProfile) ? requestedProfile : profilesStore.activeProfile;
+  const targetSettings = storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings;
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
 
   let metadata;
@@ -1679,8 +1695,7 @@ function autoMigrateInitialDonations() {
           txs.push({
             id: r.id || `migrated_recent_${ts}_${idx}`,
             timestamp: ts,
-            date: new Date(ts).toISOString().split('T')[0],
-            time: new Date(ts).toTimeString().split(' ')[0],
+            ...storageSafety.localDateTimeParts(ts),
             sender: r.sender || 'Unknown',
             amount: amtNum,
             currency: 'INR',
@@ -1701,8 +1716,7 @@ function autoMigrateInitialDonations() {
             txs.push({
               id: `migrated_supporter_${Date.now()}_${name.replace(/[^a-z0-9]/gi, '')}`,
               timestamp: now,
-              date: new Date(now).toISOString().split('T')[0],
-              time: new Date(now).toTimeString().split(' ')[0],
+              ...storageSafety.localDateTimeParts(now),
               sender: name,
               amount: amt,
               currency: 'INR',
@@ -1789,7 +1803,7 @@ function processPaymentForGoalAndLeaderboard(notification) {
       return;
     }
 
-    const alertId = notification.alertId || notification.eventId || notification.id || (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null);
+    const alertId = storageSafety.cleanText(notification.alertId || notification.eventId || notification.id || (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null), storageSafety.FIELD_LIMITS.id) || null;
     if (alertId && processedAlertIds.has(alertId)) {
       log.dedup('Dedup', `alertId ${alertId} already processed — overlay only`);
       return;
@@ -1798,33 +1812,35 @@ function processPaymentForGoalAndLeaderboard(notification) {
     const numAmount = parseAmountNum(notification.amount);
     const effectiveAmount = numAmount > 0 ? numAmount : 0;
 
-    const rawSenderName = cleanSender(notification.rawSender || notification.sender || notification.title || 'Unknown');
+    const rawSenderName = cleanSender(storageSafety.cleanText(notification.rawSender || notification.sender || notification.title, storageSafety.FIELD_LIMITS.sender, 'Unknown'));
     const formattedSenderName = aliasesStore.formatDonorName(rawSenderName, alertSettings, profilesStore.activeProfile);
 
-    const now = Number(notification.timestamp) || Date.now();
-    const d = new Date(now);
+    const claimedTs = Number(notification.timestamp);
+    const now = (Number.isFinite(claimedTs) && claimedTs > 0 && claimedTs < 8.64e15) ? claimedTs : Date.now();
+    // Date and time from the same local clock (a UTC date here filed night-time payments under the previous day).
+    const when = storageSafety.localDateTimeParts(now);
 
-    const currencyCode = (notification.currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(notification.currency);
     const tx = {
       id: alertId || `evt_${now}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: now,
-      date: !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '',
-      time: !isNaN(d.getTime()) ? d.toTimeString().split(' ')[0] : '',
+      date: when.date,
+      time: when.time,
       rawSender: rawSenderName,
       sender: formattedSenderName,
       amount: effectiveAmount,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(effectiveAmount, currencyCode),
-      sourceApp: notification.sourceApp || notification.appName || 'Unknown',
-      message: notification.message || '',
-      templateId: notification.alertTemplateId || '',
+      sourceApp: storageSafety.cleanText(notification.sourceApp || notification.appName, storageSafety.FIELD_LIMITS.sourceApp, 'Unknown'),
+      message: storageSafety.cleanText(notification.message, storageSafety.FIELD_LIMITS.message),
+      templateId: storageSafety.cleanText(notification.alertTemplateId, storageSafety.FIELD_LIMITS.id),
       simulated: false
     };
 
     appendDonation(profilesStore.activeProfile, tx);
 
     const metrics = syncDerivedMetricsToSettings(profilesStore.activeProfile, true, tx);
-    if (alertId) processedAlertIds.add(alertId);
+    if (alertId) storageSafety.rememberId(processedAlertIds, alertId);
 
     log.info('Payment', `[CSV Recorded] ₹${effectiveAmount} from "${rawSenderName}" via ${tx.sourceApp} | Total Goal: ₹${metrics.goalAmount} | AlertID=${tx.id}`);
   } catch (e) {
@@ -1882,7 +1898,7 @@ app.get('/api/analytics', (req, res) => {
   };
 
   const transactions = loadDonations(profile, month, { filters: filterOptions });
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
 
   const metrics = PaymentsCsv.computeMetrics(transactions, {
@@ -1939,7 +1955,7 @@ app.get('/api/donations/query', (req, res) => {
     includeSimulated: false
   };
 
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const candidateMonths = getFilteredProfileMonths(profile, filterOptions);
 
   // Fast path: Date descending (newest first - default table view)
@@ -2041,7 +2057,7 @@ app.get('/api/tts/google', (req, res) => {
 app.get('/api/donations', (req, res) => {
   const profile = req.query.profile || profilesStore.activeProfile;
   const rawTransactions = loadDonations(profile);
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const transactions = decorateWithDisplayName(rawTransactions, targetSettings);
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
   const metrics = PaymentsCsv.computeMetrics(transactions, { startAmount, includeSimulated: false });
@@ -2066,10 +2082,10 @@ app.get('/api/aliases/csv', (req, res) => {
 
   let csv = 'sender,alias,updatedAt\n';
   for (const entry of aliasList) {
-    csv += `${escapeCsvField(entry.sender)},${escapeCsvField(entry.alias)},${escapeCsvField(entry.updatedAt)}\n`;
+    csv += `${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.sender))},${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.alias))},${escapeCsvField(entry.updatedAt)}\n`;
   }
 
-  const filename = `aliases_${profile}_${new Date().toISOString().split('T')[0]}.csv`;
+  const filename = `aliases_${storageSafety.safeFileNamePart(profile)}_${new Date().toISOString().split('T')[0]}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(csv);
@@ -2166,9 +2182,9 @@ app.get('/api/donations/csv', (req, res) => {
 
   // Sort descending by timestamp
   filtered.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
-  const csvContent = PaymentsCsv.serializeCsv(filtered);
+  const csvContent = PaymentsCsv.serializeCsv(filtered, { spreadsheetSafe: true });
   const rangeSuffix = (startDate && endDate) ? `${startDate}_to_${endDate}` : month;
-  const filename = `earnings_${profile}_filtered_${rangeSuffix}_${new Date().toISOString().split('T')[0]}.csv`;
+  const filename = `earnings_${storageSafety.safeFileNamePart(profile)}_filtered_${storageSafety.safeFileNamePart(rangeSuffix, 'all')}_${new Date().toISOString().split('T')[0]}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(csvContent);
@@ -2272,36 +2288,7 @@ class ZipBuilder {
   }
 }
 
-function parseZipEntries(buffer) {
-  const entries = [];
-  if (!Buffer.isBuffer(buffer) || buffer.length < 30) return entries;
-
-  let offset = 0;
-  while (offset + 30 <= buffer.length) {
-    const sig = buffer.readUInt32LE(offset);
-    if (sig !== 0x04034b50) break;
-
-    const compMethod = buffer.readUInt16LE(offset + 8);
-    const compSize = buffer.readUInt32LE(offset + 18);
-    const nameLen = buffer.readUInt16LE(offset + 26);
-    const extraLen = buffer.readUInt16LE(offset + 28);
-
-    const name = buffer.toString('utf8', offset + 30, offset + 30 + nameLen);
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const rawData = buffer.subarray(dataStart, dataStart + compSize);
-
-    let content = '';
-    if (compMethod === 0) {
-      content = rawData.toString('utf8');
-    } else if (compMethod === 8) {
-      try { content = zlib.inflateRawSync(rawData).toString('utf8'); } catch (_) { }
-    }
-
-    entries.push({ name, content });
-    offset = dataStart + compSize;
-  }
-  return entries;
-}
+const parseZipEntries = storageSafety.parseZipEntries;
 
 function parseCsvLineSimple(line) {
   const result = [];
@@ -2352,12 +2339,12 @@ app.get('/api/donations/export-zip', (req, res) => {
   });
   filtered.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
 
-  const csvLedger = PaymentsCsv.serializeCsv(filtered);
+  const csvLedger = PaymentsCsv.serializeCsv(filtered, { spreadsheetSafe: true });
   const aliasList = aliasesStore.getAliases(profile);
 
   let csvAliases = 'sender,alias,updatedAt\n';
   for (const entry of aliasList) {
-    csvAliases += `${escapeCsvField(entry.sender)},${escapeCsvField(entry.alias)},${escapeCsvField(entry.updatedAt)}\n`;
+    csvAliases += `${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.sender))},${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.alias))},${escapeCsvField(entry.updatedAt)}\n`;
   }
 
   const zip = new ZipBuilder();
@@ -2366,7 +2353,7 @@ app.get('/api/donations/export-zip', (req, res) => {
 
   const zipBuf = zip.toBuffer();
   const rangeSuffix = (startDate && endDate) ? `${startDate}_to_${endDate}` : month;
-  const filename = `streampe_earnings_backup_${profile}_${rangeSuffix}_${new Date().toISOString().split('T')[0]}.zip`;
+  const filename = `streampe_earnings_backup_${storageSafety.safeFileNamePart(profile)}_${storageSafety.safeFileNamePart(rangeSuffix, 'all')}_${new Date().toISOString().split('T')[0]}.zip`;
 
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -2376,9 +2363,12 @@ app.get('/api/donations/export-zip', (req, res) => {
 app.post('/api/donations/import', (req, res) => {
   try {
     const profile = req.body.profile || profilesStore.activeProfile;
-    const mode = req.body.mode || 'replace';
+    const mode = req.body.mode || 'merge';
     const rawContent = req.body.csv || req.body.data || '';
 
+    if (mode !== 'merge' && mode !== 'replace') {
+      return res.status(400).json({ ok: false, error: 'Import mode must be "merge" or "replace"' });
+    }
     if (!rawContent) {
       return res.status(400).json({ ok: false, error: 'Empty import content' });
     }
@@ -2389,15 +2379,31 @@ app.post('/api/donations/import', (req, res) => {
       try { inputBuffer = Buffer.from(base64Data, 'base64'); } catch (_) { }
     }
 
-    let importedTxs = [];
-    let aliasCount = 0;
+    // Step 1: read the whole file. Nothing on disk is touched until it has been checked.
+    let parsedTxs = [];
+    const aliasPairs = [];
+    const readAliases = (text) => {
+      const aliasLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      const startIdx = aliasLines.length && aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
+      for (let i = startIdx; i < aliasLines.length; i++) {
+        const parts = parseCsvLineSimple(aliasLines[i]);
+        if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+          aliasPairs.push([PaymentsCsv.restoreFormula(parts[0].trim()), PaymentsCsv.restoreFormula(parts[1].trim())]);
+        }
+      }
+    };
 
     const isZip = (inputBuffer && inputBuffer.length >= 4 && inputBuffer.readUInt32LE(0) === 0x04034b50) ||
       (typeof rawContent === 'string' && rawContent.startsWith('PK\x03\x04'));
 
     if (isZip) {
       const zipBuf = inputBuffer || Buffer.from(rawContent, 'binary');
-      const entries = parseZipEntries(zipBuf);
+      let entries;
+      try {
+        entries = parseZipEntries(zipBuf);
+      } catch (zipErr) {
+        return res.status(400).json({ ok: false, error: `${zipErr.message}. Nothing was changed.` });
+      }
 
       for (const entry of entries) {
         if (!entry.content) continue;
@@ -2405,57 +2411,69 @@ app.post('/api/donations/import', (req, res) => {
         const firstLine = entry.content.split(/\r?\n/)[0].toLowerCase();
 
         if (entryName.includes('alias') || (firstLine.includes('alias') && !firstLine.includes('amount'))) {
-          const aliasLines = entry.content.split(/\r?\n/).filter(l => l.trim().length > 0);
-          const startIdx = aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
-          for (let i = startIdx; i < aliasLines.length; i++) {
-            const parts = parseCsvLineSimple(aliasLines[i]);
-            if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
-              aliasesStore.setAlias(parts[0].trim(), parts[1].trim(), profile);
-              aliasCount++;
-            }
-          }
+          readAliases(entry.content);
         } else if (entryName.includes('donations') || entryName.includes('ledger') || firstLine.includes('amount') || firstLine.includes('sourceapp')) {
-          const txs = PaymentsCsv.parseCsv(entry.content);
-          importedTxs = importedTxs.concat(txs);
+          parsedTxs = parsedTxs.concat(PaymentsCsv.parseCsv(entry.content));
         }
       }
     } else {
       const text = typeof rawContent === 'string' ? rawContent : rawContent.toString('utf8');
       const firstLine = text.split(/\r?\n/)[0].toLowerCase();
       if (firstLine.includes('alias') && !firstLine.includes('amount')) {
-        const aliasLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-        const startIdx = aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
-        for (let i = startIdx; i < aliasLines.length; i++) {
-          const parts = parseCsvLineSimple(aliasLines[i]);
-          if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
-            aliasesStore.setAlias(parts[0].trim(), parts[1].trim(), profile);
-            aliasCount++;
-          }
-        }
+        readAliases(text);
       } else {
-        importedTxs = PaymentsCsv.parseCsv(text);
+        parsedTxs = PaymentsCsv.parseCsv(text);
       }
     }
 
+    // Step 2: keep only usable rows, and undo the spreadsheet-safety quote added by downloads.
+    const importedTxs = parsedTxs
+      .filter(t => Number.isFinite(t.amount) && t.amount > 0)
+      .map(t => {
+        const sender = storageSafety.cleanText(PaymentsCsv.restoreFormula(t.sender), storageSafety.FIELD_LIMITS.sender, 'Unknown');
+        return {
+          ...t,
+          id: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.id), storageSafety.FIELD_LIMITS.id, t.id),
+          sender,
+          rawSender: sender,
+          canonicalSender: PaymentsCsv.canonicalDonorKey(sender),
+          currency: storageSafety.cleanCurrency(t.currency),
+          sourceApp: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.sourceApp), storageSafety.FIELD_LIMITS.sourceApp, 'Unknown'),
+          message: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.message), storageSafety.FIELD_LIMITS.message)
+        };
+      });
+    const skippedCount = parsedTxs.length - importedTxs.length;
+
+    if (importedTxs.length === 0 && aliasPairs.length === 0) {
+      return res.status(400).json({ ok: false, error: 'No payments or aliases were found in that file. Nothing was changed.' });
+    }
+
+    // Step 3: apply. A replace only happens when there is something to replace with,
+    // and the current ledger is copied to a backup folder first.
+    for (const [sender, alias] of aliasPairs) aliasesStore.setAlias(sender, alias, profile);
+    const aliasCount = aliasPairs.length;
+
     let finalTxs = importedTxs;
-    if (mode === 'replace') {
-      clearAllDonationLedgers();
-      if (importedTxs.length > 0) {
-        saveDonations(profile, finalTxs);
-      }
-    } else if (importedTxs.length > 0) {
-      if (mode === 'merge') {
+    let backupName = '';
+    if (importedTxs.length > 0) {
+      if (mode === 'replace') {
+        const backupDir = storageSafety.backupLedger(DATA_DIR, path.join(storageRoot, 'backups'));
+        backupName = backupDir ? path.basename(backupDir) : '';
+        clearAllDonationLedgers();
+      } else {
         const existing = loadDonations(profile);
         const existingMap = new Map(existing.map(t => [t.id, t]));
         importedTxs.forEach(t => existingMap.set(t.id, t));
         finalTxs = Array.from(existingMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
       }
-      saveDonations(profile, finalTxs);
+      saveDonations(profile, finalTxs, { pruneMissingMonths: true });
+    } else {
+      finalTxs = loadDonations(profile);
     }
 
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
-    log.info('DonationsCSV', `Imported ${importedTxs.length} transactions, ${aliasCount} aliases into profile [${profile}]`);
-    res.json({ ok: true, profile, importedCount: importedTxs.length, aliasCount, totalCount: finalTxs.length, metrics });
+    log.info('DonationsCSV', `Imported ${importedTxs.length} transactions (${skippedCount} skipped), ${aliasCount} aliases into profile [${profile}]${backupName ? ` | previous ledger kept in backups/${backupName}` : ''}`);
+    res.json({ ok: true, profile, importedCount: importedTxs.length, skippedCount, aliasCount, totalCount: finalTxs.length, backup: backupName, metrics });
   } catch (e) {
     log.error('DonationsCSV', 'Import error: ' + e.message);
     res.status(500).json({ ok: false, error: e.message });
@@ -2501,26 +2519,26 @@ app.post('/api/donations/record', (req, res) => {
       ts = now.getTime();
     }
 
-    const currencyCode = (body.currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(body.currency);
 
     const tx = {
-      id: body.id || `manual_${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      id: storageSafety.cleanText(body.id, storageSafety.FIELD_LIMITS.id) || `manual_${ts}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: ts,
       date: dateVal,
       time: timeVal,
-      sender: (body.sender || 'Anonymous').trim(),
+      sender: storageSafety.cleanText(body.sender, storageSafety.FIELD_LIMITS.sender, 'Anonymous'),
       amount: amountNum,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(amountNum, currencyCode),
-      sourceApp: (body.sourceApp || 'Manual Entry').trim(),
-      message: (body.message || '').trim(),
-      templateId: body.templateId || '',
+      sourceApp: storageSafety.cleanText(body.sourceApp, storageSafety.FIELD_LIMITS.sourceApp, 'Manual Entry'),
+      message: storageSafety.cleanText(body.message, storageSafety.FIELD_LIMITS.message),
+      templateId: storageSafety.cleanText(body.templateId, storageSafety.FIELD_LIMITS.id),
       simulated: !!body.simulated
     };
 
     const currentTxs = loadDonations(profile);
     currentTxs.unshift(tx);
-    saveDonations(profile, currentTxs);
+    saveDonations(profile, currentTxs, { pruneMissingMonths: true });
 
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Recorded manual donation: ₹${amountNum} from "${tx.sender}" via ${tx.sourceApp}`);
@@ -2545,7 +2563,7 @@ app.put('/api/donations/:id', (req, res) => {
     const amountNum = parseFloat(TemplateMatcher.parseAmount(body.amount)) || currentTxs[idx].amount || 0;
     if (amountNum <= 0) return res.status(400).json({ ok: false, error: 'Valid amount is required' });
 
-    const currencyCode = (body.currency || currentTxs[idx].currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(body.currency || currentTxs[idx].currency);
     const existingTs = currentTxs[idx].timestamp || Date.now();
     const updatedDate = body.date !== undefined ? PaymentsCsv.normalizeDate(body.date, existingTs) : currentTxs[idx].date;
     let updatedTime = currentTxs[idx].time;
@@ -2568,17 +2586,17 @@ app.put('/api/donations/:id', (req, res) => {
     currentTxs[idx] = {
       ...currentTxs[idx],
       timestamp: ts,
-      sender: (body.sender !== undefined ? body.sender : currentTxs[idx].sender).trim(),
+      sender: storageSafety.cleanText(body.sender !== undefined ? body.sender : currentTxs[idx].sender, storageSafety.FIELD_LIMITS.sender, currentTxs[idx].sender),
       amount: amountNum,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(amountNum, currencyCode),
-      sourceApp: (body.sourceApp !== undefined ? body.sourceApp : currentTxs[idx].sourceApp).trim(),
+      sourceApp: storageSafety.cleanText(body.sourceApp !== undefined ? body.sourceApp : currentTxs[idx].sourceApp, storageSafety.FIELD_LIMITS.sourceApp, currentTxs[idx].sourceApp),
       date: updatedDate,
       time: updatedTime,
-      message: (body.message !== undefined ? body.message : currentTxs[idx].message).trim()
+      message: storageSafety.cleanText(body.message !== undefined ? body.message : currentTxs[idx].message, storageSafety.FIELD_LIMITS.message)
     };
 
-    saveDonations(profile, currentTxs);
+    saveDonations(profile, currentTxs, { pruneMissingMonths: true });
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Updated transaction ${id} in ${profile}: ₹${amountNum} from "${currentTxs[idx].sender}"`);
     res.json({ ok: true, transaction: currentTxs[idx], metrics });
@@ -2598,7 +2616,7 @@ app.delete('/api/donations/:id', (req, res) => {
       return res.status(404).json({ ok: false, error: 'Transaction ID not found' });
     }
 
-    saveDonations(profile, filtered);
+    saveDonations(profile, filtered, { pruneMissingMonths: true });
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Deleted transaction ${id} from ${profile}`);
     res.json({ ok: true, deletedId: id, remainingCount: filtered.length, metrics });
@@ -2622,8 +2640,9 @@ app.post('/api/donations/clear', (req, res) => {
 
 app.post('/api/goal/reset', (req, res) => {
   try {
-    const profile = req.body?.profile || profilesStore.activeProfile;
-    const targetSettings = profilesStore.profiles[profile] || alertSettings;
+    const requestedProfile = req.body?.profile;
+    const profile = storageSafety.hasOwn(profilesStore.profiles, requestedProfile) ? requestedProfile : profilesStore.activeProfile;
+    const targetSettings = storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings;
 
     const meta = loadProfileMetadata(profile);
     if (!meta.goal) meta.goal = {};
@@ -2694,7 +2713,7 @@ app.get('/api/profiles/default-template', (req, res) => {
 
 app.post('/api/profiles/switch', (req, res) => {
   const { name } = req.body;
-  if (!name || !profilesStore.profiles[name]) return res.status(400).json({ ok: false, error: 'Profile not found' });
+  if (!storageSafety.hasOwn(profilesStore.profiles, name)) return res.status(400).json({ ok: false, error: 'Profile not found' });
   profilesStore.activeProfile = name;
   alertSettings = profilesStore.profiles[name];
   syncDerivedMetricsToSettings(name, false);
@@ -2705,6 +2724,9 @@ app.post('/api/profiles/switch', (req, res) => {
 app.post('/api/profiles/save', (req, res) => {
   const { name, settings: newSettings } = req.body;
   if (!name) return res.status(400).json({ ok: false, error: 'Profile name required' });
+  if (!storageSafety.hasOwn(profilesStore.profiles, name) && !storageSafety.isValidProfileName(name)) {
+    return res.status(400).json({ ok: false, error: 'Profile names can use letters, numbers, spaces, dots, dashes and underscores (up to 40 characters).' });
+  }
   if (newSettings) alertSettings = ConfigMigration.migrate(newSettings);
   if (newSettings?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(name);
@@ -2722,7 +2744,7 @@ app.post('/api/profiles/save', (req, res) => {
 app.post('/api/profiles/delete', (req, res) => {
   const { name } = req.body;
   if (!name || name === 'Default') return res.status(400).json({ ok: false, error: 'Cannot delete Default profile' });
-  delete profilesStore.profiles[name];
+  if (storageSafety.hasOwn(profilesStore.profiles, name)) delete profilesStore.profiles[name];
   if (profilesStore.activeProfile === name) {
     if (!profilesStore.profiles['Default']) profilesStore.profiles['Default'] = ConfigSchema.createDefaultConfig();
     profilesStore.activeProfile = 'Default';
@@ -2779,6 +2801,10 @@ app.post('/api/system/paths', (req, res) => {
     const newTargetRoot = (body.storageRootDir || '').trim();
     const copyCurrentData = body.copyCurrentData === true;
 
+    if (newTargetRoot && !storageSafety.isSafeStorageRoot(newTargetRoot)) {
+      return res.status(400).json({ ok: false, error: 'Choose a folder on this PC (a full path such as D:\\StreamPe). Network shares are not supported.' });
+    }
+
     const resolvedTarget = newTargetRoot ? path.resolve(newTargetRoot) : writableBaseDir;
     const resolvedCurrent = storageRoot;
 
@@ -2790,7 +2816,7 @@ app.post('/api/system/paths', (req, res) => {
       storageRootDir: newTargetRoot
     };
 
-    fs.writeFileSync(PATH_CONFIG_FILE, JSON.stringify(newPaths, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(PATH_CONFIG_FILE, JSON.stringify(newPaths, null, 2));
     customPaths = newPaths;
 
     res.json({
@@ -2882,7 +2908,7 @@ function loadSystemConfig() {
 function saveSystemConfig(cfg) {
   try {
     if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
-    fs.writeFileSync(SYSTEM_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(SYSTEM_CONFIG_FILE, JSON.stringify(cfg, null, 2));
   } catch (_) { }
 }
 

@@ -18,6 +18,7 @@ const tests = [
   { name: 'REST API Endpoints Integration Tests', file: 'tests/test-api-endpoints.js' },
   { name: 'Request Guards (Origin, Host, Desktop-Only) Tests', file: 'tests/test-request-guards.js' },
   { name: 'Optional Dashboard Password Tests', file: 'tests/test-admin-auth.js' },
+  { name: 'Storage Safety (Atomic Writes, Import, Dates, ZIP) Tests', file: 'tests/test-storage-safety.js' },
   { name: 'Real Server Security Integration Tests', file: 'tests/test-server-security.js' },
   { name: 'UI & Overlay Hardening (XSS, Messaging, CDN) Tests', file: 'tests/test-ui-hardening.js' },
   { name: 'Default Alert Template (Transparent, No Accent) Tests', file: 'tests/test-default-alert-template.js' },
