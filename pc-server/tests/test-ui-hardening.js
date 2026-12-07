@@ -161,5 +161,39 @@ console.log('Widget settings values are escaped where they build HTML (U4)');
   ok(!/title="\$\{v\.name\}"/.test(tts), 'voice list escapes voice names');
 }
 
-console.log(`\nUI hardening: ${passed} passed, ${failed} failed`);
+console.log('Custom JavaScript is gone: only HTML and CSS are customisable (U8)');
+{
+  const ConfigSchema = require('../public/js/lib/config-schema');
+  const ConfigMigration = require('../public/js/lib/config-migration');
+
+  const executors = [];
+  for (const file of listFiles(path.join(PUBLIC_DIR, 'js'), ['.js'])) {
+    if (file.endsWith('handlebars.min.js')) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    if (/new Function\(|\beval\(|customJS/.test(src.replace(/^\s*\/\/.*$/gm, ''))) executors.push(path.relative(PUBLIC_DIR, file));
+  }
+  ok(executors.length === 0, `no page script runs or stores user-written JavaScript ${executors.join(', ')}`);
+
+  const defaults = ConfigSchema.createDefaultConfig();
+  ok(!JSON.stringify(defaults).includes('customJS'), 'default settings have no customJS field');
+  ok(!fs.readFileSync(path.join(__dirname, '..', 'templates', 'default-profile.json'), 'utf8').includes('customJS'),
+    'the bundled default profile has no customJS field');
+
+  // Settings saved by an older version: customJS next to every customCSS.
+  const old = JSON.parse(JSON.stringify(defaults).replace(/"customCSS":/g, '"customJS":"alert(1)","customCSS":'));
+  const injected = (JSON.stringify(old).match(/customJS/g) || []).length;
+  const migrated = ConfigMigration.migrate(old);
+  ok(injected >= 5 && !JSON.stringify(migrated).includes('customJS'), `customJS in older settings is stripped on load and save (${injected} removed)`);
+  ok(migrated.widgets.goal.code.customCSS === old.widgets.goal.code.customCSS
+    && migrated.alertTemplates[0].code.customHTML === old.alertTemplates[0].code.customHTML,
+    'custom HTML and CSS survive the same migration unchanged');
+  ok(!JSON.stringify(ConfigMigration.migrate({ enableCustomCode: true, customJS: 'alert(1)', customCSS: '.a{}' })).includes('customJS'),
+    'customJS in a legacy flat config is dropped too');
+
+  const page = read('config.html');
+  ok(!/data-studio-lang="js"/.test(page) && !/custom-js"/.test(page), 'Code Studio has no JS tab or JS field');
+  ok(/data-studio-lang="html"/.test(page) && /data-studio-lang="css"/.test(page), 'Code Studio keeps its HTML and CSS tabs');
+}
+
+console.log(`\nUI hardening:${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

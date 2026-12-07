@@ -17,7 +17,7 @@
 | Dependencies | ✅ DONE | 2026-12-07 | 2026-12-07 | 9 (2 CRITICAL) | 4 |
 | App/Core | ⬜ TODO | - | - | 0 | 0 |
 | Networking | ✅ DONE (N8–N12 and LAN pairing open) | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
-| UI/Overlays | ✅ DONE (U8–U10 open/accepted) | 2026-12-07 | 2026-12-07 | 10 (3 HIGH) | 3 |
+| UI/Overlays | ✅ DONE (U9–U10 open) | 2026-12-07 | 2026-12-07 | 10 (3 HIGH) | 3 |
 | Database | ⬜ TODO | - | - | 0 | 0 |
 | Android | ⬜ TODO | - | - | 0 | 0 |
 | **TOTAL** | - | - | - | **31** | **12** |
@@ -47,7 +47,7 @@ Remaining: 1 moderate in minimatch (dev-only, acceptable)
 
 **Networking (PR #35, merged):** N1 and N3 fixed. N2/N6 closed only for users who set the optional dashboard password. N4/N5 closed for web pages; devices on the LAN can still send fake payments and read the overlay feed until phone pairing exists.
 
-**UI/Overlays (branch `audit/ui-overlays`):** U1–U7 fixed. U8 (custom JS runs for whoever can write settings) accepted; U9 (no general CSP) and U10 (Google Fonts) open.
+**UI/Overlays (branch `audit/ui-overlays`):** U1–U8 fixed (U8 by removing custom JS). U9 (no general CSP) and U10 (Google Fonts) open.
 
 ---
 

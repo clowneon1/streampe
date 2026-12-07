@@ -751,7 +751,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed directly in
+                  <strong>Security Warning:</strong> Custom HTML and CSS are applied directly in
                   OBS / browser sources.
                 </div>
               </div>
@@ -761,8 +761,8 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Alert Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override visual theme with custom HTML, CSS
-                      &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override visual theme with custom HTML
+                      &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-custom-code" />
@@ -778,7 +778,6 @@
 
               <textarea id="input-custom-html" style="display: none;"></textarea>
               <textarea id="input-custom-css" style="display: none;"></textarea>
-              <textarea id="input-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1114,7 +1113,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed directly in
+                  <strong>Security Warning:</strong> Custom HTML and CSS are applied directly in
                   OBS / browser sources.
                 </div>
               </div>
@@ -1124,8 +1123,8 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Goal Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override goal bar styling with custom HTML,
-                      CSS &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override goal bar styling with custom HTML
+                      &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-goal-custom-code" />
@@ -1141,7 +1140,6 @@
 
               <textarea id="input-goal-custom-html" style="display: none;"></textarea>
               <textarea id="input-goal-custom-css" style="display: none;"></textarea>
-              <textarea id="input-goal-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1496,7 +1494,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed at your own
+                  <strong>Security Warning:</strong> Custom HTML and CSS are applied at your own
                   risk. Verify code before running to ensure it performs safely.
                 </div>
               </div>
@@ -1506,8 +1504,8 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom List Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override list/feed layout with custom HTML,
-                      CSS &amp; JS</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override list/feed layout with custom HTML
+                      &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-list-custom-code" />
@@ -1523,7 +1521,6 @@
 
               <textarea id="input-list-custom-html" style="display: none;"></textarea>
               <textarea id="input-list-custom-css" style="display: none;"></textarea>
-              <textarea id="input-list-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -1804,7 +1801,7 @@
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML, CSS, and JavaScript functions are executed at your own
+                  <strong>Security Warning:</strong> Custom HTML and CSS are applied at your own
                   risk. Verify code before running to ensure it performs safely.
                 </div>
               </div>
@@ -1815,7 +1812,7 @@
                   <div>
                     <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Cycling Code</div>
                     <div style="font-size: 12px; color: var(--text-dim);">Override cycling banner theme with custom
-                      HTML, CSS &amp; JS</div>
+                      HTML &amp; CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-cycling-custom-code" />
@@ -1831,7 +1828,6 @@
 
               <textarea id="input-cycling-custom-html" style="display: none;"></textarea>
               <textarea id="input-cycling-custom-css" style="display: none;"></textarea>
-              <textarea id="input-cycling-custom-js" style="display: none;"></textarea>
             </div>
           </details>
         </div>
@@ -2825,9 +2821,6 @@
           <button class="code-studio-lang-btn" type="button" data-studio-lang="css">
             <i data-lucide="palette"></i> CSS
           </button>
-          <button class="code-studio-lang-btn" type="button" data-studio-lang="js">
-            <i data-lucide="terminal"></i> JS
-          </button>
         </div>
 
         <!-- Header Actions -->
@@ -2963,13 +2956,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js" integrity="sha384-uTzi9PU3axyLeKbgCPqQdNFT5Q23BRgFbmtrolYC7ROlbWVv7IggV+3r0ALSQd/s" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/xml/xml.min.js" integrity="sha384-xPpkMo5nDgD98fIcuRVYhxkZV6/9Y4L8s3p0J5c4MxgJkyKJ8BJr+xfRkq7kn6Tw" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js" integrity="sha384-g0o+WW9mdIxA7LaaCKTkRm0M5TVT+Bb4s9eocxPsI2G0Xm0POG9iD6G6qP1IIsfS" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/css/css.min.js" integrity="sha384-fpeIC2FZuPmw7mIsTvgB5BNc8QVxQC/nWg2W+CgPYOAiBiYVuHe2E8HiTWHBMIJQ" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/htmlmixed/htmlmixed.min.js" integrity="sha384-xYIbc5F55vPi7pb/lUnFj3wu24HlpAMZdtBHkNrb2YhPzJV3pX7+eqXT2PXSNMrw" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/prettier@2.8.8/standalone.js" integrity="sha384-xuwen8ua1yr4o8ZsT+ncOCrFdAHIG96JnkQA7kZHp9ScRz2jPLQsoyahrvqyB2Ca" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/prettier@2.8.8/parser-html.js" integrity="sha384-PuYlZgelJ4OvQ37ram30a2X0GRWqpZmnl7cvwgYcL0yb/Llj0CKxbSqo+Z2/mskw" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/prettier@2.8.8/parser-postcss.js" integrity="sha384-rZ2saF+Rh3qwyiFdf1mFuCCmph+lnnAlsbj/QWH6KLF/4tK6JttJRy9hnLRAfA5V" crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/prettier@2.8.8/parser-babel.js" integrity="sha384-GFETwrNBO6IwXWCBn1hn4yYU/xwEX0kGl9ikMR6adqIaxGP+DW4qF7deDP+050ln" crossorigin="anonymous"></script>
 
   <script src="/js/auth-client.js"></script>
   <script src="/js/lib/handlebars.min.js"></script>

@@ -121,11 +121,11 @@ Scope: everything under `pc-server/public` (dashboard, Code Studio, TTS studio, 
 | U5 | 🟡 MEDIUM | Third-party scripts loaded without a fixed version or integrity hash; `lucide@latest` ran whatever unpkg served, in the dashboard and in three overlays | `config.html`, `list.html`, `recent.html`, `cycling-widget.html`, `tts-preview.html` | NO | ✅ Fixed |
 | U6 | 🟢 LOW | Release-notes renderer did not escape quotes, so a link URL in GitHub release notes could add attributes to the generated `<a>` tag | `config.js` `formatReleaseNotesMarkdown` | NO | ✅ Fixed |
 | U7 | 🟢 LOW | Dashboard toasts used `innerHTML` with profile names, template names, file names and server error text | `config.js` `showToast` | NO | ✅ Fixed |
-| U8 | 🟡 MEDIUM | Custom JS (Code Studio) is stored in settings and executed in OBS and the dashboard. Whoever can write settings can run script there. By design, but settings are writable by any LAN device unless the dashboard password is set (N2) | `overlay.js`, `goal.js`, `list.js` (`new Function`) | NO | Open (accepted, see below) |
+| U8 | 🟡 MEDIUM | Custom JS (Code Studio) is stored in settings and executed in OBS and the dashboard. Whoever can write settings can run script there. Settings are writable by any LAN device unless the dashboard password is set (N2) | `overlay.js`, `goal.js`, `list.js` (`new Function`) | NO | ✅ Fixed (feature removed) |
 | U9 | 🟢 LOW | No general Content-Security-Policy. Pages rely on inline scripts, inline handlers and user-written custom JS, so a strict policy needs a redesign | all pages | NO | Open |
 | U10 | 🟢 LOW | Fonts are loaded from Google Fonts on every page, including overlays (privacy / offline, not an injection risk) | all pages | NO | Open |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 3 (fixed) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (2 fixed, 2 open)
+**Critical Issues Found:** 0 &nbsp; **High:** 3 (fixed) &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 4 (2 fixed, 2 open)
 
 #### What changed
 | ID | Change |
@@ -134,11 +134,12 @@ Scope: everything under `pc-server/public` (dashboard, Code Studio, TTS studio, 
 | U2 | `render(tpl, data, { rawHtmlKeys })`: only keys the calling code names are output unescaped. The overlay and widgets pass their own already-rendered `title` / `subtitle` / `mediaHtml`, so existing custom templates using `{{title}}` and `{{mediaHtml}}` render as before. A payment's own fields are always escaped. |
 | U3 | Ledger rows escape `id`, `date` and `time`. |
 | U4 | Cycling widget escapes the image URL and icon name. TTS voice list escapes every voice field and passes ids to inline handlers as escaped JSON strings. |
-| U5 | lucide pinned to 1.88.0 (the version `@latest` resolved to on 2026-12-07). All 10 external scripts carry `integrity="sha384-…"` and `crossorigin="anonymous"`. Stylesheets from cdnjs and Google Fonts are unchanged. |
+| U5 | lucide pinned to 1.88.0 (the version `@latest` resolved to on 2026-12-07). All 8 remaining external scripts carry `integrity="sha384-…"` and `crossorigin="anonymous"`. Stylesheets from cdnjs and Google Fonts are unchanged. |
 | U6 | Quotes are escaped before the markdown is converted. |
 | U7 | Toasts are built with text nodes. One leading `<i data-lucide="…"></i>` icon is still honoured; everything else is text. |
+| U8 | Custom JavaScript is removed (product decision, 2026-12-07): overlays no longer execute it, Code Studio has only HTML and CSS tabs, and the schema drops any `customJS` value from older settings whenever they are loaded or saved. The CodeMirror JavaScript mode and Prettier Babel parser are no longer loaded. |
 
-Verification: `tests/test-ui-hardening.js` (28 assertions) renders attack payloads through the template engine, runs `showToast` and `formatReleaseNotesMarkdown` lifted from `config.js` against a stub DOM, and scans every page and script for unchecked `message` listeners, wildcard `postMessage` targets, unpinned or unhashed external scripts and unescaped ledger fields. `tests/test-server-security.js` (now 63 assertions) checks the framing headers on pages, scripts and API responses from the real server. Full `npm test` passes (17 suites). Not checked in a browser or OBS: that the dashboard preview frames, Code Studio preview, TTS studio and icons still behave normally after these changes.
+Verification: `tests/test-ui-hardening.js` (36 assertions) renders attack payloads through the template engine, runs `showToast` and `formatReleaseNotesMarkdown` lifted from `config.js` against a stub DOM, and scans every page and script for unchecked `message` listeners, wildcard `postMessage` targets, unpinned or unhashed external scripts, unescaped ledger fields and any remaining `new Function` / `customJS`; it also checks that `customJS` in older settings is stripped by the migration. `tests/test-server-security.js` (now 63 assertions) checks the framing headers on pages, scripts and API responses from the real server. Full `npm test` passes (17 suites). Not checked in a browser or OBS: that the dashboard preview frames, Code Studio preview, TTS studio and icons still behave normally after these changes.
 
 #### Attack chains (before the fixes)
 - **Drive-by script in the dashboard origin (U1).** A site the streamer visits frames `http://127.0.0.1:2907/overlay` and posts two messages. Its code then runs as a same-origin page on the server PC, which the server treats as the trusted desktop: it can read the ledger, rewrite settings (including persistent custom JS that later runs in OBS), and set or remove the dashboard password. This bypassed both the cross-site request guard (N3) and the opt-in password (N2).
@@ -152,8 +153,8 @@ Verification: `tests/test-ui-hardening.js` (28 assertions) renders attack payloa
 - Provider names in the analytics donut come from a fixed table, not from payment data.
 
 #### Open items and notes
-- **U8 (accepted).** Custom JS is a product feature. It is as safe as write access to settings: closed to other devices only when the dashboard password is set. No code change here.
-- **U9.** A real CSP would need custom JS to run in a sandboxed frame and inline handlers to be removed. Candidate for a later release.
+- **U9.** With custom JS gone, a real CSP now only needs the inline scripts and inline handlers moved into files. Candidate for a later release.
+- **Found while testing, not fixed (outside this section):** on the real server in test mode, a change sent to `POST /api/settings` was not kept. `syncDerivedMetricsToSettings` replaces the freshly patched settings with the older copy held in the profile store. `POST /api/config` has the same sequence. Needs its own fix and test.
 - Transaction ids from the phone are stored as received. The dashboard now escapes them; length and character limits belong to the Database section.
 - Not security, noticed while reading: widget titles in the built-in (non-custom) goal / list / leaderboard layouts are escaped twice, so a title containing `&` shows as `&amp;`.
 
@@ -187,7 +188,7 @@ Verification: `tests/test-ui-hardening.js` (28 assertions) renders attack payloa
 |----------|-------|
 | 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
 | 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 2 fixed, 1 accepted (UI) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI) |
 | 🟢 Low | 4 open (networking); 2 fixed, 2 open (UI) |
 | **TOTAL** | **31** (see each section's status table for what remains open) |
 

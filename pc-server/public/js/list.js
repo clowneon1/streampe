@@ -66,7 +66,7 @@
           layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
           text: { titleTemplate: 'Top Supporters', fontFamily: 'Inter', fontSize: 15, fontWeight: 700, color: '#ffffff' },
           canvas: { preset: '1080p', width: 1920, height: 1080 },
-          code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+          code: { enableCustomCode: false, customHTML: '', customCSS: '' }
         };
   }
 
@@ -194,7 +194,6 @@
       const listEl = container.querySelector('.lb-list');
       if (listEl) listEl.innerHTML = isRecent ? renderRecentRows(items, listConfig) : renderLeaderboardRows(items, listConfig);
       if (window.lucide) lucide.createIcons();
-      executeCustomJS(listConfig, items);
       return;
     }
 
@@ -213,7 +212,6 @@
         </div>
       `;
       if (window.lucide) lucide.createIcons();
-      executeCustomJS(listConfig, items);
       return;
     }
 
@@ -229,7 +227,6 @@
       </div>
     `;
     if (window.lucide) lucide.createIcons();
-    executeCustomJS(listConfig, items);
   }
 
   function renderLeaderboardRows(supporters, listConfig) {
@@ -263,16 +260,6 @@
         </div>
       `;
     }).join('');
-  }
-
-  function executeCustomJS(listConfig, items) {
-    if (listConfig.code?.enableCustomCode === false || !listConfig.code?.customJS || !listConfig.code.customJS.trim()) return;
-    try {
-      const fn = new Function('context', 'listContainer', listConfig.code.customJS);
-      fn({ config: listConfig, items, count: items.length }, document.getElementById('list-container'));
-    } catch (err) {
-      console.warn('[List] Custom JS execution error:', err);
-    }
   }
 
   function connectWebSocket() {
