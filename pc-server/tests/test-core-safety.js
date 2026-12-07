@@ -186,6 +186,41 @@ const rejects = (promise) => promise.then(() => null, (e) => e.message);
     ok(/SHA256SUMS/.test(packaging) && /createHash\('sha256'\)/.test(packaging), 'the release folder gets a SHA256SUMS file');
   }
 
+  console.log('Only routes that need it take a large request body (N7)');
+  {
+    ok(coreSafety.BODY_LIMITS.small === '1mb' && coreSafety.BODY_LIMITS.large === '50mb', 'limits are 1 MB and 50 MB');
+    for (const route of ['/api/settings', '/api/config', '/api/profiles/save', '/api/donations/import', '/api/test']) {
+      ok(coreSafety.takesLargeBody(route), `${route} takes a large body`);
+    }
+    ok(coreSafety.takesLargeBody('/api/settings/'), 'a trailing slash does not change the answer');
+    for (const route of ['/api/aliases', '/api/donations/record', '/api/auth/login', '/api/system/paths', '/api/settings/extra', '', undefined]) {
+      ok(!coreSafety.takesLargeBody(route), `${JSON.stringify(route)} takes a small body`);
+    }
+    const serverJs = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
+    ok(!/express\.json\(\{\s*limit:\s*'50mb'\s*\}\)/.test(serverJs) && /takesLargeBody\(req\.path\)/.test(serverJs), 'the server picks the limit per route');
+    ok(!/app\.get\('\/api\/test'/.test(serverJs), 'GET /api/test is gone (N8)');
+    ok(!/sessionRequired/.test(serverJs), 'discovery no longer claims a session is required (N10)');
+  }
+
+  console.log('Log files are capped and the viewer reads every part (A12)');
+  {
+    ok(coreSafety.LOG_MAX_FILE_SIZE === '10m', 'one log file stops at 10 MB');
+    const names = [
+      'application_2026-12-07.log.10', 'application_2026-12-07.log', 'application_2026-12-07.log.2',
+      'application_2026-12-07.log.1', 'application_2026-12-06.log', 'application_2026-12-07.log.gz',
+      'application_2026-12-07.log.1.bak', '.log-audit.json'
+    ];
+    ok(JSON.stringify(coreSafety.logPartsForDate(names, '2026-12-07')) === JSON.stringify([
+      'application_2026-12-07.log', 'application_2026-12-07.log.1', 'application_2026-12-07.log.2', 'application_2026-12-07.log.10'
+    ]), 'parts come back oldest first, in number order, without other files');
+    ok(coreSafety.logPartsForDate(names, '2026-12-05').length === 0, 'a day with no log has no parts');
+    ok(coreSafety.logPartsForDate(names, '../../etc').length === 0 && coreSafety.logPartsForDate(null, '2026-12-07').length === 0, 'bad input gives no parts');
+
+    const serverJs = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
+    ok(/maxSize:\s*coreSafety\.LOG_MAX_FILE_SIZE/.test(serverJs), 'the logger uses the size cap');
+    ok((serverJs.match(/logFilesForDate\(targetDate\)/g) || []).length === 3, 'download, live view and clear all go through the part list');
+  }
+
   console.log(`\nApp/Core safety: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

@@ -144,7 +144,11 @@ app.use([
   '/api/system/startup',
   '/api/system/firewall'
 ], requestGuards.desktopOnly);
-app.use(express.json({ limit: '50mb' }));
+// Settings carry embedded images and sounds, and a ledger import carries the
+// whole file, so those routes take large bodies. Everything else is small.
+const largeJsonBody = express.json({ limit: coreSafety.BODY_LIMITS.large });
+const smallJsonBody = express.json({ limit: coreSafety.BODY_LIMITS.small });
+app.use((req, res, next) => (coreSafety.takesLargeBody(req.path) ? largeJsonBody : smallJsonBody)(req, res, next));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 app.get('/favicon.ico', (req, res) => {
@@ -649,6 +653,7 @@ const dailyRotateTransport = new winston.transports.DailyRotateFile({
   datePattern: 'YYYY-MM-DD',
   auditFile: path.join(LOG_DIR, '.log-audit.json'),
   maxFiles: '7d',
+  maxSize: coreSafety.LOG_MAX_FILE_SIZE,
   zippedArchive: false,
   format: winston.format.combine(
     winston.format.timestamp(),
@@ -678,6 +683,16 @@ function getTodayDateStr() {
   return `${year}-${month}-${day}`;
 }
 
+// Full paths of one day's log parts, oldest first.
+function logFilesForDate(date) {
+  try {
+    if (!fs.existsSync(LOG_DIR)) return [];
+    return coreSafety.logPartsForDate(fs.readdirSync(LOG_DIR), date).map(name => path.join(LOG_DIR, name));
+  } catch (_) {
+    return [];
+  }
+}
+
 function getAvailableLogDates() {
   try {
     if (!fs.existsSync(LOG_DIR)) return [];
@@ -686,9 +701,10 @@ function getAvailableLogDates() {
       .map(file => {
         const match = file.match(/^application_(\d{4}-\d{2}-\d{2})\.log$/);
         if (match) {
-          const filePath = path.join(LOG_DIR, file);
           let size = 0;
-          try { size = fs.statSync(filePath).size; } catch (_) { }
+          for (const part of coreSafety.logPartsForDate(files, match[1])) {
+            try { size += fs.statSync(path.join(LOG_DIR, part)).size; } catch (_) { }
+          }
           return { date: match[1], filename: file, size };
         }
         return null;
@@ -2828,11 +2844,11 @@ app.get('/api/logs/dates', (req, res) => {
 
 app.get('/api/logs', (req, res) => {
   const targetDate = req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : getTodayDateStr();
-  const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
+  const parts = logFilesForDate(targetDate);
 
-  if (fs.existsSync(filePath)) {
+  if (parts.length) {
     const level = (req.query.level || 'ALL').toUpperCase();
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = parts.map(part => fs.readFileSync(part, 'utf8')).join('');
     if (level === 'ALL') {
       res.setHeader('Content-Type', 'text/plain');
       res.setHeader('Content-Disposition', `attachment; filename="application_${targetDate}_all.log"`);
@@ -2861,7 +2877,6 @@ function getActiveWsCount(clientSet) {
 }
 
 app.get('/api/network-info', (req, res) => {
-  const interfaces = getLocalIpAddresses();
   const primaryIp = getPrimaryIp();
   const port = server.address() ? server.address().port : (process.env.PORT || 2907);
   res.json({
@@ -2870,7 +2885,6 @@ app.get('/api/network-info', (req, res) => {
     mobileAppUrl: `http://${primaryIp}:${port}`,
     mobileWsUrl: `ws://${primaryIp}:${port}/android`,
     configUrl: `http://${primaryIp}:${port}/config`,
-    interfaces,
     androidClientsCount: getActiveWsCount(androidClients),
     obsClientsCount: getActiveWsCount(obsClients),
     serverRunning: isServerListening
@@ -3124,13 +3138,14 @@ app.post('/api/auth/password', (req, res) => {
 app.get('/api/logs/live', (req, res) => {
   try {
     const targetDate = req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : getTodayDateStr();
-    const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
+    const parts = logFilesForDate(targetDate);
     const availableDates = getAvailableLogDates();
 
-    if (!fs.existsSync(filePath)) {
+    if (!parts.length) {
       return res.json({ ok: true, date: targetDate, availableDates, totalLines: 0, lines: [] });
     }
-    const tail = coreSafety.readFileTail(filePath);
+    // The newest part is the one being written.
+    const tail = coreSafety.readFileTail(parts[parts.length - 1]);
     const allLines = tail.text.split('\n').filter(Boolean);
     const recent = allLines.slice(-300);
     res.json({ ok: true, date: targetDate, availableDates, totalLines: allLines.length, truncated: tail.truncated, lines: recent });
@@ -3145,8 +3160,7 @@ app.post('/api/logs/clear', (req, res) => {
     const targetDate = (req.query.date || (req.body && req.body.date)) && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || req.body.date)
       ? (req.query.date || req.body.date)
       : getTodayDateStr();
-    const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
-    if (fs.existsSync(filePath)) fs.writeFileSync(filePath, '');
+    for (const part of logFilesForDate(targetDate)) fs.writeFileSync(part, '');
     res.json({ ok: true, date: targetDate });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
@@ -3175,20 +3189,6 @@ function broadcastSample(sample) {
   log.event('TestEvent', `Sample alert triggered (simulated=${isSimulated}): ₹${decorated.amount || '0'} from "${decorated.sender || 'Test'}" [Template: ${decorated.alertTemplateName || 'Default'}]`);
   return { count, templateId: decorated.alertTemplateId, templateName: decorated.alertTemplateName, simulated: isSimulated };
 }
-
-app.get('/api/test', (req, res) => {
-  const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
-  const result = broadcastSample({
-    type: 'payment_notification',
-    simulated: isIsolated,
-    packageName: 'com.phonepe.app',
-    appName: 'PhonePe',
-    title: 'PhonePe',
-    text: 'D SINGH has sent Rs. 500.00 to your bank account',
-    timestamp: Date.now()
-  });
-  res.json({ ok: true, sent: result.count, template: result.templateName, templateId: result.templateId, simulated: isIsolated });
-});
 
 app.post('/api/test', (req, res) => {
   const body = req.body || {};
@@ -3362,10 +3362,7 @@ app.get('/health', (req, res) => {
     version: APP_VERSION,
     hostname: os.hostname(),
     port: activeServerPort || PREFERRED_PORT,
-    primaryIp: getPrimaryIp(),
-    wsPath: '/android',
-    androidClients: getActiveWsCount(androidClients),
-    obsClients: getActiveWsCount(obsClients)
+    wsPath: '/android'
   });
 });
 
@@ -3497,9 +3494,7 @@ function startMdnsDiscovery(port, retryCount = 0) {
         version: APP_VERSION,
         server: 'streampe',
         hostname: hostName,
-        os: os.platform(),
-        wsPath: '/android',
-        sessionRequired: 'true'
+        wsPath: '/android'
       }
     });
 
