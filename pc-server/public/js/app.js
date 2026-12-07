@@ -9,6 +9,42 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
+  // 0. Tabs: Home (status, connection, shortcuts) and Settings
+  function showTab(name) {
+    ['home', 'settings'].forEach((tab) => {
+      const isActive = tab === name;
+      const panel = document.getElementById(`tab-${tab}`);
+      const button = document.getElementById(`tab-btn-${tab}`);
+      if (panel) panel.hidden = !isActive;
+      if (button) {
+        button.classList.toggle('active', isActive);
+        button.setAttribute('aria-selected', String(isActive));
+      }
+    });
+  }
+
+  function initTabs() {
+    ['home', 'settings'].forEach((tab) => {
+      const button = document.getElementById(`tab-btn-${tab}`);
+      if (button) button.addEventListener('click', () => showTab(tab));
+    });
+    showTab('home');
+  }
+
+  // Home tab: is the phone app connected, and how many overlays are open in OBS
+  function showLiveStatus(info) {
+    const phones = Number(info.androidClientsCount) || 0;
+    const overlays = Number(info.obsClientsCount) || 0;
+    const set = (tileId, textId, isOn, text) => {
+      const tile = document.getElementById(tileId);
+      const label = document.getElementById(textId);
+      if (tile) tile.classList.toggle('on', isOn);
+      if (label) label.textContent = text;
+    };
+    set('tile-phone', 'status-phone', phones > 0, phones > 0 ? 'Connected' : 'Not connected');
+    set('tile-obs', 'status-obs', overlays > 0, overlays > 0 ? `${overlays} open` : 'None open');
+  }
+
   // 1. Fetch Network Info / Connection URL
   async function fetchNetworkInfo() {
     try {
@@ -19,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.mobileAppUrl) { if (input) input.value = data.mobileAppUrl; }
       if (statusText && data.port) { statusText.textContent = `Server Active (Port ${data.port})`; }
       if (data.configUrl) { configUrl = data.configUrl; }
+      showLiveStatus(data);
     } catch (e) {
       console.warn('[App] Could not fetch network info:', e.message);
     }
@@ -260,7 +297,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Boot
+  initTabs();
   fetchNetworkInfo();
+  setInterval(fetchNetworkInfo, 5000);
   initDashboardPassword();
   initStartupCheckbox();
   initStartMinimizedCheckbox();
