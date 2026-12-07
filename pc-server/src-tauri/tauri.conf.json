@@ -10,7 +10,7 @@
     "frontendDist": "../public"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
@@ -46,10 +46,5 @@
     "externalBin": [
       "sidecars/server"
     ]
-  },
-  "plugins": {
-    "shell": {
-      "open": true
-    }
   }
 }

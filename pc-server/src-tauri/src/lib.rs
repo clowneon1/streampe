@@ -31,28 +31,41 @@ impl AppState {
 
 type SharedState = Arc<Mutex<AppState>>;
 
-// ── Port resolver ─────────────────────────────────────────────────────
-/// Poll /api/network-info until the embedded server is ready, then return
-/// the actual port it's listening on (handles random fallback ports too).
-async fn resolve_server_port(preferred: u16) -> u16 {
+// ── Fallback server lookup ────────────────────────────────────────────
+/// Used only when the server's own startup line was not seen. Asks the
+/// preferred port who is there and accepts it only if it identifies itself
+/// as StreamPe, so another program on that port is never shown in the window.
+async fn find_running_server(preferred: u16) -> Option<u16> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(1))
         .build()
         .unwrap_or_default();
 
-    for _ in 0..20 {
-        let url = format!("http://127.0.0.1:{preferred}/api/network-info");
+    for _ in 0..10 {
+        let url = format!("http://127.0.0.1:{preferred}/health");
         if let Ok(resp) = client.get(&url).send().await {
-            if let Ok(json) = resp.json::<serde_json::Value>().await {
-                if let Some(port) = json.get("port").and_then(|p| p.as_u64()) {
-                    return port as u16;
-                }
+            let json = resp.json::<serde_json::Value>().await.ok()?;
+            if json.get("app").and_then(|a| a.as_str()) != Some("StreamPe") {
+                return None;
             }
-            return preferred;
+            let port = json.get("port").and_then(|p| p.as_u64()).unwrap_or(preferred as u64);
+            return Some(port as u16);
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
-    preferred
+    None
+}
+
+/// Tells the user why the app is closing instead of exiting silently.
+fn fail_startup<R: Runtime>(app: &AppHandle<R>, message: &str) {
+    eprintln!("[StreamPe] {message}");
+    let _ = app
+        .notification()
+        .builder()
+        .title("StreamPe could not start")
+        .body(message)
+        .show();
+    app.exit(1);
 }
 
 async fn check_start_minimized(port: u16) -> bool {
@@ -227,11 +240,13 @@ pub fn run() {
                 let (auth_tx, mut auth_rx) = tokio::sync::mpsc::channel::<(u16, String)>(1);
 
                 // Launch the bun-compiled server sidecar passing session token env
-                let mut sidecar_cmd = app_handle
-                    .shell()
-                    .sidecar("server")
-                    .expect("server sidecar not found")
-                    .env("STREAMPE_SESSION_TOKEN", &session_token);
+                let mut sidecar_cmd = match app_handle.shell().sidecar("server") {
+                    Ok(cmd) => cmd.env("STREAMPE_SESSION_TOKEN", &session_token),
+                    Err(e) => {
+                        fail_startup(&app_handle, &format!("The StreamPe server file (server.exe) is missing: {e}"));
+                        return;
+                    }
+                };
 
                 if let Ok(exe_path) = std::env::current_exe() {
                     if let Some(exe_dir) = exe_path.parent() {
@@ -239,15 +254,20 @@ pub fn run() {
                     }
                 }
 
-                let (mut rx, child) = sidecar_cmd
-                    .spawn()
-                    .expect("Failed to spawn node sidecar");
+                let (mut rx, child) = match sidecar_cmd.spawn() {
+                    Ok(started) => started,
+                    Err(e) => {
+                        fail_startup(&app_handle, &format!("The StreamPe server could not be started: {e}"));
+                        return;
+                    }
+                };
 
                 // Store child process handle so it terminates when the app exits
                 state_clone.lock().unwrap().child_process = Some(child);
 
                 // Forward sidecar stdout/stderr to Tauri logs & parse auth handshake
                 let ah2 = app_handle.clone();
+                let state_for_events = state_clone.clone();
                 tauri::async_runtime::spawn(async move {
                     while let Some(event) = rx.recv().await {
                         match event {
@@ -271,19 +291,30 @@ pub fn run() {
                             }
                             CommandEvent::Terminated(status) => {
                                 eprintln!("[Node] Sidecar terminated: {:?}", status);
-                                ah2.exit(1);
+                                let quitting = state_for_events.lock().map(|s| s.is_quitting).unwrap_or(false);
+                                if quitting {
+                                    ah2.exit(0);
+                                } else {
+                                    fail_startup(&ah2, "The StreamPe server stopped unexpectedly. Start StreamPe again.");
+                                }
                             }
                             _ => {}
                         }
                     }
                 });
 
-                // Wait for INSTANCE_AUTH handshake or fallback port resolution
+                // Wait for the server's own startup line. Only if it never arrives,
+                // look for a StreamPe server on the default port.
                 let (port, token) = tokio::select! {
                     Some(auth) = auth_rx.recv() => auth,
-                    _ = tokio::time::sleep(Duration::from_secs(3)) => {
-                        let fallback_port = resolve_server_port(2907).await;
-                        (fallback_port, session_token)
+                    _ = tokio::time::sleep(Duration::from_secs(15)) => {
+                        match find_running_server(2907).await {
+                            Some(fallback_port) => (fallback_port, session_token),
+                            None => {
+                                fail_startup(&app_handle, "The StreamPe server did not start. Close StreamPe from the tray and open it again.");
+                                return;
+                            }
+                        }
                     }
                 };
 

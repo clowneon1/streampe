@@ -3287,7 +3287,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const countEl = el('logs-line-count');
       if (countEl) {
-        countEl.textContent = `${lines.length} lines (${data.totalLines || 0} total)`;
+        countEl.textContent = `${lines.length} lines (${data.totalLines || 0}${data.truncated ? '+' : ''} total)`;
       }
 
       const term = el('live-logs-terminal');

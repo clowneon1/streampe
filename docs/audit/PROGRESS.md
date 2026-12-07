@@ -15,12 +15,12 @@
 | Section | Status | Started | Completed | Findings Count | Phase 0 Tasks |
 |---------|--------|---------|-----------|----------------|---------------|
 | Dependencies | ✅ DONE | 2026-12-07 | 2026-12-07 | 9 (2 CRITICAL) | 4 |
-| App/Core | ⬜ TODO | - | - | 0 | 0 |
-| Networking | ✅ DONE (N8–N12 and LAN pairing open) | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
+| App/Core | ✅ DONE (A5, A12 partly) | 2026-12-07 | 2026-12-07 | 12 (3 MEDIUM) | 0 |
+| Networking | ✅ DONE (N8–N11 and LAN pairing open) | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
 | UI/Overlays | ✅ DONE (U9–U10 open) | 2026-12-07 | 2026-12-07 | 10 (3 HIGH) | 3 |
 | Database | ✅ DONE | 2026-12-07 | 2026-12-07 | 13 (4 HIGH) | 4 |
 | Android | ⬜ TODO | - | - | 0 | 0 |
-| **TOTAL** | - | - | - | **44** | **16** |
+| **TOTAL** | - | - | - | **56** | **16** |
 
 ---
 
