@@ -80,7 +80,7 @@ This document tracks security findings by section as audits are completed.
 | N7 | 🟡 Partly fixed | WebSocket `maxPayload` set to 1 MiB. The 50 MB JSON body limit is unchanged because import needs it. |
 | N8–N12 | Open | Not addressed in this pass. |
 
-Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-auth.js` (47 assertions) and the full `npm test` suite pass. The password card and sign-in page have not been viewed in a browser. The real server was not launched and the desktop app was not rebuilt, so the two launch routes and the packaged build still need a manual check.
+Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-auth.js` (47 assertions) and the full `npm test` suite pass. The password card and sign-in page have not been viewed in a browser. `tests/test-server-security.js` (58 assertions) starts the real `server.js` in test mode (`STREAMPE_TEST_MODE=1`: throwaway data folder, random port, no registry/firewall/discovery, no Explorer launches) and checks N1, N3, N4, N5, N7 and the password flow end to end, using the machine's LAN address to act as another device. `.github/workflows/tests.yml` runs `npm test` on every PR and push to `main` and release branches. Still manual: the real Explorer/browser launch in the packaged desktop app.
 
 #### Attack chains
 - **Drive-by code execution (N1 + N3).** Any web page the streamer opens can submit a hidden form to `http://127.0.0.1:2907/api/system/open-browser` with `url=" & <command> & "`. The form post is a "simple" request, so the browser sends it without a preflight, and the server runs the command as the streamer's Windows user. Fallback ports must be guessed, but the default is fixed.

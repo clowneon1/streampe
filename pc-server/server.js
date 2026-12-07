@@ -59,6 +59,13 @@ if (!fs.existsSync(PUBLIC_DIR)) {
 let defaultAppDataDir = isDev ? path.join(__dirname, 'data') : getDefaultAppDataDir();
 let writableBaseDir = isDev ? path.join(__dirname, 'data') : defaultAppDataDir;
 
+// Automated tests run the real server against a throwaway folder with OS integration switched off.
+const IS_TEST_MODE = process.env.STREAMPE_TEST_MODE === '1';
+if (IS_TEST_MODE && process.env.STREAMPE_DATA_DIR) {
+  defaultAppDataDir = path.resolve(process.env.STREAMPE_DATA_DIR);
+  writableBaseDir = defaultAppDataDir;
+}
+
 if (!isDev) {
   try {
     if (process.env.TAURI_APP_DATA) {
@@ -320,7 +327,7 @@ async function fetchAllEdgeVoices() {
 }
 
 // Pre-warm voice catalog
-fetchAllEdgeVoices().catch(() => {});
+if (!IS_TEST_MODE) fetchAllEdgeVoices().catch(() => {});
 
 app.get('/api/tts/voices', async (req, res) => {
   try {
@@ -2929,7 +2936,7 @@ app.post('/api/system/open-browser', (req, res) => {
     targetUrl = requestGuards.resolveLocalPageUrl(url, actualPort, getLocalIpAddresses().map(i => i.address));
     if (!targetUrl) return res.status(400).json({ ok: false, error: 'Only StreamPe pages on this PC can be opened' });
   }
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
     child_process.execFile('explorer.exe', [targetUrl], () => { });
   }
   res.json({ ok: true });
@@ -2944,7 +2951,7 @@ app.post('/api/system/open-explorer', (req, res) => {
   if (!isDirectory || !requestGuards.isPathInside(safePath, [storageRoot, SETTINGS_DIR, DATA_DIR, LOG_DIR])) {
     return res.status(400).json({ ok: false, error: 'Only StreamPe storage folders can be opened' });
   }
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
     child_process.execFile('explorer.exe', [safePath], () => { });
   }
   res.json({ ok: true });
@@ -3590,6 +3597,7 @@ function startServer(portIdx = 0) {
     }
 
     saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+    if (IS_TEST_MODE) return;
     ensureWindowsFirewallMdnsRule();
     autoSyncWindowsStartupPath();
     startMdnsDiscovery(activeServerPort);
@@ -3623,7 +3631,7 @@ function startServer(portIdx = 0) {
   });
 }
 
-startServer(0);
+startServer(IS_TEST_MODE ? FALLBACK_PORTS.length - 1 : 0);
 
 // Export the http.Server instance
 module.exports = server;
