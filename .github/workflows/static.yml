@@ -40,7 +40,8 @@ jobs:
     needs: check-merge
     if: |
       (github.event_name == 'workflow_dispatch') ||
-      (needs.check-merge.outputs.is_merged == 'true' &&
+      (github.event_name == 'pull_request' &&
+       needs.check-merge.outputs.is_merged == 'true' &&
        (github.event.pull_request.base.ref == 'main' ||
         startsWith(github.event.pull_request.base.ref, 'release')))
     runs-on: ubuntu-latest
