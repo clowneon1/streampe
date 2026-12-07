@@ -64,37 +64,6 @@
     customStyleEl.textContent = (goal.code.enableCustomCode !== false ? (goal.code.customCSS || '') : '');
 
     renderGoalWidget(goal);
-    executeCustomJS(goal);
-  }
-
-  function executeCustomJS(goal) {
-    if (goal.code.enableCustomCode === false || !goal.code.customJS || !goal.code.customJS.trim()) return;
-
-    try {
-      const rawCurrent = parseFloat(goal.currentAmount);
-      const current = Number.isFinite(rawCurrent) ? rawCurrent : 0;
-      const rawTarget = parseFloat(goal.targetAmount);
-      const target = Number.isFinite(rawTarget) ? rawTarget : 5000;
-      const rawPercent = target > 0 ? (current / target) * 100 : (current > 0 ? 100 : 0);
-      const allowOverflow = !!goal.allowOverflow;
-      const percent = allowOverflow
-        ? Math.max(0, rawPercent)
-        : Math.min(100, Math.max(0, rawPercent));
-
-      const context = {
-        title: goal.title,
-        targetAmount: target,
-        currentAmount: current,
-        percent: percent,
-        endDate: goal.endDate || '',
-        config: goal
-      };
-
-      const fn = new Function('context', 'goalContainer', goal.code.customJS);
-      fn(context, document.getElementById('goal-container'));
-    } catch (err) {
-      console.warn('[Goal] Custom JS execution error:', err);
-    }
   }
 
   function renderGoalWidget(goal) {
@@ -139,7 +108,7 @@
 
     if (goal.code && goal.code.enableCustomCode !== false) {
       container.innerHTML = (typeof goal.code.customHTML === 'string' && goal.code.customHTML)
-        ? TemplateEngine.render(goal.code.customHTML, context)
+        ? TemplateEngine.render(goal.code.customHTML, context, { rawHtmlKeys: ['title', 'subtitle'] })
         : '';
       return;
     }
@@ -182,6 +151,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyGoalSettings(payload);
@@ -194,7 +164,7 @@
     } catch (e) { /* keep defaults */ }
     connectWebSocket();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'goal' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'goal' }, window.location.origin);
     }
   });
 })();

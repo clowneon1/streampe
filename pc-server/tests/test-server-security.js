@@ -138,6 +138,33 @@ function waitForClose(ws, timeoutMs = 5000) {
     });
     ok(sameOriginPost.status === 200 && sameOriginPost.data.ok, 'dashboard can save a setting (same-origin POST)');
 
+    console.log('Saved settings are kept, and custom JavaScript is stripped (U8)');
+    const readGoal = async () => (await request(local, port, { urlPath: '/api/settings' })).data.settings.widgets.goal;
+    const post = (urlPath, json) => request(local, port, { method: 'POST', urlPath, headers: { Origin: localOrigin }, json });
+    const viaSettings = await post('/api/settings', { widgets: { goal: { title: 'Saved via settings' } } });
+    ok(viaSettings.data.settings.widgets.goal.title === 'Saved via settings', 'POST /api/settings returns the saved value');
+    ok((await readGoal()).title === 'Saved via settings', 'a value saved with POST /api/settings is still there on the next read');
+    const viaConfig = await post('/api/config', { widgets: { goal: { title: 'Saved via config' } } });
+    ok(viaConfig.data.config.widgets.goal.title === 'Saved via config' && (await readGoal()).title === 'Saved via config',
+      'a value saved with POST /api/config is still there on the next read');
+    const goalBefore = await readGoal();
+    await post('/api/settings', {
+      widgets: { goal: { code: { ...goalBefore.code, customCSS: '.goal-card { color: red; }', customJS: 'alert(1)' } } }
+    });
+    const afterSave = (await request(local, port, { urlPath: '/api/settings' })).text;
+    ok(afterSave.includes('.goal-card { color: red; }'), 'custom CSS sent in a save is stored');
+    ok(!afterSave.includes('customJS') && !afterSave.includes('alert(1)'), 'custom JavaScript sent in the same save is not stored');
+    const profileCopy = (await request(local, port, { urlPath: '/api/profiles' })).data;
+    ok(profileCopy.profilesMap[profileCopy.activeProfile].widgets.goal.title === 'Saved via config', 'the active profile holds the same saved settings');
+
+    console.log('Pages cannot be framed by another site (U1)');
+    for (const urlPath of ['/config', '/overlay/alerts', '/overlay/goal', '/js/overlay.js', '/api/settings']) {
+      const res = await request(local, port, { urlPath });
+      ok(res.headers['x-frame-options'] === 'SAMEORIGIN'
+        && /frame-ancestors 'self'/.test(res.headers['content-security-policy'] || '')
+        && res.headers['x-content-type-options'] === 'nosniff', `${urlPath} is sent with anti-framing headers`);
+    }
+
     console.log('Cross-site requests are blocked (N3)');
     const evil = { Origin: 'https://evil.example.com' };
     ok((await request(local, port, { method: 'POST', urlPath: '/api/system/minimize-on-close', headers: evil, json: { enabled: false } })).status === 403, 'cross-site POST is refused');

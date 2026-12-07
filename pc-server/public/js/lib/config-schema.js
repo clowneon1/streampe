@@ -22,21 +22,19 @@
   <div class="alert-subtitle">{{subtitle}}</div>
   {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
 </div>`,
-      customCSS: `/* StreamPe Alert Box */
+      customCSS: `/* StreamPe Alert: transparent, text only */
 .alert-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  background: rgba(19, 19, 21, calc(var(--bg-opacity, 85) / 100));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: var(--border-width, 4px) solid var(--accent-color, #9146ff);
-  border-radius: var(--border-radius, 8px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   padding: var(--padding, 20px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(145, 70, 255, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   font-family: 'Inter', -apple-system, sans-serif;
+  /* Dark outline keeps text readable over any scene */
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.6);
 }
 
 /* Media Positioning */
@@ -46,20 +44,19 @@
 .alert-box.media-pos-bottom { flex-direction: column-reverse; }
 
 /* Media Elements */
-.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; border-radius: 6px; }
+.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
 
 /* Typography */
 .alert-title { font-size: 1.1em; font-weight: 800; margin-bottom: 4px; color: var(--text-color, #ffffff); letter-spacing: -0.01em; }
 .alert-subtitle { font-size: 0.75em; color: var(--accent-color, #d5baff); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-.alert-message { font-size: 0.85em; margin-top: 10px; color: rgba(255, 255, 255, 0.85); font-style: italic; background: rgba(255, 255, 255, 0.05); padding: 6px 12px; border-radius: 4px; }
+.alert-message { font-size: 0.85em; margin-top: 8px; color: rgba(255, 255, 255, 0.92); font-style: italic; }
 
 /* Animations */
 @keyframes slideUpIn {
   0% { opacity: 0; transform: translateY(60px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`,
-      customJS: `console.log('[Alert]', notifData.sender, notifData.amount);`
+.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`
     },
     goal: {
       customHTML: `<div class="goal-card">
@@ -111,8 +108,7 @@
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 14px; font-size: 13px; font-weight: 700; color: #ffffff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); pointer-events: none;
-}`,
-      customJS: `console.log('[Goal Sync]');`
+}`
     },
     leaderboard: {
       customHTML: `<div class="lb-card">
@@ -158,8 +154,7 @@
 .lb-row.rank-3 { background: rgba(145, 70, 255, 0.06); border-color: rgba(145, 70, 255, 0.35); }
 .rank-3 .lb-badge { background: rgba(145, 70, 255, 0.2); color: #c499ff; border: 1px solid rgba(145, 70, 255, 0.5); }
 .rank-3 .lb-amount { color: #c499ff; font-weight: 750; }
-.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Leaderboard Sync]');`
+.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     recent: {
       customHTML: `<div class="lb-card">
@@ -193,8 +188,7 @@
 }
 .lb-row:hover { border-color: rgba(145, 70, 255, 0.4); box-shadow: 0 0 12px rgba(145, 70, 255, 0.18); }
 .lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Recent Sync]');`
+.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     list: {
       customHTML: `<div class="lb-card">
@@ -226,8 +220,7 @@
   transition: all 0.2s ease;
 }
 .lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[List Sync]');`
+.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     cycling: {
       customHTML: `<div class="cycling-card effect-in-{{transitionIn}}">
@@ -248,8 +241,7 @@
   font-family: 'Inter', -apple-system, sans-serif;
 }
 .cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, #d5baff); font-weight: 800; letter-spacing: 0.05em; }
-.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`,
-      customJS: `console.log('[Cycling Widget Sync]');`
+.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`
     }
   };
 
@@ -436,7 +428,7 @@
     },
     animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
     layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-    code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+    code: { enableCustomCode: false, customHTML: '', customCSS: '' }
   };
 
   const WIDGET_DEFAULTS = {
@@ -450,12 +442,13 @@
         color: '#ffffff', textAlign: 'center', textTransform: 'none', letterSpacing: 0, letterSpacingUnit: 'px', lineHeight: 1.3
       },
       style: {
-        backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 4, padding: 20
+        // Transparent, no side accent: text sits directly on the stream.
+        backgroundColor: '#131315', backgroundOpacity: 0,
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     goal: {
       enabled: true,
@@ -480,7 +473,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 600 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     leaderboard: {
       enabled: true,
@@ -502,7 +495,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     recent: {
       enabled: true,
@@ -524,7 +517,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     cycling: {
       enabled: true,
@@ -552,7 +545,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 350 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     }
   };
 
@@ -669,14 +662,15 @@
 
   // Stored code defaults to the baseline source code so that enabling it
   // results in a functional widget immediately, but allows saving empty code.
+  // Only HTML and CSS are kept: custom JavaScript was removed in v2.5, and a
+  // customJS value in older settings is dropped here on load and on save.
   function normalizeCode(raw, kind) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const defaults = DEFAULT_CODE[kind] || DEFAULT_CODE.alert;
     return {
       enableCustomCode: bool(src.enableCustomCode, false),
       customHTML: typeof src.customHTML === 'string' ? src.customHTML : defaults.customHTML,
-      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS,
-      customJS: typeof src.customJS === 'string' ? src.customJS : defaults.customJS
+      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS
     };
   }
 
@@ -934,7 +928,7 @@
         style: { backgroundOpacity: 0, borderWidth: 0, padding: 0 },
         image: { imageUrl: '', gifUrl: '', size: 0 },
         sound: { soundUrl: '', soundVolume: 0 },
-        code: { enableCustomCode: true, customHTML: '', customCSS: '', customJS: '' }
+        code: { enableCustomCode: true, customHTML: '', customCSS: '' }
       });
       const topSupporters = this.createListConfig('top-supporters', { id: 'top-supporters', name: 'Top Supporters', isDefault: true, isBuiltin: true });
       const recentDonations = this.createListConfig('recent-donations', { id: 'recent-donations', name: 'Recent Donations', isDefault: true, isBuiltin: true });

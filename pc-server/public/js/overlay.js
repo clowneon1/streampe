@@ -299,11 +299,12 @@
         mediaHtml,
         title: titleText,
         subtitle: subtitleText
-      });
+      }, { rawHtmlKeys: ['mediaHtml', 'title', 'subtitle'] });
       alertBoxNode = container.firstElementChild || container;
     } else {
       const alertBox = document.createElement('div');
-      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}`;
+      const isBare = Number((resolved.style || {}).backgroundOpacity) === 0;
+      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}${isBare ? ' alert-box--bare' : ''}`;
       const messageHtml = notifData.message ? `<div class="alert-message">${TemplateEngine.escapeHtml(notifData.message)}</div>` : '';
       alertBox.innerHTML = `
         ${mediaHtml}
@@ -317,13 +318,6 @@
       alertBoxNode = alertBox;
     }
 
-    if (isCodeEnabled && code.customJS && code.customJS.trim()) {
-      try {
-        new Function('notifData', 'alertBox', 'settings', code.customJS)(notifData, alertBoxNode, resolved);
-      } catch (e) {
-        console.warn('[Overlay] Custom JS execution error:', e.message);
-      }
-    }
 
     // 1. Play alert chime sound
     if (resolved.sound && resolved.sound.soundUrl) {
@@ -428,6 +422,7 @@
 
   // ── PostMessage listener (preview iframe) ──────────────────
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data) return;
     if (data.type === 'SETTINGS_UPDATED') {
@@ -451,7 +446,7 @@
     applySettings(await StorageHelper.loadServer());
     connectWebSocket();
     if (isIframePreview) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, window.location.origin);
     }
   });
 

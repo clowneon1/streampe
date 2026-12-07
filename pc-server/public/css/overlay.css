@@ -71,6 +71,30 @@ body {
   pointer-events: auto;
 }
 
+/* Transparent alert (background opacity 0): no card at all, so drop the
+   shadow and blur and outline the text instead. */
+.alert-box.alert-box--bare {
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.6);
+}
+
+.alert-box.alert-box--bare .alert-media {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+.alert-box.alert-box--bare .alert-subtitle {
+  font-weight: 700;
+}
+
+.alert-box.alert-box--bare .alert-message {
+  margin-top: 8px;
+  font-size: calc(var(--font-size) * 0.7);
+  font-style: italic;
+  word-wrap: break-word;
+}
+
 /* Media positioning variations */
 .alert-box.media-pos-top {
   flex-direction: column;

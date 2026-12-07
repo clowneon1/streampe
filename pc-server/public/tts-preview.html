@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="/js/lib/handlebars.min.js"></script>
   <script src="/js/template-engine.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@1.88.0/dist/umd/lucide.min.js" integrity="sha384-o6FXhuZPtHyHq8dTDlMKcfaSO4T+4d3NeX02xDZNTUExIiFJyVhcp0IPJDY7WpIz" crossorigin="anonymous"></script>
   <style>
     :root {
       /* ── StreamPe Core Design System Tokens (from config.css / DESIGN.md) ── */
@@ -1428,37 +1428,39 @@
       if (filtered.length === 0) {
         voiceCardRoster.innerHTML = `
           <div style="padding: 24px 10px; text-align: center; color: var(--text-dim); font-size: 11.5px;">
-            No voices found matching "${state.searchQuery}"
+            No voices found matching "${TemplateEngine.escapeHtml(state.searchQuery)}"
           </div>
         `;
         return;
       }
 
+      // A value placed inside an inline onclick="..." handler: a JSON string, HTML-escaped.
+      const jsArg = (value) => TemplateEngine.escapeHtml(JSON.stringify(String(value)));
       let html = '';
       filtered.forEach(v => {
         const isSelected = v.id === currentId || v.name === currentId || v.shortName === currentId;
         const iconName = v.icon || (v.gender === 'Male' ? 'mic' : 'user');
-        const genderBadge = v.gender ? `<span class="tag-gender">${v.gender}</span>` : '';
+        const genderBadge = v.gender ? `<span class="tag-gender">${TemplateEngine.escapeHtml(v.gender)}</span>` : '';
         const displayAccent = v.accent || v.friendlyLocale || v.locale || '';
-        const accentBadge = displayAccent ? `<span class="tag-accent" title="${displayAccent}">${displayAccent}</span>` : '';
+        const accentBadge = displayAccent ? `<span class="tag-accent" title="${TemplateEngine.escapeHtml(displayAccent)}">${TemplateEngine.escapeHtml(displayAccent)}</span>` : '';
 
         html += `
-          <div class="voice-card ${isSelected ? 'active' : ''}" data-id="${v.id}" onclick="selectVoice('${v.id}')">
+          <div class="voice-card ${isSelected ? 'active' : ''}" data-id="${TemplateEngine.escapeHtml(v.id)}" onclick="selectVoice(${jsArg(v.id)})">
             <div class="voice-card-left">
               <div class="voice-avatar">
-                <i data-lucide="${iconName}" style="width: 15px; height: 15px;"></i>
+                <i data-lucide="${TemplateEngine.escapeHtml(iconName)}" style="width: 15px; height: 15px;"></i>
               </div>
               <div class="voice-meta">
                 <div class="voice-name-row">
-                  <span class="voice-name" title="${v.name}">${v.shortName || v.name}</span>
+                  <span class="voice-name" title="${TemplateEngine.escapeHtml(v.name)}">${TemplateEngine.escapeHtml(v.shortName || v.name)}</span>
                   ${accentBadge}
                   ${genderBadge}
                 </div>
-                <div class="voice-desc" title="${v.persona || v.name}">${v.persona || v.name}</div>
+                <div class="voice-desc" title="${TemplateEngine.escapeHtml(v.persona || v.name)}">${TemplateEngine.escapeHtml(v.persona || v.name)}</div>
               </div>
             </div>
             <div class="voice-card-right">
-              <button class="btn-sample" type="button" onclick="sampleVoice(event, '${v.id}')" title="Preview Voice Sample">
+              <button class="btn-sample" type="button" onclick="sampleVoice(event, ${jsArg(v.id)})" title="Preview Voice Sample">
                 <i data-lucide="play" style="width: 11px; height: 11px; fill: currentColor;"></i>
                 <span>Sample</span>
               </button>
@@ -1898,7 +1900,7 @@
       lucide.createIcons();
 
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'APPLY_TTS_SETTINGS', settings: payload }, '*');
+        window.parent.postMessage({ type: 'APPLY_TTS_SETTINGS', settings: payload }, window.location.origin);
       }
 
       setTimeout(() => {
@@ -1909,6 +1911,7 @@
 
     // Receive initial settings from parent window
     window.addEventListener('message', (e) => {
+      if (e.origin !== window.location.origin) return;
       if (!e.data || e.data.type !== 'INIT_TTS_PREVIEW') return;
       const tts = e.data.tts || {};
       state.cachedLastEvent = e.data.lastEvent || null;
