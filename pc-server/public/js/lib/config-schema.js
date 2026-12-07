@@ -22,21 +22,19 @@
   <div class="alert-subtitle">{{subtitle}}</div>
   {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
 </div>`,
-      customCSS: `/* StreamPe Alert Box */
+      customCSS: `/* StreamPe Alert: transparent, text only */
 .alert-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  background: rgba(19, 19, 21, calc(var(--bg-opacity, 85) / 100));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: var(--border-width, 4px) solid var(--accent-color, #9146ff);
-  border-radius: var(--border-radius, 8px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   padding: var(--padding, 20px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(145, 70, 255, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   font-family: 'Inter', -apple-system, sans-serif;
+  /* Dark outline keeps text readable over any scene */
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.6);
 }
 
 /* Media Positioning */
@@ -46,12 +44,12 @@
 .alert-box.media-pos-bottom { flex-direction: column-reverse; }
 
 /* Media Elements */
-.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; border-radius: 6px; }
+.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
 
 /* Typography */
 .alert-title { font-size: 1.1em; font-weight: 800; margin-bottom: 4px; color: var(--text-color, #ffffff); letter-spacing: -0.01em; }
 .alert-subtitle { font-size: 0.75em; color: var(--accent-color, #d5baff); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-.alert-message { font-size: 0.85em; margin-top: 10px; color: rgba(255, 255, 255, 0.85); font-style: italic; background: rgba(255, 255, 255, 0.05); padding: 6px 12px; border-radius: 4px; }
+.alert-message { font-size: 0.85em; margin-top: 8px; color: rgba(255, 255, 255, 0.92); font-style: italic; }
 
 /* Animations */
 @keyframes slideUpIn {
@@ -444,8 +442,9 @@
         color: '#ffffff', textAlign: 'center', textTransform: 'none', letterSpacing: 0, letterSpacingUnit: 'px', lineHeight: 1.3
       },
       style: {
-        backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 4, padding: 20
+        // Transparent, no side accent: text sits directly on the stream.
+        backgroundColor: '#131315', backgroundOpacity: 0,
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },

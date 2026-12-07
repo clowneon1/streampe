@@ -20,6 +20,7 @@ const tests = [
   { name: 'Optional Dashboard Password Tests', file: 'tests/test-admin-auth.js' },
   { name: 'Real Server Security Integration Tests', file: 'tests/test-server-security.js' },
   { name: 'UI & Overlay Hardening (XSS, Messaging, CDN) Tests', file: 'tests/test-ui-hardening.js' },
+  { name: 'Default Alert Template (Transparent, No Accent) Tests', file: 'tests/test-default-alert-template.js' },
   { name: 'UI DOM Contract & Element ID Integrity Tests', file: 'tests/test-ui-dom-contract.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
   { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' }

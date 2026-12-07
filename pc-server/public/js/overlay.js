@@ -303,7 +303,8 @@
       alertBoxNode = container.firstElementChild || container;
     } else {
       const alertBox = document.createElement('div');
-      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}`;
+      const isBare = Number((resolved.style || {}).backgroundOpacity) === 0;
+      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}${isBare ? ' alert-box--bare' : ''}`;
       const messageHtml = notifData.message ? `<div class="alert-message">${TemplateEngine.escapeHtml(notifData.message)}</div>` : '';
       alertBox.innerHTML = `
         ${mediaHtml}
