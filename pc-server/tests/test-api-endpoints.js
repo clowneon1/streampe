@@ -136,7 +136,6 @@ app.get('/health', (req, res) => {
     version: APP_VERSION,
     hostname: os.hostname(),
     port: 2907,
-    sessionToken: 'test_token_123',
     primaryIp: '192.168.1.10',
     wsPath: '/android',
     androidClients: 1,
@@ -270,12 +269,12 @@ async function runTests() {
   try {
     // ── Test 1: GET /health returns unified metadata ──
     console.log('\n--- Test 1: GET /health Response Verification ---');
-    await it('GET /health returns version, sessionToken, and socket counts', async () => {
+    await it('GET /health returns version and socket counts', async () => {
       const res = await request(serverUrl, '/health');
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.data.status, 'ok');
       assert.strictEqual(res.data.version, APP_VERSION);
-      assert.strictEqual(res.data.sessionToken, 'test_token_123');
+      assert.strictEqual(res.data.sessionToken, undefined);
       assert.strictEqual(res.data.androidClients, 1);
       assert.strictEqual(res.data.obsClients, 2);
     });

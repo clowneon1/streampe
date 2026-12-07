@@ -15,6 +15,7 @@ const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
 const storageSafety = require('./storage-safety');
+const coreSafety = require('./core-safety');
 const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
@@ -164,7 +165,13 @@ function getSecMsGec() {
   return crypto.createHash('sha256').update(str, 'ascii').digest('hex').toUpperCase();
 }
 
-async function synthesizeEdgeSpeech(text, voice = DEFAULT_TTS_VOICE, rate = 1.0, pitch = 0) {
+const ttsLimiter = coreSafety.createLimiter(coreSafety.TTS_LIMITS.maxConcurrent);
+
+async function synthesizeEdgeSpeech(text, rawVoice = DEFAULT_TTS_VOICE, rawRate = 1.0, rawPitch = 0) {
+  // Everything placed in the speech markup is validated or numeric.
+  const voice = coreSafety.cleanTtsVoice(rawVoice, DEFAULT_TTS_VOICE);
+  const rate = coreSafety.clampNumber(rawRate, coreSafety.TTS_LIMITS.minRate, coreSafety.TTS_LIMITS.maxRate, 1);
+  const pitch = Math.round(coreSafety.clampNumber(rawPitch, -coreSafety.TTS_LIMITS.maxPitch, coreSafety.TTS_LIMITS.maxPitch, 0));
   return new Promise((resolve, reject) => {
     const WebSocketClient = require('ws');
     const secMsGec = getSecMsGec();
@@ -215,7 +222,7 @@ async function synthesizeEdgeSpeech(text, voice = DEFAULT_TTS_VOICE, rate = 1.0,
           const buf = Buffer.concat(chunks);
           resolve(buf);
         }
-      } else {
+      } else if (data.length >= 2) {
         const headerLen = data.readUInt16BE(0);
         if (data.length > headerLen + 2) {
           chunks.push(data.subarray(headerLen + 2));
@@ -365,7 +372,7 @@ app.post('/api/system/open-speech-settings', (req, res) => {
 app.get('/api/tts/edge', async (req, res) => {
   const startTime = Date.now();
   const text = (req.query.text || '').trim();
-  const voice = req.query.voice || DEFAULT_TTS_VOICE;
+  const voice = coreSafety.cleanTtsVoice(req.query.voice, DEFAULT_TTS_VOICE);
   const rate = parseFloat(req.query.rate) || 1.0;
   const pitch = parseInt(req.query.pitch, 10) || 0;
 
@@ -373,6 +380,9 @@ app.get('/api/tts/edge', async (req, res) => {
     console.warn('[TTS:Server] Request rejected: missing text parameter');
     return res.status(400).send('Missing text query param');
   }
+
+  const release = ttsLimiter.tryStart();
+  if (!release) return res.status(429).json({ error: 'Too many speech requests at once. Try again in a moment.' });
 
   console.log(`[TTS:Server] Synthesizing speech (voice="${voice}", rate=${rate}, pitch=${pitch}): "${text.slice(0, 60)}${text.length > 60 ? '...' : ''}"`);
 
@@ -391,6 +401,8 @@ app.get('/api/tts/edge', async (req, res) => {
     const elapsed = Date.now() - startTime;
     console.error(`[TTS:Server] Synthesis failed after ${elapsed}ms:`, err.message);
     res.status(500).json({ error: err.message });
+  } finally {
+    release();
   }
 });
 
@@ -736,7 +748,7 @@ function getPrimaryIp() {
 function autoSyncWindowsStartupPath() {
   if (process.platform !== 'win32') return;
 
-  exec('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe"', (err, stdout) => {
+  child_process.execFile('reg', coreSafety.startupRegistryQueryArgs('StreamPe'), (err, stdout) => {
     if (err || !stdout) return; // Not enabled in startup, no action needed
 
     const currentExe = getMainAppExePath();
@@ -751,8 +763,7 @@ function autoSyncWindowsStartupPath() {
 
         if (currentResolved.toLowerCase() !== regResolved.toLowerCase() || !fs.existsSync(regResolved)) {
           log.info('Startup', `Auto-syncing startup registration: updating path from "${rawReg}" -> "${currentResolved}"`);
-          const cmd = `reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe" /t REG_SZ /d "\"${currentResolved}\"" /f`;
-          exec(cmd, (regErr) => {
+          child_process.execFile('reg', coreSafety.startupRegistryAddArgs(currentResolved), (regErr) => {
             if (!regErr) {
               log.info('Startup', `Successfully auto-re-registered Windows Startup to active portable binary: "${currentResolved}"`);
             }
@@ -768,7 +779,7 @@ function autoSyncWindowsStartupPath() {
 function isWindowsStartupEnabled(callback) {
   if (process.platform !== 'win32') return callback(false);
 
-  exec('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"', (err, stdout) => {
+  child_process.execFile('reg', coreSafety.startupRegistryQueryArgs(), (err, stdout) => {
     let hasStreamPe = !err && stdout && stdout.includes('StreamPe');
 
     // Clean up legacy registry keys silently without forcing startup enabled
@@ -848,8 +859,7 @@ function setWindowsStartup(enable, callback) {
       }
 
       log.info('Startup', `Setting Windows Startup registry entry to StreamPe app: "${exePath}"`);
-      const cmd = `reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe" /t REG_SZ /d "\"${exePath}\"" /f`;
-      exec(cmd, (err) => {
+      child_process.execFile('reg', coreSafety.startupRegistryAddArgs(exePath), (err) => {
         if (callback) callback(!err, err ? err.message : null);
       });
       return;
@@ -872,7 +882,7 @@ function ensureWindowsFirewallRule(callback) {
     if (callback) callback(false, 'Not Windows');
     return;
   }
-  const targetPort = activeServerPort || DEFAULT_PORT || 2907;
+  const targetPort = parseInt(activeServerPort || DEFAULT_PORT || 2907, 10) || 2907;
   exec('netsh advfirewall firewall show rule name="StreamPe Server"', (err, stdout) => {
     if (err || !stdout || stdout.includes('No rules match') || stdout.includes('No rules found')) {
       const psCmd = `powershell -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\\\"StreamPe Server\\\" protocol=TCP dir=in localport=${targetPort} action=allow' -Verb RunAs -WindowStyle Hidden"`;
@@ -1090,7 +1100,7 @@ function parsePayment(notification) {
   // Strict Positive Whitelist Fallback:
   // Non-matching notifications from payment apps are logged as promotional and ignored
   if (matchedAppConfig) {
-    log.info('PARSE', `🟡 Ignored (${matchedAppConfig.appName} non-payment / promotional alert) => Title: "${title}", Text: "${text}"`);
+    log.info('PARSE', `🟡 ${coreSafety.describeIgnoredNotification(matchedAppConfig.appName, title, text)}`);
   }
 
   return null;
@@ -2036,24 +2046,6 @@ app.get('/api/donations/query', (req, res) => {
   });
 });
 
-app.get('/api/tts/google', (req, res) => {
-  const text = (req.query.text || '').trim();
-  const lang = req.query.lang || 'hi';
-  if (!text) return res.status(400).send('Missing text');
-  try {
-    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
-    const https = require('https');
-    https.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } }, (upstream) => {
-      res.setHeader('Content-Type', 'audio/mpeg');
-      upstream.pipe(res);
-    }).on('error', (err) => {
-      res.status(500).send(err.message);
-    });
-  } catch (e) {
-    res.status(500).send(e.message);
-  }
-});
-
 app.get('/api/donations', (req, res) => {
   const profile = req.query.profile || profilesStore.activeProfile;
   const rawTransactions = loadDonations(profile);
@@ -2829,15 +2821,6 @@ app.post('/api/system/paths', (req, res) => {
   }
 });
 
-app.post('/api/system/restart', (req, res) => {
-  log.info('System', 'Server restart requested via dashboard UI...');
-  res.json({ ok: true, message: 'Server is restarting...' });
-  stopMdnsDiscovery();
-  setTimeout(() => {
-    process.exit(0);
-  }, 500);
-});
-
 app.get('/api/logs/dates', (req, res) => {
   const dates = getAvailableLogDates();
   res.json({ ok: true, dates, today: getTodayDateStr() });
@@ -2918,11 +2901,11 @@ server.getMinimizeOnClose = () => systemConfig.minimizeOnClose;
 server.getStartMinimized = () => systemConfig.startMinimized;
 
 process.on('uncaughtException', (err) => {
-  console.error('[Node UncaughtException]', err);
+  log.error('Process', `Unexpected error: ${(err && err.stack) || err}`);
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[Node UnhandledRejection]', reason);
+  log.error('Process', `Unhandled promise rejection: ${(reason && reason.stack) || reason}`);
 });
 
 
@@ -2997,7 +2980,7 @@ app.post('/api/system/pick-folder', (req, res) => {
 
   // Write to a temp .ps1 — avoids all shell-escaping headaches
   const os = require('os');
-  const tmpScript = path.join(os.tmpdir(), 'pa-obs-pick-folder.ps1');
+  const tmpScript = path.join(os.tmpdir(), `streampe-pick-folder-${crypto.randomBytes(8).toString('hex')}.ps1`);
 
   // Uses IFileOpenDialog (modern Windows Explorer UI) via C# COM interop.
   // FOS_PICKFOLDERS (0x20) | FOS_FORCEFILESYSTEM (0x40) = 0x60
@@ -3059,7 +3042,7 @@ public class FolderPicker {
 
   try {
     fs.writeFileSync(tmpScript, psScript, 'utf8');
-    exec(`powershell -NoProfile -ExecutionPolicy Bypass -STA -File "${tmpScript}"`, { timeout: 60000 }, (err, stdout) => {
+    child_process.execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', tmpScript], { timeout: 60000 }, (err, stdout) => {
       try { fs.unlinkSync(tmpScript); } catch (_) { }
       if (err) return res.status(500).json({ ok: false, error: err.message });
       res.json({ ok: true, path: stdout.trim() });
@@ -3073,37 +3056,6 @@ let isServerListening = true;
 
 app.get('/api/system/server-status', (req, res) => {
   res.json({ ok: true, running: isServerListening });
-});
-
-app.post('/api/system/server-stop', (req, res) => {
-  if (isServerListening) {
-    try {
-      server.close(() => {
-        isServerListening = false;
-        log.info('Server', 'Server listener stopped by user control');
-      });
-      isServerListening = false;
-    } catch (e) {
-      log.error('Server', 'Error stopping server: ' + e.message);
-    }
-  }
-  res.json({ ok: true, running: false });
-});
-
-app.post('/api/system/server-start', (req, res) => {
-  if (!isServerListening) {
-    const PORT_NUM = process.env.PORT || 2907;
-    try {
-      server.listen(PORT_NUM, '0.0.0.0', () => {
-        isServerListening = true;
-        log.info('Server', 'Server listener started on port ' + PORT_NUM);
-      });
-      isServerListening = true;
-    } catch (e) {
-      log.error('Server', 'Error starting server: ' + e.message);
-    }
-  }
-  res.json({ ok: true, running: true });
 });
 
 app.post('/api/system/firewall', (req, res) => {
@@ -3178,10 +3130,10 @@ app.get('/api/logs/live', (req, res) => {
     if (!fs.existsSync(filePath)) {
       return res.json({ ok: true, date: targetDate, availableDates, totalLines: 0, lines: [] });
     }
-    const content = fs.readFileSync(filePath, 'utf8');
-    const allLines = content.split('\n').filter(Boolean);
+    const tail = coreSafety.readFileTail(filePath);
+    const allLines = tail.text.split('\n').filter(Boolean);
     const recent = allLines.slice(-300);
-    res.json({ ok: true, date: targetDate, availableDates, totalLines: allLines.length, lines: recent });
+    res.json({ ok: true, date: targetDate, availableDates, totalLines: allLines.length, truncated: tail.truncated, lines: recent });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -3301,7 +3253,7 @@ wss.on('connection', (ws, req) => {
 
         const parsed = parsePayment(notification);
         if (!parsed && notification.source !== 'tester' && !notification.sender) {
-          log.debug('PaymentParser', `Ignored non-payment or unparseable notification from ${appName}: "${title || text}"`);
+          log.debug('PaymentParser', coreSafety.describeIgnoredNotification(appName, title, text));
           return;
         }
 
@@ -3410,7 +3362,6 @@ app.get('/health', (req, res) => {
     version: APP_VERSION,
     hostname: os.hostname(),
     port: activeServerPort || PREFERRED_PORT,
-    sessionToken: SESSION_TOKEN,
     primaryIp: getPrimaryIp(),
     wsPath: '/android',
     androidClients: getActiveWsCount(androidClients),

@@ -193,10 +193,18 @@ try {
   console.warn('Zip creation warning:', e.message);
 }
 
-// Mirror portable zip to root dist/ and artifacts/
+// Mirror portable zip to root dist/ and artifacts/, each with a SHA256SUMS file
+// so a download can be checked against the published hash.
 if (fs.existsSync(zipDst)) {
-  try { fs.copyFileSync(zipDst, path.join(rootDist, zipDstName)); } catch (_) { }
-  try { fs.copyFileSync(zipDst, path.join(artifactsDir, zipDstName)); } catch (_) { }
+  const sha256 = require('crypto').createHash('sha256').update(fs.readFileSync(zipDst)).digest('hex');
+  const sumsLine = `${sha256}  ${zipDstName}\n`;
+  for (const dir of [pcServerDist, rootDist, artifactsDir]) {
+    try {
+      if (dir !== pcServerDist) fs.copyFileSync(zipDst, path.join(dir, zipDstName));
+      fs.writeFileSync(path.join(dir, 'SHA256SUMS'), sumsLine, 'utf8');
+    } catch (_) { }
+  }
+  console.log(` 🔒 SHA-256: ${sha256}`);
 }
 
 // Print Summary

@@ -39,13 +39,58 @@ This document tracks security findings by section as audits are completed.
 ---
 
 ### App/Core
-*Status: Pending audit*
+*Status: Audited and fixed 2026-12-07, branch `audit/app-core`*
 
-| Severity | Issue | Location | Phase 0? | Status |
-|----------|-------|----------|----------|--------|
-| - | - | - | - | Awaiting audit |
+Scope: update checker (`update-manager.js`), desktop shell (`src-tauri/`), speech synthesis routes, logging, the Windows commands the server runs (startup registry, firewall, folder picker), process-level error handling and the build scripts.
 
-**Critical Issues Found:** 0
+| ID | Severity | Issue | Location | Phase 0? | Status |
+|----|----------|-------|----------|----------|--------|
+| A1 | 🟡 MEDIUM | `POST /api/system/restart`, `/server-stop` and `/server-start` are open to any LAN device and used by no page. Restart exits the server; the desktop shell then quits the whole app, so one request stops StreamPe mid-stream | `server.js` | NO | ✅ Fixed |
+| A2 | 🟡 MEDIUM | Edge speech route puts the `voice` query value into the SSML unescaped, with no limits on rate or pitch. The route is public even with a dashboard password, and every call opens a connection to Microsoft with no limit on how many run at once | `server.js` `synthesizeEdgeSpeech`, `/api/tts/edge` | NO | ✅ Fixed |
+| A3 | 🟡 MEDIUM | Notifications that are not payments are logged with their full title and text. Logs are kept 7 days and are readable at `/api/logs` from the LAN | `server.js` `parsePayment`, `/android` socket | NO | ✅ Fixed |
+| A4 | 🟢 LOW | The desktop shell grants pages permissions nothing uses (run programs, open URLs, read and write the clipboard, autostart) and exposes the global Tauri API | `src-tauri/capabilities/default.json`, `tauri.conf.json` | NO | ✅ Fixed |
+| A5 | 🟢 LOW | The "session token" is built from the clock and process id, sent in the window URL, saved to disk and returned by `/health` to any LAN device. Nothing checks it | `server.js` `/health`, `lib.rs` | NO | 🟡 Partly fixed |
+| A6 | 🟢 LOW | Update check follows a redirect to any address with no size or time limit; a non-https redirect throws inside the callback and the request never ends. `?force=true` lets any LAN device use up GitHub's hourly limit. Download links from the response are not checked | `update-manager.js` | NO | ✅ Fixed |
+| A7 | 🟢 LOW | If the server's startup line is not seen within 3 seconds, the shell shows whatever answers on port 2907. A missing or crashed server closes the app with no message | `src-tauri/src/lib.rs` | NO | ✅ Fixed |
+| A8 | 🟢 LOW | Uncaught errors and rejected promises go only to the console, which is hidden in release builds | `server.js` | NO | ✅ Fixed |
+| A9 | 🟢 LOW | Registry and folder-picker commands are built as shell strings from file paths (a path containing `%` is expanded by the shell). The folder-picker script uses a fixed temp file name | `server.js` startup and `/api/system/pick-folder` | NO | ✅ Fixed |
+| A10 | 🟢 LOW | `/api/tts/google` is defined twice; the second copy is unreachable and has no length limit | `server.js` | NO | ✅ Fixed |
+| A11 | 🟢 LOW (build) | `download-bun.ps1` fetches the latest Bun with no pinned version or hash check; Bun compiles the server that ships to users. The release zip has no published checksum | `scripts/download-bun.ps1`, `scripts/package-release.js` | NO | ✅ Fixed |
+| A12 | 🟢 LOW | The live log view reads the whole day's log file on every poll. The daily file has no size cap and debug logging is always on | `server.js` `/api/logs/live` | NO | 🟡 Partly fixed |
+
+**Critical Issues Found:** 0 &nbsp; **High:** 0 &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 9 (7 fixed, 2 partly fixed)
+
+#### How each was established
+All twelve come from reading the code. None was exploited or reproduced before fixing.
+
+#### Checked and found fine
+- The updater never downloads or runs anything; it only shows links for the user to open.
+- No page uses the Tauri API, and the capability file has no `remote` entry, so pages served from `http://127.0.0.1` had no desktop access even before A4 (reading of Tauri 2's rules, not tested).
+- The tray's "copy IP" toast is built only from the local IP and port.
+- The log viewer escapes every line before display.
+- Remaining shell-string commands in `server.js` are constant text plus, in one case, a port number that is now forced to an integer.
+
+#### What changed
+New module `core-safety.js` holds the server-side helpers.
+
+| ID | Change |
+|----|--------|
+| A1 | The three routes are removed. `GET /api/system/server-status` stays. |
+| A2 | The voice must look like `en-IN-NeerjaNeural` (letters, digits and dashes, 3 to 5 parts) or the default voice is used. Rate is clamped to 0.5–2 and pitch to ±50 Hz. At most 4 syntheses run at once; further requests get 429. A short binary frame from the speech service is ignored instead of throwing. |
+| A3 | An ignored notification is logged as app name and character count only. |
+| A4 | Pages hold only `core:default`. `withGlobalTauri` is off and the unused `plugins.shell.open` setting is removed. Tray, clipboard, notifications and the sidecar are driven from Rust and need no page permission. |
+| A5 | `/health` no longer returns the token. The token is still generated, passed in the window URL and saved to `active-instance.json`, and still protects nothing. |
+| A6 | Requests and redirects go only to `api.github.com` / `github.com` over https, with at most 2 redirects, a 10 s timeout and a 1 MB limit. Release and download links are passed on only if they are `https://github.com/…`. GitHub is contacted at most once a minute, forced or not. Pre-release numbers compare as numbers (`beta.10` > `beta.2`). |
+| A7 | The shell waits 15 seconds for the server's own startup line. Only then does it ask port 2907, and it accepts the answer only if `/health` identifies itself as StreamPe. A missing, unstartable or crashed server shows a notification before the app closes. |
+| A8 | Both handlers write to the log file with the stack trace. The process still keeps running, so an error does not end a stream. |
+| A9 | `reg query` / `reg add` and the folder picker run through `execFile` with argument lists. The picker script gets a random file name. |
+| A10 | The second route is deleted. |
+| A11 | Bun is pinned to 1.3.14 (the version in use) and checked against the SHA-256 published in that release's `SHASUMS256.txt`; a mismatch aborts. The release build writes a `SHA256SUMS` file next to the zip. |
+| A12 | The live view reads only the last 512 KB of the file. No size cap was added to the daily file: the logger would roll over to `.log.1`, which the viewer does not read. Debug logging is left on for support. |
+
+This also closes Networking N12 (duplicate speech route, `server-start` binding the wrong port).
+
+Verification: new `tests/test-core-safety.js` (39 assertions; the update checker is tested against a fake HTTPS call) and new checks in `tests/test-server-security.js` (91 → 96 assertions) against the real server for A1, A3 and A5. Full `npm test` passes (20 suites). `cargo check` passes for the shell changes. A dev run of the desktop app (`npm run app:dev`, with port 2907 already taken) confirmed: the server started on a fallback port and the shell followed its startup line there (A7), the window was created with the trimmed permissions (A4), killing the server closed the app with the "stopped unexpectedly" message (A7), and the startup registry entry was rewritten correctly through the new argument-list call (A9). Not verified: anything that needs eyes on the app (tray menu, "copy IP", the notification actually appearing, the window contents); the speech route against the live Microsoft service; the folder picker; the pinned Bun download script and the `SHA256SUMS` step, which only run in a release build.
 
 ---
 
@@ -65,7 +110,7 @@ This document tracks security findings by section as audits are completed.
 | N9 | 🟢 LOW | TTS endpoints are an open proxy to Microsoft/Google; `/api/tts/edge` has no text length cap | `server.js:340-387` | NO | Open |
 | N10 | 🟢 LOW | Information disclosure: `/health`, `/api/network-info`, `/api/system/paths`, UDP discovery reply expose hostname, IPs, filesystem paths. mDNS advertises `sessionRequired: 'true'` although nothing is required | `server.js:2731, 2824, 3285, 3316, 3430` | NO | Open |
 | N11 | 🟢 LOW | `/api/system/pick-folder` writes a fixed-name `.ps1` to the temp dir and runs it with `-ExecutionPolicy Bypass` (local race) | `server.js:2928-3005` | NO | Open |
-| N12 | 🟢 LOW | Dead/incorrect code: second `/api/tts/google` handler is shadowed; `/api/system/server-start` rebinds to `PORT`/2907 instead of the active fallback port | `server.js:1999, 3028` | NO | Open |
+| N12 | 🟢 LOW | Dead/incorrect code: second `/api/tts/google` handler is shadowed; `/api/system/server-start` rebinds to `PORT`/2907 instead of the active fallback port | `server.js:1999, 3028` | NO | ✅ Fixed (App/Core A1, A10) |
 
 **Critical Issues Found:** 2 &nbsp; **High:** 3 &nbsp; **Medium:** 3 &nbsp; **Low:** 4
 
@@ -239,9 +284,9 @@ Verification: `tests/test-storage-safety.js` (68 assertions, unit level, runs wi
 |----------|-------|
 | 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
 | 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI); 4 fixed (database) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database) |
-| 🟢 Low | 4 open (networking); 2 fixed, 2 open (UI); 4 fixed (database) |
-| **TOTAL** | **44** (see each section's status table for what remains open) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core) |
+| 🟢 Low | 1 fixed, 3 open (networking); 2 fixed, 2 open (UI); 4 fixed (database); 7 fixed, 2 partly fixed (app/core) |
+| **TOTAL** | **56** (see each section's status table for what remains open) |
 
 ---
 

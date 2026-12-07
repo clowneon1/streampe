@@ -286,6 +286,26 @@ function waitForClose(ws, timeoutMs = 5000) {
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/paths', json: { storageRootDir: os.tmpdir(), copyCurrentData: true } })).status === 403, 'LAN device cannot move the storage folder (D1)');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: paths.resolved.logsDir } })).status === 403, 'LAN device cannot open Explorer on the server PC');
 
+      console.log('App/Core: no remote kill switch, no token or private text handed out');
+      for (const route of ['restart', 'server-stop', 'server-start']) {
+        ok((await request(lan, port, { method: 'POST', urlPath: `/api/system/${route}`, json: {} })).status === 404
+          && (await request(local, port, { method: 'POST', urlPath: `/api/system/${route}`, json: {} })).status === 404, `/api/system/${route} no longer exists (A1)`);
+      }
+      ok((await request(local, port, { urlPath: '/health' })).status === 200, 'the server is still running after those requests');
+      const health = await request(lan, port, { urlPath: '/health' });
+      ok(health.data.app === 'StreamPe' && health.data.sessionToken === undefined, 'the health check does not return the session token (A5)');
+
+      await new Promise((resolve, reject) => {
+        const phone = new WebSocket(`ws://${local}:${port}/android`);
+        phone.on('error', reject);
+        phone.on('open', () => {
+          phone.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'Your OTP is 482913', text: 'Available balance SECRET-BALANCE-77' }));
+          setTimeout(() => { phone.close(); resolve(); }, 700);
+        });
+      });
+      const logText = JSON.stringify((await request(local, port, { urlPath: '/api/logs/live' })).data.lines);
+      ok(logText.includes('content not logged') && !/482913|SECRET-BALANCE-77/.test(logText), 'a non-payment notification is logged without its text (A3)');
+
       console.log('Password turned on');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'short' } })).status === 400, 'too-short password is refused');
       const setPw = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: PASSWORD } });
@@ -298,7 +318,6 @@ function waitForClose(ws, timeoutMs = 5000) {
       ok((await request(lan, port, { urlPath: '/api/donations/export-zip' })).status === 401, 'LAN device cannot download the ledger backup');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/donations/clear', json: {} })).status === 401, 'LAN device cannot clear the ledger');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/settings', json: {} })).status === 401, 'LAN device cannot change settings');
-      ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/restart', json: {} })).status === 401, 'LAN device cannot restart the server');
       const lanPage = await request(lan, port, { urlPath: '/config' });
       ok(lanPage.status === 302 && String(lanPage.headers.location).startsWith('/login'), 'LAN device is sent to the sign-in page');
       ok((await request(lan, port, { urlPath: '/login' })).status === 200, 'sign-in page loads');

@@ -1,18 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "identifier": "default",
-  "description": "Default capabilities for StreamPe",
+  "description": "Default capabilities for StreamPe. Pages need no desktop access: the tray, clipboard, notifications and the server sidecar are all driven from Rust.",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "shell:allow-open",
-    "shell:allow-execute",
-    "opener:allow-open-url",
-    "clipboard-manager:allow-write-text",
-    "clipboard-manager:allow-read-text",
-    "autostart:allow-enable",
-    "autostart:allow-disable",
-    "autostart:allow-is-enabled",
-    "notification:default"
+    "core:default"
   ]
 }
