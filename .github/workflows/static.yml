@@ -4,6 +4,17 @@ on:
   push:
     branches: ["release/v2", "feature/version-2", "main"]
   workflow_dispatch:
+    inputs:
+      deploy_branch:
+        description: 'Branch to deploy from'
+        required: true
+        default: 'main'
+        type: choice
+        options:
+          - main
+          - release-2.5
+          - release/v2
+          - feature/version-2
 
 permissions:
   contents: read
@@ -26,6 +37,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.deploy_branch || github.ref }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
