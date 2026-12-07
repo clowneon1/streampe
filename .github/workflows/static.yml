@@ -39,9 +39,10 @@ jobs:
     name: Awaiting Deployment Approval
     needs: check-merge
     if: |
-      needs.check-merge.outputs.is_merged == 'true' &&
-      (github.event.pull_request.base.ref == 'main' ||
-       startsWith(github.event.pull_request.base.ref, 'release'))
+      (github.event_name == 'workflow_dispatch') ||
+      (needs.check-merge.outputs.is_merged == 'true' &&
+       (github.event.pull_request.base.ref == 'main' ||
+        startsWith(github.event.pull_request.base.ref, 'release')))
     runs-on: ubuntu-latest
     environment:
       name: github-pages
