@@ -108,13 +108,54 @@ Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-
 ---
 
 ### UI/Overlays
-*Status: Pending audit*
+*Status: Audited and fixed 2026-12-07, branch `audit/ui-overlays`*
 
-| Severity | Issue | Location | Phase 0? | Status |
-|----------|-------|----------|----------|--------|
-| - | - | - | - | Awaiting audit |
+Scope: everything under `pc-server/public` (dashboard, Code Studio, TTS studio, alert overlay, goal / list / leaderboard / recent / cycling widgets, template engine) and how payment data sent by the server is rendered in them.
 
-**Critical Issues Found:** 0
+| ID | Severity | Issue | Location | Phase 0? | Status |
+|----|----------|-------|----------|----------|--------|
+| U1 | 🟠 HIGH | Overlay, widget and dashboard pages accept `postMessage` from any origin and can be framed by any site. A web page can frame `/overlay`, post `SETTINGS_UPDATED` carrying custom JS and then `TRIGGER_TEST_ALERT`, and its script runs inside the StreamPe origin | `overlay.js`, `goal.js`, `list.js`, `leaderboard.js`, `recent.js`, `cycling-widget.js`, `config.js`, `tts-preview.html`; no framing headers in `server.js` | YES | ✅ Fixed |
+| U2 | 🟠 HIGH | `TemplateEngine.render` output any value named `title`, `subtitle` or `mediaHtml` as raw HTML, including fields carried by the payment itself. A fake payment with a `title` field ran script in OBS for any template using `{{title}}`, `{{subtitle}}` or `{{mediaHtml}}` in its title/subtitle text | `public/js/template-engine.js` | YES | ✅ Fixed |
+| U3 | 🟠 HIGH | Stored XSS in the dashboard ledger: transaction `id` (taken from the phone message), `date` and `time` were written into the table HTML unescaped | `public/js/config.js` (ledger table) | YES | ✅ Fixed |
+| U4 | 🟡 MEDIUM | Settings values used to build HTML without escaping: cycling widget image URL and icon name, TTS voice names and ids (including inline `onclick` handlers) | `cycling-widget.js`, `tts-preview.html` | NO | ✅ Fixed |
+| U5 | 🟡 MEDIUM | Third-party scripts loaded without a fixed version or integrity hash; `lucide@latest` ran whatever unpkg served, in the dashboard and in three overlays | `config.html`, `list.html`, `recent.html`, `cycling-widget.html`, `tts-preview.html` | NO | ✅ Fixed |
+| U6 | 🟢 LOW | Release-notes renderer did not escape quotes, so a link URL in GitHub release notes could add attributes to the generated `<a>` tag | `config.js` `formatReleaseNotesMarkdown` | NO | ✅ Fixed |
+| U7 | 🟢 LOW | Dashboard toasts used `innerHTML` with profile names, template names, file names and server error text | `config.js` `showToast` | NO | ✅ Fixed |
+| U8 | 🟡 MEDIUM | Custom JS (Code Studio) is stored in settings and executed in OBS and the dashboard. Whoever can write settings can run script there. By design, but settings are writable by any LAN device unless the dashboard password is set (N2) | `overlay.js`, `goal.js`, `list.js` (`new Function`) | NO | Open (accepted, see below) |
+| U9 | 🟢 LOW | No general Content-Security-Policy. Pages rely on inline scripts, inline handlers and user-written custom JS, so a strict policy needs a redesign | all pages | NO | Open |
+| U10 | 🟢 LOW | Fonts are loaded from Google Fonts on every page, including overlays (privacy / offline, not an injection risk) | all pages | NO | Open |
+
+**Critical Issues Found:** 0 &nbsp; **High:** 3 (fixed) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (2 fixed, 2 open)
+
+#### What changed
+| ID | Change |
+|----|--------|
+| U1 | Every `message` listener ignores messages whose `event.origin` is not the page's own origin. Every `postMessage` now targets the page's own origin instead of `'*'`. The server sends `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'` and `X-Content-Type-Options: nosniff` on every response (`request-guards.js` `securityHeaders`). OBS browser sources, the desktop window and the dashboard's own preview frames are same-origin or top-level, so they are unaffected. |
+| U2 | `render(tpl, data, { rawHtmlKeys })`: only keys the calling code names are output unescaped. The overlay and widgets pass their own already-rendered `title` / `subtitle` / `mediaHtml`, so existing custom templates using `{{title}}` and `{{mediaHtml}}` render as before. A payment's own fields are always escaped. |
+| U3 | Ledger rows escape `id`, `date` and `time`. |
+| U4 | Cycling widget escapes the image URL and icon name. TTS voice list escapes every voice field and passes ids to inline handlers as escaped JSON strings. |
+| U5 | lucide pinned to 1.88.0 (the version `@latest` resolved to on 2026-12-07). All 10 external scripts carry `integrity="sha384-…"` and `crossorigin="anonymous"`. Stylesheets from cdnjs and Google Fonts are unchanged. |
+| U6 | Quotes are escaped before the markdown is converted. |
+| U7 | Toasts are built with text nodes. One leading `<i data-lucide="…"></i>` icon is still honoured; everything else is text. |
+
+Verification: `tests/test-ui-hardening.js` (28 assertions) renders attack payloads through the template engine, runs `showToast` and `formatReleaseNotesMarkdown` lifted from `config.js` against a stub DOM, and scans every page and script for unchecked `message` listeners, wildcard `postMessage` targets, unpinned or unhashed external scripts and unescaped ledger fields. `tests/test-server-security.js` (now 63 assertions) checks the framing headers on pages, scripts and API responses from the real server. Full `npm test` passes (17 suites). Not checked in a browser or OBS: that the dashboard preview frames, Code Studio preview, TTS studio and icons still behave normally after these changes.
+
+#### Attack chains (before the fixes)
+- **Drive-by script in the dashboard origin (U1).** A site the streamer visits frames `http://127.0.0.1:2907/overlay` and posts two messages. Its code then runs as a same-origin page on the server PC, which the server treats as the trusted desktop: it can read the ledger, rewrite settings (including persistent custom JS that later runs in OBS), and set or remove the dashboard password. This bypassed both the cross-site request guard (N3) and the opt-in password (N2).
+- **Script on stream from a fake payment (U2, with N4).** A LAN device sends a payment whose `title` holds markup. Any alert template whose title or subtitle text uses `{{title}}` renders it as HTML in OBS. The built-in default template (`{{sender}} sent {{amount}}`) was not affected.
+- **Script in the dashboard from a fake payment (U3, with N4).** A payment with markup in its `id` is stored in the ledger and runs when the streamer opens the Payments tab.
+
+#### Checked and found fine
+- Donor names, aliases, messages and provider names are escaped in every overlay row renderer and in the ledger, analytics legend and log viewer.
+- The alert overlay escapes the media URL and the payment message. Title and subtitle are produced by the template engine, which escapes `{{ }}` values.
+- The desktop control panel (`app.js`) shows toasts with `textContent`.
+- Provider names in the analytics donut come from a fixed table, not from payment data.
+
+#### Open items and notes
+- **U8 (accepted).** Custom JS is a product feature. It is as safe as write access to settings: closed to other devices only when the dashboard password is set. No code change here.
+- **U9.** A real CSP would need custom JS to run in a sandboxed frame and inline handlers to be removed. Candidate for a later release.
+- Transaction ids from the phone are stored as received. The dashboard now escapes them; length and character limits belong to the Database section.
+- Not security, noticed while reading: widget titles in the built-in (non-custom) goal / list / leaderboard layouts are escaped twice, so a title containing `&` shows as `&amp;`.
 
 ---
 
@@ -144,11 +185,11 @@ Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-
 
 | Priority | Count |
 |----------|-------|
-| 🔴 Critical | 2 fixed (deps), 2 open (networking) |
-| 🟠 High | 3 fixed (deps), 3 open (networking) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps), 3 open (networking) |
-| 🟢 Low | 4 open (networking) |
-| **TOTAL** | **21** (12 open) |
+| 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
+| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 2 fixed, 1 accepted (UI) |
+| 🟢 Low | 4 open (networking); 2 fixed, 2 open (UI) |
+| **TOTAL** | **31** (see each section's status table for what remains open) |
 
 ---
 

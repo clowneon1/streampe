@@ -130,6 +130,7 @@ const wss = new WebSocketServer({
 const obsClients = new Set();
 const androidClients = new Set();
 
+app.use(requestGuards.securityHeaders);
 app.use(requestGuards.originGuard);
 app.use((req, res, next) => adminAuth.guard(req, res, next));
 app.use([

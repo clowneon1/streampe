@@ -1,0 +1,165 @@
+// UI / overlay hardening checks (audit section "UI/Overlays", findings U1-U7).
+// Runs without a browser: template rendering is exercised directly, small
+// dashboard functions are lifted out of config.js and run against a stub DOM,
+// and the page sources are scanned for patterns that must not come back.
+
+const fs = require('fs');
+const path = require('path');
+const TemplateEngine = require('../public/js/template-engine');
+
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+let passed = 0;
+let failed = 0;
+
+function ok(cond, label) {
+  if (cond) { passed++; console.log(`  ✅ ${label}`); }
+  else { failed++; console.error(`  ❌ ${label}`); }
+}
+
+function read(rel) {
+  return fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8');
+}
+
+function listFiles(dir, ext) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listFiles(full, ext));
+    else if (ext.some(e => entry.name.endsWith(e))) out.push(full);
+  }
+  return out;
+}
+
+// Lifts `function name(...) { ... }` (declared at two-space indent) out of a source file.
+function extractFunction(source, name) {
+  const start = source.indexOf(`  function ${name}(`);
+  if (start === -1) throw new Error(`function ${name} not found`);
+  const end = source.indexOf('\n  }', start);
+  return source.slice(start, end + 4);
+}
+
+const ATTACK = '<img src=x onerror="alert(1)">';
+
+console.log('Payment data is never treated as trusted HTML (U2)');
+{
+  const payment = { sender: 'Rahul', amount: '₹500', title: ATTACK, subtitle: ATTACK, mediaHtml: ATTACK, message: ATTACK };
+  for (const key of ['title', 'subtitle', 'mediaHtml', 'message', 'sender']) {
+    const out = TemplateEngine.render(`{{${key}}}`, { ...payment, sender: key === 'sender' ? ATTACK : 'Rahul' });
+    ok(!out.includes('<img'), `{{${key}}} from a payment is escaped`);
+  }
+
+  // The alert overlay flow: text templates are rendered from the payment,
+  // then placed into the custom HTML as app-built (trusted) values.
+  const titleText = TemplateEngine.render('{{title}} from {{sender}}', payment);
+  const subtitleText = TemplateEngine.render('{{subtitle}}', payment);
+  const mediaHtml = '<img class="alert-media" src="/media/coin.gif" alt="Alert Media" />';
+  const html = TemplateEngine.render(
+    '{{mediaHtml}}<div class="alert-title">{{title}}</div><div class="alert-subtitle">{{subtitle}}</div><p>{{message}}</p>',
+    { ...payment, mediaHtml, title: titleText, subtitle: subtitleText },
+    { rawHtmlKeys: ['mediaHtml', 'title', 'subtitle'] }
+  );
+  ok(html.includes(mediaHtml), 'the app-built media tag is still output as HTML');
+  ok(!html.includes('<img src=x'), 'no attacker markup reaches the rendered alert');
+  ok(html.includes('&lt;img') && !html.includes('&amp;lt;'), 'attacker markup is shown as text, escaped exactly once');
+  ok(TemplateEngine.render('{{title}}', { title: '<b>Goal</b>' }, { rawHtmlKeys: ['title'] }) === '<b>Goal</b>',
+    'a key named in rawHtmlKeys is output unescaped');
+  ok(TemplateEngine.render('{{title}}', { title: '<b>Goal</b>' }, true) === '&lt;b&gt;Goal&lt;/b&gt;',
+    'the old boolean third argument does not switch escaping off');
+}
+
+console.log('Pages only accept window messages from their own origin (U1)');
+{
+  const sources = [...listFiles(path.join(PUBLIC_DIR, 'js'), ['.js']), ...listFiles(PUBLIC_DIR, ['.html'])]
+    .filter(f => !f.includes(`${path.sep}vendor${path.sep}`));
+  let listeners = 0;
+  const unchecked = [];
+  const wildcard = [];
+  for (const file of sources) {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    lines.forEach((line, i) => {
+      if (/addEventListener\(\s*['"]message['"]/.test(line)) {
+        listeners++;
+        if (!/\.origin !== window\.location\.origin\) return;/.test(lines[i + 1] || '')) {
+          unchecked.push(`${path.relative(PUBLIC_DIR, file)}:${i + 1}`);
+        }
+      }
+      if (/postMessage\(/.test(line) || /^\s*\}, ['"]\*['"]\);/.test(line)) {
+        if (/['"]\*['"]\s*\)/.test(line)) wildcard.push(`${path.relative(PUBLIC_DIR, file)}:${i + 1}`);
+      }
+    });
+  }
+  ok(listeners >= 9, `found the message listeners to check (${listeners})`);
+  ok(unchecked.length === 0, `every message listener checks the sender origin first ${unchecked.join(', ')}`);
+  ok(wildcard.length === 0, `no postMessage is sent to the "*" wildcard target ${wildcard.join(', ')}`);
+}
+
+console.log('Third-party scripts are pinned and integrity-checked (U5)');
+{
+  const pages = listFiles(PUBLIC_DIR, ['.html']);
+  const bad = [];
+  let external = 0;
+  for (const file of pages) {
+    const tags = fs.readFileSync(file, 'utf8').match(/<script[^>]+src="https?:\/\/[^"]+"[^>]*>/g) || [];
+    for (const tag of tags) {
+      external++;
+      const pinned = !/@latest/.test(tag) && /(@\d+\.\d+\.\d+|\/\d+\.\d+\.\d+\/)/.test(tag);
+      if (!pinned || !/integrity="sha384-[A-Za-z0-9+/=]+"/.test(tag) || !/crossorigin="anonymous"/.test(tag)) {
+        bad.push(`${path.basename(file)}: ${tag}`);
+      }
+    }
+  }
+  ok(external > 0, `found external script tags to check (${external})`);
+  ok(bad.length === 0, `every external script has a fixed version and an integrity hash ${bad.join(' | ')}`);
+}
+
+console.log('Dashboard renders stored payment fields as text (U3)');
+{
+  const config = read('js/config.js');
+  ok(!/\$\{tx\.(id|date|time)\b[^}]*\}/.test(config.replace(/escapeHtml\(tx\.(id|date|time)[^)]*\)/g, '')),
+    'ledger rows escape the transaction id, date and time');
+  ok(/data-id="\$\{TemplateEngine\.escapeHtml\(tx\.id\)\}"/.test(config), 'ledger action buttons carry an escaped id');
+}
+
+console.log('Dashboard toasts cannot inject markup (U7)');
+{
+  const config = read('js/config.js');
+  const makeNode = (tag) => ({ tag, attrs: {}, children: [], setAttribute(k, v) { this.attrs[k] = v; } });
+  const toast = {
+    children: [], style: {}, classList: { add() { }, remove() { } },
+    appendChild(node) { this.children.push(node); },
+    set textContent(value) { this.children = value ? [{ text: value }] : []; },
+    set innerHTML(value) { this.rawHtml = value; }
+  };
+  const doc = { createElement: makeNode, createTextNode: (text) => ({ text }) };
+  const showToast = new Function('el', 'document', 'window', 'lucide', 'setTimeout',
+    `${extractFunction(config, 'showToast')}\n  return showToast;`)(() => toast, doc, {}, undefined, () => { });
+
+  showToast(`<i data-lucide="user"></i> Switched to "${ATTACK}"`);
+  ok(toast.rawHtml === undefined, 'toast text is never assigned as HTML');
+  ok(toast.children[0].tag === 'i' && toast.children[0].attrs['data-lucide'] === 'user', 'the leading icon is still rendered');
+  ok(toast.children[toast.children.length - 1].text === `Switched to "${ATTACK}"`, 'the message is inserted as plain text');
+  showToast(ATTACK);
+  ok(toast.children.length === 1 && toast.children[0].text === ATTACK, 'a message without an icon is plain text');
+}
+
+console.log('Release notes cannot break out of a link (U6)');
+{
+  const formatNotes = new Function(`${extractFunction(read('js/config.js'), 'formatReleaseNotesMarkdown')}\n  return formatReleaseNotesMarkdown;`)();
+  const out = formatNotes('[click](https://example.com/"onmouseover="alert(1)) and <script>x</script>');
+  ok(!/"onmouseover="/.test(out), 'a quote inside a link URL cannot add an attribute');
+  ok(!out.includes('<script>'), 'tags in release notes are escaped');
+  ok(formatNotes('[docs](https://example.com/a)').includes('<a href="https://example.com/a"'), 'normal links still render');
+}
+
+console.log('Widget settings values are escaped where they build HTML (U4)');
+{
+  const cycling = read('js/cycling-widget.js');
+  ok(/src="\$\{TemplateEngine\.escapeHtml\(imageUrl\)\}"/.test(cycling), 'cycling widget escapes the image URL');
+  ok(/data-lucide="\$\{TemplateEngine\.escapeHtml\(icon \|\| 'star'\)\}"/.test(cycling), 'cycling widget escapes the icon name');
+  const tts = read('tts-preview.html');
+  ok(!/onclick="selectVoice\('\$\{v\.id\}'\)"/.test(tts) && /selectVoice\(\$\{jsArg\(v\.id\)\}\)/.test(tts), 'voice list does not build inline handlers from raw ids');
+  ok(!/title="\$\{v\.name\}"/.test(tts), 'voice list escapes voice names');
+}
+
+console.log(`\nUI hardening: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

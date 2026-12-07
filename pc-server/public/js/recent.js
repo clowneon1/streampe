@@ -98,7 +98,7 @@
             maxEntries: max,
             totalAmount: total,
             formattedTotal: formattedTotal
-          })
+          }, { rawHtmlKeys: ['title'] })
         : '';
       const list = container.querySelector('.lb-list');
       if (list) list.innerHTML = rowsHtml(displayItems, recent);
@@ -163,6 +163,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyRecentSettings(payload);
@@ -175,7 +176,7 @@
     } catch (e) { /* keep defaults */ }
     connectWebSocket();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'recent' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'recent' }, window.location.origin);
     }
   });
 })();

@@ -138,6 +138,14 @@ function waitForClose(ws, timeoutMs = 5000) {
     });
     ok(sameOriginPost.status === 200 && sameOriginPost.data.ok, 'dashboard can save a setting (same-origin POST)');
 
+    console.log('Pages cannot be framed by another site (U1)');
+    for (const urlPath of ['/config', '/overlay/alerts', '/overlay/goal', '/js/overlay.js', '/api/settings']) {
+      const res = await request(local, port, { urlPath });
+      ok(res.headers['x-frame-options'] === 'SAMEORIGIN'
+        && /frame-ancestors 'self'/.test(res.headers['content-security-policy'] || '')
+        && res.headers['x-content-type-options'] === 'nosniff', `${urlPath} is sent with anti-framing headers`);
+    }
+
     console.log('Cross-site requests are blocked (N3)');
     const evil = { Origin: 'https://evil.example.com' };
     ok((await request(local, port, { method: 'POST', urlPath: '/api/system/minimize-on-close', headers: evil, json: { enabled: false } })).status === 403, 'cross-site POST is refused');

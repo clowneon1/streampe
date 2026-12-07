@@ -188,15 +188,17 @@
      * Breaking change from old engine: ALLOWED_VARS whitelist is removed.
      * All keys present in data are available in the template.
      *
-     * Triple-stash {{{varName}}} outputs raw unescaped HTML (for mediaHtml etc).
+     * Triple-stash {{{varName}}} outputs raw unescaped HTML.
      * Double-stash {{varName}} HTML-escapes values automatically (XSS safe).
      *
      * @param {string} tpl       - Handlebars template string
      * @param {object} rawData   - Context data object
-     * @param {boolean} safeHtml - Unused param kept for API compatibility
+     * @param {object} [options] - { rawHtmlKeys: string[] } names of keys whose
+     *                             values are HTML built by the app itself and
+     *                             must be output unescaped with {{key}}.
      * @returns {string}
      */
-    render(tpl, rawData, safeHtml = true) {
+    render(tpl, rawData, options) {
       if (!tpl) return '';
 
       // Build context: merge extracted notification data with raw data
@@ -214,12 +216,12 @@
       }
 
       // ── SafeString wrapping ───────────────────────────────────────────
-      // These keys contain pre-rendered HTML and must never be escaped,
-      // even with double-stash {{key}}. This preserves backward compat with
-      // the old engine which had a special `if (varName === 'mediaHtml') return val`
-      // bypass. Users should use {{mediaHtml}} not {{{mediaHtml}}}.
+      // Keys the caller names in options.rawHtmlKeys hold HTML the app built
+      // itself (already escaped), so {{mediaHtml}} / {{title}} keep working in
+      // custom templates. Nothing is trusted by name alone: a payment that
+      // carries its own "title" or "mediaHtml" field is escaped like any text.
+      const rawHtmlKeys = (options && Array.isArray(options.rawHtmlKeys)) ? options.rawHtmlKeys : [];
       if (HBS) {
-        const rawHtmlKeys = ['mediaHtml', 'title', 'subtitle'];
         rawHtmlKeys.forEach(key => {
           if (data[key] !== undefined && data[key] !== null) {
             data[key] = new HBS.SafeString(String(data[key]));

@@ -299,7 +299,7 @@
         mediaHtml,
         title: titleText,
         subtitle: subtitleText
-      });
+      }, { rawHtmlKeys: ['mediaHtml', 'title', 'subtitle'] });
       alertBoxNode = container.firstElementChild || container;
     } else {
       const alertBox = document.createElement('div');
@@ -428,6 +428,7 @@
 
   // ── PostMessage listener (preview iframe) ──────────────────
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data) return;
     if (data.type === 'SETTINGS_UPDATED') {
@@ -451,7 +452,7 @@
     applySettings(await StorageHelper.loadServer());
     connectWebSocket();
     if (isIframePreview) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, window.location.origin);
     }
   });
 

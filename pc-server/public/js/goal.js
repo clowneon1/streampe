@@ -139,7 +139,7 @@
 
     if (goal.code && goal.code.enableCustomCode !== false) {
       container.innerHTML = (typeof goal.code.customHTML === 'string' && goal.code.customHTML)
-        ? TemplateEngine.render(goal.code.customHTML, context)
+        ? TemplateEngine.render(goal.code.customHTML, context, { rawHtmlKeys: ['title', 'subtitle'] })
         : '';
       return;
     }
@@ -182,6 +182,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyGoalSettings(payload);
@@ -194,7 +195,7 @@
     } catch (e) { /* keep defaults */ }
     connectWebSocket();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'goal' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'goal' }, window.location.origin);
     }
   });
 })();

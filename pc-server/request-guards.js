@@ -56,6 +56,15 @@ function originGuard(req, res, next) {
   res.status(403).json({ ok: false, error: 'Cross-site request blocked' });
 }
 
+// Only StreamPe's own pages may embed StreamPe pages in a frame. OBS browser
+// sources and the desktop window load pages directly, so they are unaffected.
+function securityHeaders(req, res, next) {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+}
+
 function isLoopbackRequest(req) {
   const ip = (req.socket && req.socket.remoteAddress) || '';
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
@@ -92,6 +101,7 @@ module.exports = {
   isSameOriginRequest,
   isRequestAllowed,
   originGuard,
+  securityHeaders,
   isLoopbackRequest,
   desktopOnly,
   isPathInside,

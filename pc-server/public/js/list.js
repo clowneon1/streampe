@@ -189,7 +189,7 @@
             totalAmount: total,
             formattedTotal: formattedTotal,
             items: items
-          })
+          }, { rawHtmlKeys: ['title'] })
         : '';
       const listEl = container.querySelector('.lb-list');
       if (listEl) listEl.innerHTML = isRecent ? renderRecentRows(items, listConfig) : renderLeaderboardRows(items, listConfig);
@@ -291,6 +291,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyListSettings(payload);

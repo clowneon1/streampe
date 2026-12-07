@@ -157,9 +157,9 @@
 
     let mediaHtml = '';
     if (mediaType === 'image' && imageUrl) {
-      mediaHtml = `<img src="${imageUrl}" alt="Item Media" class="cycling-media-img" />`;
+      mediaHtml = `<img src="${TemplateEngine.escapeHtml(imageUrl)}" alt="Item Media" class="cycling-media-img" />`;
     } else {
-      mediaHtml = `<i data-lucide="${icon || 'star'}"></i>`;
+      mediaHtml = `<i data-lucide="${TemplateEngine.escapeHtml(icon || 'star')}"></i>`;
     }
 
     const inEffect = widget.transitionIn || widget.transitionEffect || 'slide-up';
@@ -175,7 +175,7 @@
             transitionEffect: inEffect,
             transitionIn: inEffect,
             mediaHtml
-          })
+          }, { rawHtmlKeys: ['mediaHtml'] })
         : '';
       container.innerHTML = rendered;
     } else {
@@ -245,6 +245,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applySettings(payload);
@@ -257,7 +258,7 @@
     } catch (e) {}
     connectWebSocket();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'cycling' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'cycling' }, window.location.origin);
     }
   });
 })();

@@ -164,7 +164,19 @@ document.addEventListener('DOMContentLoaded', () => {
   function showToast(message, type = 'info') {
     const toast = el('toast');
     if (!toast) return;
-    toast.innerHTML = message;
+    // Messages are shown as plain text. The only markup honoured is one leading
+    // <i data-lucide="name"></i> icon, so names, file names and server errors
+    // inside a message can never be interpreted as HTML.
+    const text = String(message == null ? '' : message);
+    const iconMatch = /^\s*<i data-lucide="([a-z0-9-]+)"><\/i>\s*/.exec(text);
+    toast.textContent = '';
+    if (iconMatch) {
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', iconMatch[1]);
+      toast.appendChild(icon);
+      toast.appendChild(document.createTextNode(' '));
+    }
+    toast.appendChild(document.createTextNode(iconMatch ? text.slice(iconMatch[0].length) : text));
     if (window.lucide) lucide.createIcons();
     toast.style.borderColor = type === 'error' ? '#ff5252' : 'var(--accent, #9146ff)';
     toast.style.boxShadow = type === 'error' ? '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 82, 82, 0.35)' : '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(145, 70, 255, 0.35))';
@@ -684,7 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
       iframe.contentWindow.postMessage({
         type: 'TRIGGER_TEST_ALERT',
         data: testData
-      }, '*');
+      }, window.location.origin);
 
       showToast('<i data-lucide="zap"></i> Sent test event to preview sandbox');
     }
@@ -755,6 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin) return;
         if (!e.data) return;
 
         if (e.data.type === 'APPLY_TTS_SETTINGS') {
@@ -843,7 +856,7 @@ document.addEventListener('DOMContentLoaded', () => {
             templateText: val('tpl-tts-template', tts.template)
           },
           lastEvent: lastEvent
-        }, '*');
+        }, window.location.origin);
       }
     },
 
@@ -1560,13 +1573,13 @@ document.addEventListener('DOMContentLoaded', () => {
     readFormValues();
     renderTemplateList();
     if (iframe && iframe.contentWindow) {
-      iframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, '*');
-      iframe.contentWindow.postMessage({ type: 'config', config: config }, '*');
+      iframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, window.location.origin);
+      iframe.contentWindow.postMessage({ type: 'config', config: config }, window.location.origin);
     }
     const studioIframe = el('code-studio-iframe');
     if (studioIframe && studioIframe.contentWindow) {
-      studioIframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, '*');
-      studioIframe.contentWindow.postMessage({ type: 'config', config: config }, '*');
+      studioIframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, window.location.origin);
+      studioIframe.contentWindow.postMessage({ type: 'config', config: config }, window.location.origin);
     }
   }
 
@@ -1825,7 +1838,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let html = md
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
     // Headers ###, ##, #
     html = html.replace(/^### (.*$)/gim, '<h5 style="color: var(--accent); margin: 14px 0 6px 0; font-size: 13.5px; font-weight: 700;">$1</h5>');
@@ -2515,7 +2530,7 @@ document.addEventListener('DOMContentLoaded', () => {
       iframe.contentWindow.postMessage({
         type: 'TRIGGER_TEST_ALERT',
         data: { ...testData, alertTemplateId: resolved.templateId }
-      }, '*');
+      }, window.location.origin);
     }
     showToast('<i data-lucide="zap"></i> Test alert (₹' + amountVal + ') → Matched "' + resolved.templateName + '"');
 
@@ -2587,7 +2602,7 @@ document.addEventListener('DOMContentLoaded', () => {
         iframe.contentWindow.postMessage({
           type: 'TRIGGER_TEST_ALERT',
           data: testData
-        }, '*');
+        }, window.location.origin);
       }
       showToast('<i data-lucide="zap"></i> Test alert via loaded template "' + (loadedTemplate ? loadedTemplate.name : 'Default') + '"');
       try {
@@ -3799,8 +3814,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <tr style="border-bottom: 1px solid var(--border);">
             <td style="padding: 10px 10px; color: var(--text-muted); font-size: 12px;">
-              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${tx.date || ''}</div>
-              <div style="font-size: 11px; color: var(--text-muted);">${tx.time || ''}</div>
+              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${TemplateEngine.escapeHtml(tx.date || '')}</div>
+              <div style="font-size: 11px; color: var(--text-muted);">${TemplateEngine.escapeHtml(tx.time || '')}</div>
             </td>
             <td style="padding: 10px 10px;">
               <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${TemplateEngine.escapeHtml(rawName)}</div>
@@ -3819,10 +3834,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </td>
             <td style="padding: 6px 10px; text-align: center; white-space: nowrap;">
               <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                <button type="button" class="btn-table-action btn-edit-ledger-tx" data-id="${tx.id}" title="Edit transaction">
+                <button type="button" class="btn-table-action btn-edit-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Edit transaction">
                   <i data-lucide="pencil" style="width: 13px; height: 13px;"></i>
                 </button>
-                <button type="button" class="btn-table-action btn-delete-danger btn-delete-ledger-tx" data-id="${tx.id}" title="Delete transaction">
+                <button type="button" class="btn-table-action btn-delete-danger btn-delete-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Delete transaction">
                   <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
                 </button>
               </div>
@@ -4800,6 +4815,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDashboard();
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && event.data.type === 'OVERLAY_READY') syncLivePreview();
   });
 
