@@ -165,15 +165,25 @@ object WebSocketManager {
                     val json = org.json.JSONObject(text)
                     if (json.optString("type") == "network_changed") {
                         val newIp = json.optString("primaryIp")
-                        if (newIp.isNotBlank() && serverUrl.isNotBlank() && shouldAutoReconnect) {
+                        // Follow the PC to a new address only if it is on the local
+                        // network and a StreamPe server really answers there.
+                        if (ForwardingSafety.isPrivateLanIp(newIp) && serverUrl.isNotBlank() && shouldAutoReconnect) {
                             val uri = java.net.URI(serverUrl)
                             val port = if (uri.port > 0) uri.port else 2907
                             val newUrl = "ws://$newIp:$port/android"
                             val newHttpUrl = "http://$newIp:$port"
-                            Log.d(TAG, "🌐 PC Server IP changed mid-session: reconnecting to $newUrl")
-                            serverUrl = newUrl
-                            onServerUrlChanged?.invoke(newHttpUrl)
-                            openSocket()
+                            HealthCheck.check(newHttpUrl) { isStreamPe, _ ->
+                                handler.post {
+                                    if (isStreamPe && shouldAutoReconnect && serverUrl.isNotBlank()) {
+                                        Log.d(TAG, "🌐 PC Server IP changed mid-session: reconnecting to $newUrl")
+                                        serverUrl = newUrl
+                                        onServerUrlChanged?.invoke(newHttpUrl)
+                                        openSocket()
+                                    } else {
+                                        Log.w(TAG, "Ignored address change: no StreamPe server answered there")
+                                    }
+                                }
+                            }
                         }
                     }
                 } catch (_: Exception) {}

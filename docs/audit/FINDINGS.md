@@ -268,13 +268,54 @@ Verification: `tests/test-storage-safety.js` (68 assertions, unit level, runs wi
 ---
 
 ### Android
-*Status: Pending audit*
+*Status: Audited and fixed 2026-12-07, branch `audit/android`*
 
-| Severity | Issue | Location | Phase 0? | Status |
-|----------|-------|----------|----------|--------|
-| - | - | - | - | Awaiting audit |
+Scope: the companion app in `android-app/`: manifest and exported components, notification listener, accessibility reader, WebSocket connection, server discovery, update check, alert history and build configuration.
 
-**Critical Issues Found:** 0
+| ID | Severity | Issue | Location | Phase 0? | Status |
+|----|----------|-------|----------|----------|--------|
+| AN1 | 🟠 HIGH | With WhatsApp ticked as the test app, every WhatsApp notification (contact name and message text) is forwarded in full and shown as a test alert. Leaving it ticked puts private chats on stream | `NotificationService.kt`, `PaymentAccessibilityService.kt` | YES | ✅ Fixed |
+| AN2 | 🟠 HIGH | The accessibility reader reacts to notification-shade changes but then reads every open window. Text in any app that names a payment app and reads like a payment can fire an alert | `PaymentAccessibilityService.kt` `handleShadeEvent` | YES | ✅ Fixed |
+| AN3 | 🟡 MEDIUM | Likely double counting with accessibility on: the listener and the reader each send the same payment under a different id, and the reader re-sends a row still in the shade after 2 seconds. The server only de-duplicates by id | both services | NO | ✅ Fixed |
+| AN4 | 🟡 MEDIUM | The phone trusts any server: discovery lists anything that answers `/health` with success, a UDP reply can name any address, and a `network_changed` message makes the phone switch to and save any address | `HealthCheck.kt`, `ServerDiscoveryManager.kt`, `WebSocketManager.kt` | NO | 🟡 Partly fixed |
+| AN5 | 🟡 MEDIUM | The Gradle release build type is signed with the debug key | `app/build.gradle` | NO | ⚪ Not changed |
+| AN6 | 🟢 LOW | Each payment is sent with far more than the server uses (all text lines, ticker text, action labels, notification keys), unencrypted on the LAN and passed on to overlays | `NotificationService.kt` | NO | ✅ Fixed |
+| AN7 | 🟢 LOW | Filtered, non-payment notifications are written to the system log with their title and text | both services | NO | ✅ Fixed |
+| AN8 | 🟢 LOW | The update link from GitHub is opened without checking where it points | `UpdateChecker.kt` | NO | ✅ Fixed |
+| AN9 | 🟢 LOW | The alert history keeps the full raw payload of the last 200 notifications | `AlertLog.kt` | NO | ✅ Fixed (by AN6) |
+
+**Critical Issues Found:** 0 &nbsp; **High:** 2 (fixed) &nbsp; **Medium:** 3 (1 fixed, 1 partly, 1 not changed) &nbsp; **Low:** 4 (fixed)
+
+#### How each was established
+All from reading the code. Nothing was run on a device. AN3 in particular is a reading of two code paths, not an observed double count.
+
+A tenth item in the first write-up (the app's version constant being out of step with the PC app) was withdrawn: the constant matches the Gradle `versionName`, so it is a release step, not a defect.
+
+#### Checked and found fine
+- Exported components are the launcher activity, the two system-bound services (each behind its system `BIND_*` permission) and the boot receiver, which checks the action and only restarts the app's own service.
+- Pending intents are immutable. `allowBackup` is off.
+- Except for WhatsApp (AN1), the phone already dropped non-payment notifications before sending.
+- Cleartext traffic is allowed for all hosts because the server address is a LAN IP that cannot be listed in advance; the update check itself uses https.
+
+#### What changed
+New file `ForwardingSafety.kt` holds the rules, free of Android classes so they can be unit tested.
+
+| ID | Change |
+|----|--------|
+| AN1 | A notification is forwarded only when it parses as a payment, for every app. WhatsApp stays available as a test app: a message worded like a payment sends an alert, always marked simulated so it can never be recorded as income. |
+| AN2 | Each window's package is checked and only the system notification shade is read. |
+| AN3 | Before sending, each path claims the payment (app, payer, amount). The second path within 15 seconds is dropped, and the shade reader does not send a payment that either path already sent in the last 5 minutes. Two notifications from the listener are always two payments. |
+| AN4 | `/health` must answer as StreamPe (a reply with no app name is still accepted, for older servers). A UDP discovery reply and a `network_changed` message may only name a private LAN address, and the phone checks `/health` there before switching. **Still open:** nothing proves a server is the user's own; a device on the LAN can still pose as one. That needs pairing (see Networking). |
+| AN5 | Not changed. Releases are signed in Android Studio with the maintainer's own keystore; the Gradle setting only affects command-line release builds. |
+| AN6 | The payload is limited to id, source, simulated flag, package, app name, payer, amount, message, time, title, big title, text, big text and sub text. |
+| AN7 | Log lines carry the app's package name only. |
+| AN8 | The link is opened only if it starts with `https://github.com/`; otherwise the releases page is used. |
+| AN9 | The stored payload is now the trimmed one from AN6. |
+
+#### Trade-off to know about (AN3)
+For an app that only the accessibility reader can read (in practice Amazon Pay on Android 15), the same person paying the same amount twice within 5 minutes is counted once. This is accepted: Amazon Pay is not a recommended app. PhonePe and Google Pay are read by the notification listener, where every notification counts. Before this change the reader could count one payment several times.
+
+Verification: new `ForwardingSafetyTest.kt` (13 tests); the whole Android unit suite passes (47 tests, `gradlew testDebugUnitTest`, which also compiles the app). These are Gradle tests, so they are not part of `npm test`. Not verified: anything on a device. A real payment notification, the accessibility reader on Android 15, server discovery, and following the PC to a new address all need a phone.
 
 ---
 
@@ -283,10 +324,10 @@ Verification: `tests/test-storage-safety.js` (68 assertions, unit level, runs wi
 | Priority | Count |
 |----------|-------|
 | 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
-| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI); 4 fixed (database) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core) |
-| 🟢 Low | 1 fixed, 3 open (networking); 2 fixed, 2 open (UI); 4 fixed (database); 7 fixed, 2 partly fixed (app/core) |
-| **TOTAL** | **56** (see each section's status table for what remains open) |
+| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 1 fixed, 1 partly fixed, 1 not changed (android) |
+| 🟢 Low | 1 fixed, 3 open (networking); 2 fixed, 2 open (UI); 4 fixed (database); 7 fixed, 2 partly fixed (app/core); 4 fixed (android) |
+| **TOTAL** | **65** (see each section's status table for what remains open) |
 
 ---
 

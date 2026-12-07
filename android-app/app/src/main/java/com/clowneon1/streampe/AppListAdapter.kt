@@ -55,7 +55,7 @@ class AppListAdapter(
             holder.tvWarning.setTextColor(android.graphics.Color.parseColor("#FBBF24"))
         } else if (item.packageName.contains("whatsapp", ignoreCase = true)) {
             holder.tvWarning.visibility = View.VISIBLE
-            holder.tvWarning.text = "🧪 Used for Testing (Simulated alerts only)"
+            holder.tvWarning.text = "🧪 Test app: a message worded like a payment sends a simulated alert"
             holder.tvWarning.setTextColor(android.graphics.Color.parseColor("#00E5FF"))
         } else {
             holder.tvWarning.visibility = View.GONE
