@@ -4,6 +4,7 @@ on:
   pull_request:
     types: [closed]
     branches: ["main", "release-2.5", "release/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
