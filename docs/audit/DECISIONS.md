@@ -64,7 +64,46 @@
 
 ---
 
+## Decision 5: LAN access stays open by default (supersedes Decision 3)
+**Date:** 2026-12-07  
+**Decision:** Keep listening on `0.0.0.0` with no mandatory password or pairing. Setup must stay seamless.  
+**Rationale:**
+- The phone must reach the PC over Wi-Fi.
+- The server may run on a separate machine (e.g. a Raspberry Pi) with overlays and the dashboard opened from another PC.
+
+**Details:**
+- Overlays, the dashboard and the API remain reachable from any LAN device.
+- An admin password for remote dashboard access will be an opt-in setting, off by default (not built yet).
+- Phone pairing (QR with a persistent server ID and key, address found by discovery) will also be opt-in (not built yet).
+- Actions on the server's own desktop are loopback-only.
+- Cross-site browser requests and WebSocket connections are blocked; this is invisible to users.
+
+**Accepted risk:** without the opt-in password, any device on the same network can change settings, read or clear the donation ledger, and send fake payment alerts.
+
+---
+
+## Decision 6: Opt-in dashboard password
+**Date:** 2026-12-07  
+**Decision:** Built in 2.5. Off by default; set from the app window ("Dashboard Password" card).  
+**Behaviour when set:**
+- The PC running the server is never asked to sign in.
+- Other devices must sign in to open the dashboard or call any `/api/*` route.
+- Still open without sign-in: overlay pages and assets, `GET /api/settings`, `GET /api/config`, `GET /api/tts/*`, `/health`, and both WebSockets. Overlays in OBS and the phone app keep working.
+- Sessions last 30 days; changing the password signs everyone out. Five wrong attempts lock that device out for a minute.
+
+**Known limits:**
+- Traffic is plain HTTP, so the password and session cookie can be read by someone sniffing the same network.
+- Fake payments over the `/android` WebSocket are not covered; that needs pairing.
+- A reverse proxy on the same machine makes every request look local and bypasses the prompt.
+- Forgotten password: change it from the server PC, or delete `config/admin-auth.json` and restart.
+
+---
+
+## Decision 7: Port stays on the default
+**Date:** 2026-12-07  
+**Decision:** No sticky-port logic. The server should run on the default port (2907); the existing fallback behaviour is unchanged.
+
+---
+
 ## Upcoming Decisions Needed
-- [ ] Which section to audit first?
-- [ ] Default --allow-lan flag value (enabled/disabled)?
-- [ ] Phase 0 priority: quick wins or foundation first?
+- [ ] Build opt-in phone pairing in 2.5 (needs an Android release) or later?

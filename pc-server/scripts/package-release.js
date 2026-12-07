@@ -76,6 +76,15 @@ function syncAndBumpVersion(bumpArg = 'patch') {
   return targetVer;
 }
 
+// Tests run before the version bump so a failing build leaves no changed files behind.
+console.log('\n🧪 [Release Builder] Running test suite before building...');
+try {
+  execSync('node tests/run-all-tests.js', { cwd: pcServerDir, stdio: 'inherit' });
+} catch (e) {
+  console.error('\n❌ [Release Builder] Tests failed. Build aborted, version not changed.');
+  process.exit(1);
+}
+
 const requestedBump = process.argv[2] || 'patch';
 const version = syncAndBumpVersion(requestedBump);
 

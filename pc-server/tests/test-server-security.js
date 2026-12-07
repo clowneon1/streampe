@@ -1,0 +1,270 @@
+/**
+ * Starts the real server.js in test mode and checks the networking security
+ * behaviour end to end. Loopback requests play the role of the server PC;
+ * requests sent to the machine's LAN address play the role of another device.
+ */
+const assert = require('assert');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const WebSocket = require('ws');
+
+const SERVER_START_TIMEOUT_MS = 30000;
+const PASSWORD = 'integration-test-password';
+
+let passed = 0;
+function ok(cond, label) {
+  assert(cond, label);
+  passed++;
+  console.log(`  ✅ ${label}`);
+}
+
+function findLanAddress() {
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const iface of list || []) {
+      if (iface.family === 'IPv4' && !iface.internal) return iface.address;
+    }
+  }
+  return null;
+}
+
+function startServer(dataDir) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+      cwd: path.join(__dirname, '..'),
+      env: { ...process.env, STREAMPE_TEST_MODE: '1', STREAMPE_DATA_DIR: dataDir, PORT: '', STREAMPE_SESSION_TOKEN: '' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let output = '';
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error(`Server did not start within ${SERVER_START_TIMEOUT_MS}ms. Output:\n${output}`));
+    }, SERVER_START_TIMEOUT_MS);
+    const onData = (chunk) => {
+      output += chunk.toString();
+      const match = output.match(/\[INSTANCE_AUTH\] PORT=(\d+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolve({ child, port: Number(match[1]) });
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`Server exited early with code ${code}. Output:\n${output}`));
+    });
+  });
+}
+
+function request(host, port, { method = 'GET', urlPath = '/', headers = {}, json } = {}) {
+  return new Promise((resolve, reject) => {
+    const body = json !== undefined ? JSON.stringify(json) : null;
+    const finalHeaders = { ...headers };
+    if (body) {
+      finalHeaders['Content-Type'] = 'application/json';
+      finalHeaders['Content-Length'] = Buffer.byteLength(body);
+    }
+    const req = http.request({ host, port, method, path: urlPath, headers: finalHeaders }, (res) => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let data = null;
+        try { data = JSON.parse(text); } catch (_) { }
+        resolve({ status: res.statusCode, headers: res.headers, text, data });
+      });
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+function sessionCookie(res) {
+  const header = (res.headers['set-cookie'] || [])[0] || '';
+  return header.split(';')[0];
+}
+
+function wsOpen(host, port, urlPath, headers = {}) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://${host}:${port}${urlPath}`, { headers });
+    ws.on('open', () => resolve(ws));
+    ws.on('error', () => resolve(null));
+  });
+}
+
+function waitForMessage(ws, predicate, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    ws.on('message', (data) => {
+      let msg = null;
+      try { msg = JSON.parse(data.toString()); } catch (_) { return; }
+      if (predicate(msg)) { clearTimeout(timer); resolve(msg); }
+    });
+  });
+}
+
+function waitForClose(ws, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    ws.on('close', (code) => { clearTimeout(timer); resolve(code); });
+    ws.on('error', () => { });
+  });
+}
+
+(async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'streampe-server-test-'));
+  let child = null;
+  let failed = false;
+  try {
+    const started = await startServer(dataDir);
+    child = started.child;
+    const port = started.port;
+    const local = '127.0.0.1';
+    const localOrigin = `http://${local}:${port}`;
+    const lan = findLanAddress();
+    console.log(`Real server started on port ${port} (data: ${dataDir}, LAN address: ${lan || 'none'})`);
+
+    console.log('Normal use still works');
+    ok((await request(local, port, { urlPath: '/health' })).status === 200, 'health check responds');
+    ok((await request(local, port, { urlPath: '/config' })).status === 200, 'dashboard page loads');
+    ok((await request(local, port, { urlPath: '/overlay/alerts' })).status === 200, 'alert overlay page loads');
+    ok((await request(local, port, { urlPath: '/api/settings' })).status === 200, 'settings can be read');
+    const sameOriginPost = await request(local, port, {
+      method: 'POST', urlPath: '/api/system/minimize-on-close', headers: { Origin: localOrigin }, json: { enabled: true }
+    });
+    ok(sameOriginPost.status === 200 && sameOriginPost.data.ok, 'dashboard can save a setting (same-origin POST)');
+
+    console.log('Cross-site requests are blocked (N3)');
+    const evil = { Origin: 'https://evil.example.com' };
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/minimize-on-close', headers: evil, json: { enabled: false } })).status === 403, 'cross-site POST is refused');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/donations/clear', headers: evil, json: {} })).status === 403, 'cross-site ledger wipe is refused');
+    ok((await request(local, port, { urlPath: '/api/donations', headers: { 'Sec-Fetch-Site': 'cross-site' } })).status === 403, 'cross-site read of the ledger is refused');
+    ok((await request(local, port, { urlPath: '/api/donations', headers: { Host: 'evil.example.com' } })).status === 403, 'DNS-rebinding Host is refused');
+    const formPost = await new Promise((resolve, reject) => {
+      const body = 'url=' + encodeURIComponent('" & calc & "');
+      const req = http.request({
+        host: local, port, method: 'POST', path: '/api/system/open-browser',
+        headers: { ...evil, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) }
+      }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('error', reject);
+      req.write(body);
+      req.end();
+    });
+    ok(formPost === 403, 'hidden-form POST from another site is refused');
+
+    console.log('Command injection is closed (N1)');
+    const inject = await request(local, port, { method: 'POST', urlPath: '/api/system/open-browser', json: { url: `${localOrigin}/config" & calc & "` } });
+    ok(inject.status === 400, 'open-browser refuses a URL carrying shell characters');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-browser', json: { url: 'https://evil.example.com/' } })).status === 400, 'open-browser refuses an external URL');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-browser', json: { url: 'file:///C:/Windows/System32/calc.exe' } })).status === 400, 'open-browser refuses a file URL');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-browser', json: { url: `${localOrigin}/config` } })).status === 200, 'open-browser accepts the dashboard URL');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: 'C:\\Windows" & calc & "' } })).status === 400, 'open-explorer refuses a path carrying shell characters');
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: os.homedir() } })).status === 400, 'open-explorer refuses a folder outside StreamPe storage');
+    const paths = (await request(local, port, { urlPath: '/api/system/paths' })).data;
+    ok((await request(local, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: paths.resolved.logsDir } })).status === 200, 'open-explorer accepts the StreamPe logs folder');
+
+    console.log('WebSocket origin and size limits (N4, N5, N7)');
+    ok(await wsOpen(local, port, '/android', evil) === null, 'web page on another site cannot connect as the phone');
+    ok(await wsOpen(local, port, '/', evil) === null, 'web page on another site cannot read the overlay feed');
+    const obs = await wsOpen(local, port, '/', { Origin: localOrigin });
+    ok(obs !== null, 'overlay page connects');
+    const phone = await wsOpen(local, port, '/android');
+    ok(phone !== null, 'phone app (no Origin header) connects');
+    const alertPromise = waitForMessage(obs, m => m.type === 'payment_notification');
+    phone.send(JSON.stringify({
+      packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe',
+      text: 'D SINGH has sent Rs. 500.00 to your bank account', timestamp: Date.now()
+    }));
+    const alert = await alertPromise;
+    ok(alert !== null && /500/.test(String(alert.amount)), 'payment from the phone still reaches the overlay');
+    const big = await wsOpen(local, port, '/android');
+    const closeCode = waitForClose(big);
+    big.send('x'.repeat(2 * 1024 * 1024));
+    ok(await closeCode === 1009, 'oversized WebSocket message closes the connection');
+    obs.close();
+    phone.close();
+
+    if (!lan) {
+      console.log('⚠️  No LAN address on this machine: skipping the "other device" checks');
+    } else {
+      console.log('Another device on the network, no password set');
+      ok((await request(lan, port, { urlPath: '/overlay/alerts' })).status === 200, 'LAN device loads the overlay');
+      ok((await request(lan, port, { urlPath: '/config' })).status === 200, 'LAN device opens the dashboard without a prompt');
+      ok((await request(lan, port, { urlPath: '/api/donations' })).status === 200, 'LAN device can use the API');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/open-browser', json: {} })).status === 403, 'LAN device cannot open a browser on the server PC');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: paths.resolved.logsDir } })).status === 403, 'LAN device cannot open Explorer on the server PC');
+
+      console.log('Password turned on');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'short' } })).status === 400, 'too-short password is refused');
+      const setPw = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: PASSWORD } });
+      ok(setPw.status === 200 && setPw.data.passwordEnabled === true, 'password can be set from the server PC');
+      ok(!fs.readFileSync(path.join(paths.resolved.configDir, 'admin-auth.json'), 'utf8').includes(PASSWORD), 'password is not stored in plain text');
+
+      ok((await request(local, port, { urlPath: '/api/donations' })).status === 200, 'server PC is not asked to sign in');
+      const lanApi = await request(lan, port, { urlPath: '/api/donations' });
+      ok(lanApi.status === 401 && lanApi.headers['x-streampe-login'] === 'required', 'LAN device is refused on the API');
+      ok((await request(lan, port, { urlPath: '/api/donations/export-zip' })).status === 401, 'LAN device cannot download the ledger backup');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/donations/clear', json: {} })).status === 401, 'LAN device cannot clear the ledger');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/settings', json: {} })).status === 401, 'LAN device cannot change settings');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/restart', json: {} })).status === 401, 'LAN device cannot restart the server');
+      const lanPage = await request(lan, port, { urlPath: '/config' });
+      ok(lanPage.status === 302 && String(lanPage.headers.location).startsWith('/login'), 'LAN device is sent to the sign-in page');
+      ok((await request(lan, port, { urlPath: '/login' })).status === 200, 'sign-in page loads');
+
+      console.log('Overlays and the phone are unaffected by the password');
+      ok((await request(lan, port, { urlPath: '/overlay/alerts' })).status === 200, 'overlay page still loads');
+      ok((await request(lan, port, { urlPath: '/js/overlay.js' })).status === 200, 'overlay script still loads');
+      ok((await request(lan, port, { urlPath: '/api/settings' })).status === 200, 'overlay can still read settings');
+      ok((await request(lan, port, { urlPath: '/health' })).status === 200, 'phone health check still works');
+      const lanPhone = await wsOpen(lan, port, '/android');
+      ok(lanPhone !== null, 'phone still connects');
+      const lanObs = await wsOpen(lan, port, '/', { Origin: `http://${lan}:${port}` });
+      ok(lanObs !== null, 'overlay feed still connects');
+      if (lanPhone) lanPhone.close();
+      if (lanObs) lanObs.close();
+
+      console.log('Signing in');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/login', json: { password: 'wrong-password' } })).status === 401, 'wrong password is refused');
+      const login = await request(lan, port, { method: 'POST', urlPath: '/api/auth/login', json: { password: PASSWORD } });
+      const cookie = sessionCookie(login);
+      ok(login.status === 200 && cookie.startsWith('streampe_admin='), 'correct password signs in');
+      ok(/HttpOnly/i.test(login.headers['set-cookie'][0]) && /SameSite=Strict/i.test(login.headers['set-cookie'][0]), 'session cookie is HttpOnly and SameSite=Strict');
+      ok((await request(lan, port, { urlPath: '/api/donations', headers: { Cookie: cookie } })).status === 200, 'signed-in LAN device can use the API');
+      ok((await request(lan, port, { urlPath: '/config', headers: { Cookie: cookie } })).status === 200, 'signed-in LAN device opens the dashboard');
+      ok((await request(lan, port, { urlPath: '/api/donations', headers: { Cookie: 'streampe_admin=9999999999999.deadbeef' } })).status === 401, 'forged session cookie is refused');
+
+      console.log('Changing the password and lockout');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'another-password-1' } })).status === 401, 'LAN device without a session cannot change the password');
+      const changed = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'another-password-1' } });
+      ok(changed.status === 200, 'password can be changed from the server PC');
+      ok((await request(lan, port, { urlPath: '/api/donations', headers: { Cookie: cookie } })).status === 401, 'changing the password signs out existing sessions');
+      for (let i = 0; i < 5; i++) {
+        await request(lan, port, { method: 'POST', urlPath: '/api/auth/login', json: { password: `guess-${i}` } });
+      }
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/login', json: { password: 'another-password-1' } })).status === 429, 'five wrong guesses lock the device out');
+
+      console.log('Password turned off');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: '' } })).status === 401, 'LAN device without a session cannot turn the password off');
+      const removed = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: '' } });
+      ok(removed.status === 200 && removed.data.passwordEnabled === false, 'password can be turned off from the server PC');
+      ok((await request(lan, port, { urlPath: '/api/donations' })).status === 200, 'LAN access is open again');
+    }
+
+    console.log(`\n🎉 Real-server security tests passed (${passed} assertions)`);
+  } catch (err) {
+    failed = true;
+    console.error('❌ Real-server security test failed:', err.message);
+  } finally {
+    if (child) {
+      child.removeAllListeners('exit');
+      child.kill();
+      await new Promise(r => setTimeout(r, 500));
+    }
+    try { fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (_) { }
+    process.exit(failed ? 1 : 0);
+  }
+})();

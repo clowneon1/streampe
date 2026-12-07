@@ -13,6 +13,8 @@ const winston = require('winston');
 require('winston-daily-rotate-file');
 const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
+const requestGuards = require('./request-guards');
+const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
 const {
@@ -56,6 +58,13 @@ if (!fs.existsSync(PUBLIC_DIR)) {
 // In compiled/production runtime, use AppData (%APPDATA%\StreamPe) or custom configured path
 let defaultAppDataDir = isDev ? path.join(__dirname, 'data') : getDefaultAppDataDir();
 let writableBaseDir = isDev ? path.join(__dirname, 'data') : defaultAppDataDir;
+
+// Automated tests run the real server against a throwaway folder with OS integration switched off.
+const IS_TEST_MODE = process.env.STREAMPE_TEST_MODE === '1';
+if (IS_TEST_MODE && process.env.STREAMPE_DATA_DIR) {
+  defaultAppDataDir = path.resolve(process.env.STREAMPE_DATA_DIR);
+  writableBaseDir = defaultAppDataDir;
+}
 
 if (!isDev) {
   try {
@@ -113,12 +122,25 @@ if (isCompiled) {
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 1024 * 1024,
+  verifyClient: (info) => requestGuards.isRequestAllowed(info.req)
+});
 const obsClients = new Set();
 const androidClients = new Set();
 
+app.use(requestGuards.originGuard);
+app.use((req, res, next) => adminAuth.guard(req, res, next));
+app.use([
+  '/api/system/open-speech-settings',
+  '/api/system/open-browser',
+  '/api/system/open-explorer',
+  '/api/system/pick-folder',
+  '/api/system/startup',
+  '/api/system/firewall'
+], requestGuards.desktopOnly);
 app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 app.get('/favicon.ico', (req, res) => {
@@ -305,7 +327,7 @@ async function fetchAllEdgeVoices() {
 }
 
 // Pre-warm voice catalog
-fetchAllEdgeVoices().catch(() => {});
+if (!IS_TEST_MODE) fetchAllEdgeVoices().catch(() => {});
 
 app.get('/api/tts/voices', async (req, res) => {
   try {
@@ -406,6 +428,7 @@ const storageRoot = (!isDev && customPaths.storageRootDir && customPaths.storage
 const LOG_DIR = path.join(storageRoot, 'logs');
 const SETTINGS_DIR = path.join(storageRoot, 'config');
 const DATA_DIR = isDev ? storageRoot : path.join(storageRoot, 'data');
+const adminAuth = createAdminAuth(path.join(SETTINGS_DIR, 'admin-auth.json'));
 
 for (const dir of [LOG_DIR, SETTINGS_DIR, DATA_DIR]) {
   try {
@@ -2908,9 +2931,13 @@ app.post('/api/system/start-minimized', (req, res) => {
 app.post('/api/system/open-browser', (req, res) => {
   const { url } = req.body || {};
   const actualPort = server.address() ? server.address().port : (process.env.PORT || 2907);
-  const targetUrl = url || `http://127.0.0.1:${actualPort}/config`;
-  if (process.platform === 'win32') {
-    exec(`start "" "${targetUrl}"`);
+  let targetUrl = `http://127.0.0.1:${actualPort}/config`;
+  if (url) {
+    targetUrl = requestGuards.resolveLocalPageUrl(url, actualPort, getLocalIpAddresses().map(i => i.address));
+    if (!targetUrl) return res.status(400).json({ ok: false, error: 'Only StreamPe pages on this PC can be opened' });
+  }
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
+    child_process.execFile('explorer.exe', [targetUrl], () => { });
   }
   res.json({ ok: true });
 });
@@ -2918,9 +2945,14 @@ app.post('/api/system/open-browser', (req, res) => {
 app.post('/api/system/open-explorer', (req, res) => {
   const { folderPath } = req.body || {};
   if (!folderPath) return res.status(400).json({ ok: false, error: 'folderPath required' });
-  const safePath = path.resolve(folderPath);
-  if (process.platform === 'win32') {
-    exec(`explorer "${safePath}"`);
+  const safePath = path.resolve(String(folderPath));
+  let isDirectory = false;
+  try { isDirectory = fs.statSync(safePath).isDirectory(); } catch (_) { }
+  if (!isDirectory || !requestGuards.isPathInside(safePath, [storageRoot, SETTINGS_DIR, DATA_DIR, LOG_DIR])) {
+    return res.status(400).json({ ok: false, error: 'Only StreamPe storage folders can be opened' });
+  }
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
+    child_process.execFile('explorer.exe', [safePath], () => { });
   }
   res.json({ ok: true });
 });
@@ -3046,6 +3078,62 @@ app.post('/api/system/firewall', (req, res) => {
     if (!success && error) return res.status(500).json({ ok: false, error });
     res.json({ ok: true });
   });
+});
+
+// ── Optional Dashboard Password ──────────────────────────────────────
+app.get('/login', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'login.html')));
+
+app.get('/api/auth/status', (req, res) => {
+  const isLocal = requestGuards.isLoopbackRequest(req);
+  res.json({
+    ok: true,
+    passwordEnabled: adminAuth.isEnabled(),
+    authenticated: !adminAuth.isEnabled() || isLocal || adminAuth.isAuthenticated(req),
+    isLocal
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const ip = req.socket?.remoteAddress || 'unknown';
+  if (!adminAuth.isEnabled()) return res.json({ ok: true });
+  if (adminAuth.isLockedOut(ip)) {
+    return res.status(429).json({ ok: false, error: 'Too many attempts. Wait a minute and try again.' });
+  }
+  if (!adminAuth.verifyPassword((req.body || {}).password)) {
+    adminAuth.recordFailure(ip);
+    log.warn('Auth', `Failed dashboard sign-in from ${ip}`);
+    return res.status(401).json({ ok: false, error: 'Incorrect password' });
+  }
+  adminAuth.clearFailures(ip);
+  res.setHeader('Set-Cookie', adminAuth.sessionCookieHeader());
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', adminAuth.clearCookieHeader());
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/password', (req, res) => {
+  const isLocal = requestGuards.isLoopbackRequest(req);
+  if (adminAuth.isEnabled() && !isLocal && !adminAuth.isAuthenticated(req)) {
+    return res.status(401).json({ ok: false, error: 'Sign-in required', loginRequired: true });
+  }
+  const password = (req.body || {}).password;
+  try {
+    if (!password) {
+      adminAuth.removePassword();
+      res.setHeader('Set-Cookie', adminAuth.clearCookieHeader());
+      log.info('Auth', 'Dashboard password turned off');
+      return res.json({ ok: true, passwordEnabled: false });
+    }
+    adminAuth.setPassword(password);
+    res.setHeader('Set-Cookie', adminAuth.sessionCookieHeader());
+    log.info('Auth', 'Dashboard password set');
+    res.json({ ok: true, passwordEnabled: true });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
 });
 
 app.get('/api/logs/live', (req, res) => {
@@ -3509,6 +3597,7 @@ function startServer(portIdx = 0) {
     }
 
     saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+    if (IS_TEST_MODE) return;
     ensureWindowsFirewallMdnsRule();
     autoSyncWindowsStartupPath();
     startMdnsDiscovery(activeServerPort);
@@ -3542,7 +3631,7 @@ function startServer(portIdx = 0) {
   });
 }
 
-startServer(0);
+startServer(IS_TEST_MODE ? FALLBACK_PORTS.length - 1 : 0);
 
 // Export the http.Server instance
 module.exports = server;

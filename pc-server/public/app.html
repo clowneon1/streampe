@@ -336,6 +336,25 @@
       </label>
     </div>
 
+    <!-- Dashboard Password Card -->
+    <div class="section-card" id="password-card">
+      <span class="card-title">Dashboard Password</span>
+
+      <div class="checkbox-row" style="cursor: default;">
+        <div class="checkbox-label">
+          <span class="checkbox-title">Require sign-in from other devices</span>
+          <span class="checkbox-sub" id="password-status">Loading…</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 6px; margin-top: 4px;">
+        <input type="password" id="input-admin-password" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New dashboard password"
+          style="flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 11.5px; background: var(--surface-card); color: inherit; border: 1px solid var(--border-color); border-radius: var(--radius-btn);" />
+        <button type="button" id="btn-set-password" class="btn-copy" style="height: 28px; padding: 0 10px; font-size: 11px;">Set</button>
+        <button type="button" id="btn-remove-password" class="btn-copy" style="height: 28px; padding: 0 10px; font-size: 11px; display: none;">Turn off</button>
+      </div>
+    </div>
+
     <!-- Storage Root Card -->
     <div class="section-card" id="storage-card">
       <span class="card-title">Storage Directory</span>
@@ -407,6 +426,7 @@
 
   <div id="toast">Copied to clipboard!</div>
 
+  <script src="js/auth-client.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -50,13 +50,60 @@ This document tracks security findings by section as audits are completed.
 ---
 
 ### Networking
-*Status: Pending audit*
+*Status: AUDITED 2026-12-07 by code reading of `pc-server/server.js`. Nothing was exploited or run; no fixes applied yet.*
 
-| Severity | Issue | Location | Phase 0? | Status |
-|----------|-------|----------|----------|--------|
-| - | - | - | - | Awaiting audit |
+| ID | Severity | Issue | Location | Phase 0? | Status |
+|----|----------|-------|----------|----------|--------|
+| N1 | 🔴 CRITICAL | Command injection: request body `url` / `folderPath` is interpolated into a shell string passed to `exec()` | `server.js:2908-2926` (`/api/system/open-browser`, `/api/system/open-explorer`) | YES | Open |
+| N2 | 🔴 CRITICAL | No authentication on any HTTP route while the server listens on `0.0.0.0`. `SESSION_TOKEN` is generated but never checked, and `/health` hands it to anyone | `server.js:3501`, `3032`, `3285-3302` | YES | Open |
+| N3 | 🟠 HIGH | Cross-site requests are accepted: no `Origin`/`Host` validation, and `express.urlencoded` lets a plain HTML form reach every POST route without a CORS preflight | `server.js:120-121` | YES | Open |
+| N4 | 🟠 HIGH | `/android` WebSocket accepts any client with no token or origin check; messages become on-stream alerts and ledger entries | `server.js:3146-3219` | YES | Open |
+| N5 | 🟠 HIGH | OBS WebSocket (any path other than `/android`) sends full settings and every live payment to any client, including a web page | `server.js:3231-3243` | YES | Open |
+| N6 | 🟡 MEDIUM | Unauthenticated destructive and system routes: clear/replace ledgers, change storage root (copies data to any directory), restart/stop server, edit startup registry entry, raise UAC firewall prompt | `server.js:2352, 2586, 2746, 2776, 2878, 3013, 3044` | YES (closed by N2 fix) | Open |
+| N7 | 🟡 MEDIUM | Memory DoS: 50 MB JSON/urlencoded body limit and no `maxPayload` on the WebSocket server (ws default is 100 MiB) | `server.js:116, 120-121` | NO | Open |
+| N8 | 🟡 MEDIUM | `GET /api/test` changes state (fires an alert; writes to goal/leaderboard when isolated mode is off) | `server.js:3106` | NO | Open |
+| N9 | 🟢 LOW | TTS endpoints are an open proxy to Microsoft/Google; `/api/tts/edge` has no text length cap | `server.js:340-387` | NO | Open |
+| N10 | 🟢 LOW | Information disclosure: `/health`, `/api/network-info`, `/api/system/paths`, UDP discovery reply expose hostname, IPs, filesystem paths. mDNS advertises `sessionRequired: 'true'` although nothing is required | `server.js:2731, 2824, 3285, 3316, 3430` | NO | Open |
+| N11 | 🟢 LOW | `/api/system/pick-folder` writes a fixed-name `.ps1` to the temp dir and runs it with `-ExecutionPolicy Bypass` (local race) | `server.js:2928-3005` | NO | Open |
+| N12 | 🟢 LOW | Dead/incorrect code: second `/api/tts/google` handler is shadowed; `/api/system/server-start` rebinds to `PORT`/2907 instead of the active fallback port | `server.js:1999, 3028` | NO | Open |
 
-**Critical Issues Found:** 0
+**Critical Issues Found:** 2 &nbsp; **High:** 3 &nbsp; **Medium:** 3 &nbsp; **Low:** 4
+
+#### Fix status (2026-12-07, branch `audit/networking`)
+| ID | Status | What changed |
+|----|--------|--------------|
+| N1 | ✅ Fixed | `open-browser` and `open-explorer` no longer use a shell. They launch `explorer.exe` with an argument array, accept only this server's own page URLs and StreamPe storage folders, and are loopback-only. |
+| N3 | ✅ Fixed | `originGuard` rejects requests whose `Origin` differs from `Host`, cross-site `/api/*` fetches, and unrecognised `Host` names (DNS rebinding). `express.urlencoded` removed. LAN devices using an IP address or the machine name are unaffected. |
+| N4 | 🟡 Partly fixed | Web pages can no longer connect (WebSocket `Origin` check). A device on the LAN can still send fake payments until pairing exists. |
+| N5 | 🟡 Partly fixed | Same `Origin` check. LAN devices can still read the overlay feed, which is required for the two-PC overlay setup. |
+| N2, N6 | 🟡 Opt-in fix | Dashboard and API stay open on the LAN by default for zero-friction setup (Decision 5). An optional dashboard password (`admin-auth.js`) now closes this for users who set one: other devices must sign in for the dashboard and every `/api/*` route except overlay reads; the server PC is never prompted. Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are loopback-only regardless. |
+| N7 | 🟡 Partly fixed | WebSocket `maxPayload` set to 1 MiB. The 50 MB JSON body limit is unchanged because import needs it. |
+| N8–N12 | Open | Not addressed in this pass. |
+
+Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-auth.js` (47 assertions) and the full `npm test` suite pass. The password card and sign-in page have not been viewed in a browser. `tests/test-server-security.js` (58 assertions) starts the real `server.js` in test mode (`STREAMPE_TEST_MODE=1`: throwaway data folder, random port, no registry/firewall/discovery, no Explorer launches) and checks N1, N3, N4, N5, N7 and the password flow end to end, using the machine's LAN address to act as another device. The suite is not run on GitHub Actions; `scripts/package-release.js` runs it as the first step of every release build and aborts the build (before the version bump) if anything fails. Still manual: the real Explorer/browser launch in the packaged desktop app.
+
+#### Attack chains
+- **Drive-by code execution (N1 + N3).** Any web page the streamer opens can submit a hidden form to `http://127.0.0.1:2907/api/system/open-browser` with `url=" & <command> & "`. The form post is a "simple" request, so the browser sends it without a preflight, and the server runs the command as the streamer's Windows user. Fallback ports must be guessed, but the default is fixed.
+- **LAN code execution (N1 + N2).** Any device on the same Wi-Fi can send the same request directly.
+- **Fake donations (N4).** A LAN device, or a web page via `new WebSocket('ws://127.0.0.1:2907/android')` (WebSockets are not covered by CORS), can push arbitrary alerts on stream and into the ledger.
+- **Donation data theft (N2, N5).** LAN devices can download the full ledger (`/api/donations`, `/api/donations/csv`, `/api/donations/export-zip`) and logs. A web page can read live payments and settings over the OBS WebSocket.
+
+#### Checked and found fine
+- Log routes validate `date` with `^\d{4}-\d{2}-\d{2}$` before building a path.
+- Ledger paths use a regex-validated `YYYY-MM` key; the `profile` parameter is not used in ledger or metadata paths.
+- The remaining `exec()` calls (startup registry, firewall, speech settings) use constants or the app's own exe path, not request data.
+
+#### Not covered in this section
+- `aliases-store.js` path handling for the `profile` parameter (Database section).
+- SSML construction for Edge TTS, `update-manager.js`, `src-tauri/src/lib.rs` (App/Core section).
+- Android client behaviour (Android section).
+
+#### Proposed fixes (need a decision before implementing)
+1. **N1:** replace shell `exec` with `execFile`/`spawn` and argument arrays; accept only `http://127.0.0.1:<port>/...` URLs; restrict `folderPath` to the app's own storage directories.
+2. **N2/N6:** restrict the dashboard and all `/api/*` routes to loopback connections. Only `/health` and the `/android` WebSocket stay reachable from the LAN, because the phone needs them. Stop returning the session token from `/health`.
+3. **N3/N5:** reject requests and WebSocket upgrades whose `Origin` or `Host` is not the local server; remove `express.urlencoded`.
+4. **N4:** require a pairing token on `/android` (delivered by the QR code). This needs a matching Android app change.
+5. **N7:** lower body limit for all routes except import; set `maxPayload` on the WebSocket server.
 
 ---
 
@@ -97,11 +144,11 @@ This document tracks security findings by section as audits are completed.
 
 | Priority | Count |
 |----------|-------|
-| 🔴 Critical | 2 |
-| 🟠 High | 3 |
-| 🟡 Medium | 3 |
-| 🟢 Low | 0 |
-| **TOTAL** | **9** |
+| 🔴 Critical | 2 fixed (deps), 2 open (networking) |
+| 🟠 High | 3 fixed (deps), 3 open (networking) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps), 3 open (networking) |
+| 🟢 Low | 4 open (networking) |
+| **TOTAL** | **21** (12 open) |
 
 ---
 
