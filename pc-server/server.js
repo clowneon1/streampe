@@ -13,6 +13,7 @@ const winston = require('winston');
 require('winston-daily-rotate-file');
 const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
+const requestGuards = require('./request-guards');
 const updateManager = require('./update-manager');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
 const {
@@ -113,12 +114,24 @@ if (isCompiled) {
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 1024 * 1024,
+  verifyClient: (info) => requestGuards.isRequestAllowed(info.req)
+});
 const obsClients = new Set();
 const androidClients = new Set();
 
+app.use(requestGuards.originGuard);
+app.use([
+  '/api/system/open-speech-settings',
+  '/api/system/open-browser',
+  '/api/system/open-explorer',
+  '/api/system/pick-folder',
+  '/api/system/startup',
+  '/api/system/firewall'
+], requestGuards.desktopOnly);
 app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 app.get('/favicon.ico', (req, res) => {
@@ -2908,9 +2921,13 @@ app.post('/api/system/start-minimized', (req, res) => {
 app.post('/api/system/open-browser', (req, res) => {
   const { url } = req.body || {};
   const actualPort = server.address() ? server.address().port : (process.env.PORT || 2907);
-  const targetUrl = url || `http://127.0.0.1:${actualPort}/config`;
+  let targetUrl = `http://127.0.0.1:${actualPort}/config`;
+  if (url) {
+    targetUrl = requestGuards.resolveLocalPageUrl(url, actualPort, getLocalIpAddresses().map(i => i.address));
+    if (!targetUrl) return res.status(400).json({ ok: false, error: 'Only StreamPe pages on this PC can be opened' });
+  }
   if (process.platform === 'win32') {
-    exec(`start "" "${targetUrl}"`);
+    child_process.execFile('explorer.exe', [targetUrl], () => { });
   }
   res.json({ ok: true });
 });
@@ -2918,9 +2935,14 @@ app.post('/api/system/open-browser', (req, res) => {
 app.post('/api/system/open-explorer', (req, res) => {
   const { folderPath } = req.body || {};
   if (!folderPath) return res.status(400).json({ ok: false, error: 'folderPath required' });
-  const safePath = path.resolve(folderPath);
+  const safePath = path.resolve(String(folderPath));
+  let isDirectory = false;
+  try { isDirectory = fs.statSync(safePath).isDirectory(); } catch (_) { }
+  if (!isDirectory || !requestGuards.isPathInside(safePath, [storageRoot, SETTINGS_DIR, DATA_DIR, LOG_DIR])) {
+    return res.status(400).json({ ok: false, error: 'Only StreamPe storage folders can be opened' });
+  }
   if (process.platform === 'win32') {
-    exec(`explorer "${safePath}"`);
+    child_process.execFile('explorer.exe', [safePath], () => { });
   }
   res.json({ ok: true });
 });

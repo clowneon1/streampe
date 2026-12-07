@@ -64,7 +64,25 @@
 
 ---
 
+## Decision 5: LAN access stays open by default (supersedes Decision 3)
+**Date:** 2026-12-07  
+**Decision:** Keep listening on `0.0.0.0` with no mandatory password or pairing. Setup must stay seamless.  
+**Rationale:**
+- The phone must reach the PC over Wi-Fi.
+- The server may run on a separate machine (e.g. a Raspberry Pi) with overlays and the dashboard opened from another PC.
+
+**Details:**
+- Overlays, the dashboard and the API remain reachable from any LAN device.
+- An admin password for remote dashboard access will be an opt-in setting, off by default (not built yet).
+- Phone pairing (QR with a persistent server ID and key, address found by discovery) will also be opt-in (not built yet).
+- Actions on the server's own desktop are loopback-only.
+- Cross-site browser requests and WebSocket connections are blocked; this is invisible to users.
+
+**Accepted risk:** without the opt-in password, any device on the same network can change settings, read or clear the donation ledger, and send fake payment alerts.
+
+---
+
 ## Upcoming Decisions Needed
-- [ ] Which section to audit first?
-- [ ] Default --allow-lan flag value (enabled/disabled)?
-- [ ] Phase 0 priority: quick wins or foundation first?
+- [ ] Build the opt-in admin password in 2.5 or later?
+- [ ] Build opt-in phone pairing in 2.5 (needs an Android release) or later?
+- [ ] Make the server port sticky so overlay URLs survive restarts?

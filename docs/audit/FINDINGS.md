@@ -69,6 +69,19 @@ This document tracks security findings by section as audits are completed.
 
 **Critical Issues Found:** 2 &nbsp; **High:** 3 &nbsp; **Medium:** 3 &nbsp; **Low:** 4
 
+#### Fix status (2026-12-07, branch `audit/networking`)
+| ID | Status | What changed |
+|----|--------|--------------|
+| N1 | ✅ Fixed | `open-browser` and `open-explorer` no longer use a shell. They launch `explorer.exe` with an argument array, accept only this server's own page URLs and StreamPe storage folders, and are loopback-only. |
+| N3 | ✅ Fixed | `originGuard` rejects requests whose `Origin` differs from `Host`, cross-site `/api/*` fetches, and unrecognised `Host` names (DNS rebinding). `express.urlencoded` removed. LAN devices using an IP address or the machine name are unaffected. |
+| N4 | 🟡 Partly fixed | Web pages can no longer connect (WebSocket `Origin` check). A device on the LAN can still send fake payments until pairing exists. |
+| N5 | 🟡 Partly fixed | Same `Origin` check. LAN devices can still read the overlay feed, which is required for the two-PC overlay setup. |
+| N2, N6 | ⚠️ Accepted by default | Dashboard and API stay open on the LAN for zero-friction setup (Decision 5). Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are now loopback-only. |
+| N7 | 🟡 Partly fixed | WebSocket `maxPayload` set to 1 MiB. The 50 MB JSON body limit is unchanged because import needs it. |
+| N8–N12 | Open | Not addressed in this pass. |
+
+Verification: `tests/test-request-guards.js` (32 assertions) and the full `npm test` suite pass. The real server was not launched and the desktop app was not rebuilt, so the two launch routes and the packaged build still need a manual check.
+
 #### Attack chains
 - **Drive-by code execution (N1 + N3).** Any web page the streamer opens can submit a hidden form to `http://127.0.0.1:2907/api/system/open-browser` with `url=" & <command> & "`. The form post is a "simple" request, so the browser sends it without a preflight, and the server runs the command as the streamer's Windows user. Fallback ports must be guessed, but the default is fixed.
 - **LAN code execution (N1 + N2).** Any device on the same Wi-Fi can send the same request directly.
