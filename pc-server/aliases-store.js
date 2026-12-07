@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
+const { writeFileAtomic } = require('./storage-safety');
 
 let baseDataDir = '';
 // Centralized in-memory store
@@ -152,7 +153,7 @@ function saveAliases() {
   }
 
   try {
-    fs.writeFileSync(filePath, csv, 'utf8');
+    writeFileAtomic(filePath, csv);
   } catch (err) {
     console.error(`[AliasesStore] Error saving centralized aliases:`, err.message);
   }

@@ -195,5 +195,62 @@ console.log('Custom JavaScript is gone: only HTML and CSS are customisable (U8)'
   ok(/data-studio-lang="html"/.test(page) && /data-studio-lang="css"/.test(page), 'Code Studio keeps its HTML and CSS tabs');
 }
 
-console.log(`\nUI hardening:${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+console.log('Import: replace must be confirmed, and the result is reported in full (D2)');
+(async () => {
+  const config = read('js/config.js');
+  const lift = (name) => new Function(`${extractFunction(config, name)}\n  return ${name};`)();
+  const confirmImportMode = lift('confirmImportMode');
+  const importResultText = lift('importResultText');
+
+  let asked = 0;
+  let shown = null;
+  const ask = (answer) => (options) => { asked++; shown = options; return Promise.resolve(answer); };
+
+  ok(await confirmImportMode('merge', ask(null)) === true && asked === 0, 'merge imports without a prompt');
+  ok(await confirmImportMode('replace', ask(null)) === false && asked === 1, 'replace is refused when the prompt is cancelled');
+  ok(await confirmImportMode('replace', ask(true)) === true && asked === 2, 'replace goes ahead only after the prompt is confirmed');
+  ok(/all profiles/.test(shown.message) && /backup/.test(shown.message), 'the prompt says every profile is affected and a backup is kept');
+  ok(/await confirmImportMode\(importMode,[^\n]*\)\)\) return;\s*const reader = new FileReader\(\)/.test(config),
+    'the import button waits for that answer before reading the file');
+
+  ok(importResultText({ importedCount: 3, aliasCount: 1 }) === 'Imported 3 payments and 1 aliases.', 'a plain import reports counts only');
+  const full = importResultText({ importedCount: 3, aliasCount: 0, skippedCount: 2, backup: 'ledger-2026-12-07_10-00-00' });
+  ok(/Skipped 2/.test(full) && /backups\/ledger-2026-12-07_10-00-00/.test(full), 'skipped rows and the backup folder are reported');
+
+  // The dialog: a "replace" checkbox (off by default) with a warning shown only while ticked.
+  const page = read('config.html');
+  ok(!/select-import-mode/.test(page + config) && /<input type="checkbox" id="chk-import-replace" \/>/.test(page),
+    'replace is an unticked checkbox, not a dropdown');
+  ok(/id="import-replace-warning" style="display: none;">[\s\S]{0,200}all profiles/.test(page),
+    'the warning starts hidden and says every profile is affected');
+  ok(/el\('chk-import-replace'\)\.checked \? 'replace' : 'merge'/.test(config), 'the checkbox decides the import mode');
+  ok((config.match(/el\('chk-import-replace'\)\.checked = false;\s*refreshImportDialog\(\);/g) || []).length === 2,
+    'opening the dialog always starts on merge');
+
+  const importFileLabel = lift('importFileLabel');
+  ok(importFileLabel(null) === 'Choose a .zip or .csv file', 'the picker asks for a file when none is chosen');
+  ok(importFileLabel({ name: 'ledger.csv', size: 300 }) === 'ledger.csv (1 KB)'
+    && importFileLabel({ name: 'backup.zip', size: 3 * 1024 * 1024 }) === 'backup.zip (3.0 MB)', 'the picker shows the chosen file and its size');
+
+  const nodes = {
+    'input-import-file-picker': { files: [{ name: ATTACK, size: 2048 }] },
+    'chk-import-replace': { checked: true },
+    'import-file-name': {},
+    'import-file-pick': { classList: { toggle(name, on) { this[name] = on; } } },
+    'import-replace-warning': { style: {} }
+  };
+  const refresh = new Function('el', 'importFileLabel', `${extractFunction(config, 'refreshImportDialog')}\n  return refreshImportDialog;`)((id) => nodes[id], importFileLabel);
+  refresh();
+  ok(nodes['import-replace-warning'].style.display === 'flex', 'ticking replace shows the warning');
+  ok(nodes['import-file-name'].textContent === `${ATTACK} (2 KB)` && nodes['import-file-name'].innerHTML === undefined
+    && nodes['import-file-pick'].classList['has-file'] === true, 'the file name is shown as plain text');
+  nodes['chk-import-replace'].checked = false;
+  nodes['input-import-file-picker'].files = [];
+  refresh();
+  ok(nodes['import-replace-warning'].style.display === 'none' && nodes['import-file-pick'].classList['has-file'] === false,
+    'unticking hides the warning again');
+  ok(/#app-modal\s*\{\s*z-index:\s*100000/.test(read('css/config.css')), 'the confirm dialog is stacked above the import dialog');
+
+  console.log(`\nUI hardening:${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

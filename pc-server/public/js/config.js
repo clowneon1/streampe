@@ -182,6 +182,43 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => toast.classList.remove('show'), 3000);
   }
 
+  // Replacing the ledger erases every payment, so it must be confirmed first.
+  // `ask` shows a confirm dialog and resolves truthy only when the user agrees.
+  function confirmImportMode(mode, ask) {
+    if (mode !== 'replace') return Promise.resolve(true);
+    return ask({
+      title: 'Replace all payments?',
+      message: 'This erases every payment in the ledger, for all profiles, and keeps only what is in this file. A backup of the current ledger is saved first.',
+      confirmText: 'Replace ledger'
+    }).then(Boolean);
+  }
+
+  // Text for the import dialog's file picker: the chosen file's name and size.
+  function importFileLabel(file) {
+    if (!file) return 'Choose a .zip or .csv file';
+    const kb = file.size / 1024;
+    const size = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
+    return `${file.name} (${size})`;
+  }
+
+  // Keeps the import dialog in step with its inputs: file name, and the replace warning.
+  function refreshImportDialog() {
+    const input = el('input-import-file-picker');
+    const file = input && input.files ? input.files[0] : null;
+    const replace = !!(el('chk-import-replace') && el('chk-import-replace').checked);
+    if (el('import-file-name')) el('import-file-name').textContent = importFileLabel(file);
+    if (el('import-file-pick')) el('import-file-pick').classList.toggle('has-file', !!file);
+    if (el('import-replace-warning')) el('import-replace-warning').style.display = replace ? 'flex' : 'none';
+  }
+
+  // Success text for an import: what was imported, what was skipped, where the backup is.
+  function importResultText(data) {
+    const parts = [`Imported ${data.importedCount || 0} payments and ${data.aliasCount || 0} aliases.`];
+    if (data.skippedCount > 0) parts.push(`Skipped ${data.skippedCount} without a valid amount.`);
+    if (data.backup) parts.push(`Old ledger saved in backups/${data.backup}.`);
+    return parts.join(' ');
+  }
+
   // ── Universal Modal Controller ───────────────────────────────
   const AppModal = {
     overlay: el('app-modal'),
@@ -2804,7 +2841,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const modal = el('modal-import-backup');
       if (modal) {
         if (el('input-import-file-picker')) el('input-import-file-picker').value = '';
-        if (el('select-import-mode')) el('select-import-mode').value = 'merge';
+        if (el('chk-import-replace')) el('chk-import-replace').checked = false;
+        refreshImportDialog();
         modal.style.display = 'flex';
         setTimeout(() => modal.classList.add('active'), 10);
       }
@@ -4353,7 +4391,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const modal = el('modal-import-backup');
       if (modal) {
         if (el('input-import-file-picker')) el('input-import-file-picker').value = '';
-        if (el('select-import-mode')) el('select-import-mode').value = 'merge';
+        if (el('chk-import-replace')) el('chk-import-replace').checked = false;
+        refreshImportDialog();
         modal.style.display = 'flex';
         setTimeout(() => modal.classList.add('active'), 10);
       }
@@ -4371,13 +4410,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    on('input-import-file-picker', 'change', refreshImportDialog);
+    on('chk-import-replace', 'change', refreshImportDialog);
     on('modal-import-backup-close', 'click', closeImportModal);
     on('btn-cancel-import-backup', 'click', closeImportModal);
     on('modal-import-backup', 'click', (e) => {
       if (e.target.id === 'modal-import-backup') closeImportModal(e);
     });
 
-    on('btn-submit-import-backup', 'click', () => {
+    on('btn-submit-import-backup', 'click', async () => {
       const fileInput = el('input-import-file-picker');
       const file = fileInput && fileInput.files ? fileInput.files[0] : null;
       if (!file) {
@@ -4386,7 +4427,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const activeProf = getCurrentProfileName();
-      const importMode = el('select-import-mode') ? el('select-import-mode').value : 'merge';
+      const importMode = el('chk-import-replace') && el('chk-import-replace').checked ? 'replace' : 'merge';
+      if (!(await confirmImportMode(importMode, (options) => AppModal.show(options)))) return;
       const reader = new FileReader();
 
       showToast(`<i data-lucide="upload"></i> Reading ${file.name}...`);
@@ -4401,7 +4443,7 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           const data = await res.json();
           if (data.ok) {
-            showToast(`<i data-lucide="check-circle"></i> Imported ${data.importedCount || 0} transactions and ${data.aliasCount || 0} aliases into profile [${activeProf}]`);
+            showToast(`<i data-lucide="check-circle"></i> ${importResultText(data)}`);
             fetchAndRenderAnalytics();
             fetchAndRenderLedger();
             closeImportModal();

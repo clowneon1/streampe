@@ -161,13 +161,64 @@ Verification: `tests/test-ui-hardening.js` (36 assertions) renders attack payloa
 ---
 
 ### Database
-*Status: Pending audit*
+*Status: Audited and fixed 2026-12-07, branch `audit/database`*
 
-| Severity | Issue | Location | Phase 0? | Status |
-|----------|-------|----------|----------|--------|
-| - | - | - | - | Awaiting audit |
+Scope: ledger CSV storage and month files, settings / profiles / metadata JSON, aliases, import / export / ZIP backup, storage-folder move, and how request parameters reach file paths (`server.js`, `aliases-store.js`, `public/js/lib/payments-csv.js`).
 
-**Critical Issues Found:** 0
+| ID | Severity | Issue | Location | Phase 0? | Status |
+|----|----------|-------|----------|----------|--------|
+| D1 | 🟠 HIGH | Storage folder can be changed by any device on the LAN. `POST /api/system/paths` accepts any path (including a network share) and, with `copyCurrentData`, copies config, ledger and logs there. After a restart the server reads its config, including the dashboard password file, from that location | `server.js` `/api/system/paths`, `migrateLocalDataIfNeeded` | YES | ✅ Fixed |
+| D2 | 🟠 HIGH | Import in "replace" mode deletes every ledger file before checking that the import contains anything. An unreadable, empty or aliases-only file wipes the ledger with no backup. Any mode other than `replace` / `merge` also deletes months missing from the file | `server.js` `/api/donations/import` | YES | ✅ Fixed |
+| D3 | 🟠 HIGH | Live payments are stored with the UTC date and the local time. In India, a payment between 00:00 and 05:29 is saved under the previous day, with its timestamp moved back 24 hours; on the 1st it lands in the previous month's file | `server.js` `processPaymentForGoalAndLeaderboard`, `autoMigrateInitialDonations` | YES | ✅ Fixed |
+| D4 | 🟠 HIGH | Files are written in place, and a file that fails to parse is replaced by defaults. A crash or power cut during a save leaves a cut-off `profiles.json` / `settings.json` / `metadata.json`; on next start the load fails and defaults are saved over it, losing all profiles and templates | `server.js` `loadProfilesStore`, `loadSettings`, `save*`; `aliases-store.js` | YES | ✅ Fixed |
+| D5 | 🟡 MEDIUM | `saveDonations` deletes every month file not in the list it is given. The legacy flat-file migration at startup passes it only that file's rows, so a `donations_*.csv` found next to an existing ledger (or a second such file) deletes the months it does not contain | `server.js` `saveDonations`, `migrateLegacyCsvDatabases` | NO | ✅ Fixed |
+| D6 | 🟡 MEDIUM | Profile names are not validated. `POST /api/profiles/switch` with `"constructor"` passes the existence check, replaces the live settings with a function, and is saved as the active profile, so the breakage survives restarts. `__proto__` behaves similarly on save | `server.js` `/api/profiles/*` | NO | ✅ Fixed |
+| D7 | 🟡 MEDIUM | Ledger files are rewritten while being read (startup "sanitize" and every load), with no backup. A damaged file, or one with extra columns, is silently replaced by whatever the parser made of it | `server.js` `sanitizeAllLedgerFiles`, `loadDonations` | NO | ✅ Fixed |
+| D8 | 🟡 MEDIUM | CSV formula injection. Payer-controlled name and note are stored and exported unchanged; a note starting with `=`, `+`, `-` or `@` runs as a formula when the export is opened in a spreadsheet | `payments-csv.js` `formatCsvRow`; export routes | NO | ✅ Fixed |
+| D9 | 🟡 MEDIUM | No type or length limits on stored payment fields (`id`, sender, message, source app, currency). Up to 1 MiB per field is written to the ledger; the last 50 payments are kept in `metadata.json` and sent to every overlay on each update | `server.js` `processPaymentForGoalAndLeaderboard`, `/api/donations/record` | NO | ✅ Fixed |
+| D10 | 🟢 LOW | ZIP import inflates entries with no size cap, and does not read ZIPs that use data descriptors (they parse as empty, which feeds D2) | `server.js` `parseZipEntries` | NO | ✅ Fixed |
+| D11 | 🟢 LOW | Import accepts negative amounts and impossible dates (month 13 creates `13.csv`) | `payments-csv.js` `parseCsv`, `normalizeDate` | NO | ✅ Fixed |
+| D12 | 🟢 LOW | Download file names are built from the `profile` query parameter without cleaning | `server.js` CSV / ZIP export routes | NO | ✅ Fixed |
+| D13 | 🟢 LOW | `processedAlertIds` grows for as long as the server runs | `server.js` | NO | ✅ Fixed |
+
+**Critical Issues Found:** 0 &nbsp; **High:** 4 (fixed) &nbsp; **Medium:** 5 (fixed) &nbsp; **Low:** 4 (fixed)
+
+#### How each was established
+- **Confirmed by running code:** D3 (with `TZ=Asia/Kolkata`, a payment at 00:30 on 1 Dec is stored as 30 Nov in the November file, timestamp −24 h); D6 load path (`migrateProfileStore` keeps `activeProfile: "constructor"`, which resolves to a function); D8 and D11 (formula text and a negative amount pass through `formatCsvRow` / `parseCsv` unchanged).
+- **From reading the code only, not exercised before fixing:** D1, D2, D4, D5, D7, D9, D10, D12, D13.
+- **Correction to the first write-up of D5:** it said a `profile` value shaped like `YYYY-MM` made record / edit / delete load a single month. That was wrong; `loadDonations` ignores the profile argument. The real exposure was the legacy migration described in the table.
+
+#### Checked and found fine
+- Ledger paths are built only from digits (`YYYY/MM.csv`); no request value can leave the data folder.
+- The `profile` parameter is not used in any file path. Ledger, metadata and aliases are single shared files, so the alias-store path concern carried over from Networking does not apply.
+- CSV quoting round-trips commas, quotes and newlines in names and messages.
+- Real payments are de-duplicated by id before being appended.
+
+#### Notes
+- All profiles share one ledger, one metadata file and one alias list. `profile` only labels responses and file names.
+- `templateId` and the simulated flag are not written to the CSV; they exist only in memory until the month is reloaded.
+- The ZIP writer falls back to CRC 0 when `zlib.crc32` is missing. Not checked on the packaged (Bun) runtime.
+
+#### What changed
+New module `storage-safety.js` holds the helpers; `server.js`, `aliases-store.js` and `public/js/lib/payments-csv.js` use them.
+
+| ID | Change |
+|----|--------|
+| D1 | `POST /api/system/paths` is available only on the server PC. Network-share and relative paths are refused, both in the request and when `path-config.json` is read at startup. |
+| D2 | Import reads and checks the whole file before touching anything. Unknown modes are refused. A "replace" needs at least one usable payment, and the current ledger is first copied to `<storage>/backups/ledger-<time>/` (newest five kept). An aliases-only file adds aliases and leaves the ledger alone. The default mode is now `merge`. |
+| D3 | Date and time of a live payment come from the same local clock. Existing rows are not changed (decision: going forward only). |
+| D4 | Settings, profiles, metadata, system config, path config, aliases and ledger rewrites go through a temp file and rename. A JSON file that cannot be parsed is kept as `<name>.corrupt-<time>` and reported in the log instead of being overwritten. |
+| D5 | `saveDonations` only deletes missing months when the caller passes the complete ledger and asks for it. The legacy migration now adds to the existing ledger. |
+| D6 | New profile names must be letters, digits (any script), space, dot, dash or underscore, up to 40 characters; `__proto__`, `constructor` and `prototype` are refused. Every profile lookup checks own properties, and an unknown profile name in a request means the active profile. A stored active profile that does not exist falls back to Default. |
+| D7 | A ledger file is rewritten only when quotes are balanced and its rows could be read, and an untouched `.bak` copy is kept before the first rewrite. |
+| D8 | Downloads (CSV, ZIP, aliases CSV) put a single quote before cells starting with `=`, `+`, `-`, `@`. Import removes it. The ledger on disk is unchanged. |
+| D9 | Payment fields are coerced to text and capped when stored (id 128, name 120, message 500, source app 60; currency must be a 3-letter code). Applies to live payments, manual entries, edits and imports. The live alert sent to overlays is not capped here. |
+| D10 | ZIP reading uses the central directory (data-descriptor archives now work), with a 100 MB inflated-size cap and at most 64 entries. |
+| D11 | Import skips rows with a zero or negative amount and reports how many. Impossible dates fall back to the payment's timestamp, so no `13.csv` can be created. |
+| D12 | Download file names are reduced to letters, digits, space, dot, dash and underscore. |
+| D13 | The processed-id set keeps the newest 5,000 ids. |
+
+Verification: `tests/test-storage-safety.js` (68 assertions, unit level, runs with `TZ=Asia/Kolkata` for D3) and new checks in `tests/test-server-security.js` (69 → 91 assertions) against the real server for D1, D2, D5, D6, D8, D9, D11 and D12. Full `npm test` passes (19 suites). Not exercised end to end: D4 on the real server (a crash mid-write is not simulated; the helpers are unit-tested), D7 and D10 through the server routes, D13, and the import dialog in a browser.
 
 ---
 
@@ -187,10 +238,10 @@ Verification: `tests/test-ui-hardening.js` (36 assertions) renders attack payloa
 | Priority | Count |
 |----------|-------|
 | 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
-| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI) |
-| 🟢 Low | 4 open (networking); 2 fixed, 2 open (UI) |
-| **TOTAL** | **31** (see each section's status table for what remains open) |
+| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI); 4 fixed (database) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database) |
+| 🟢 Low | 4 open (networking); 2 fixed, 2 open (UI); 4 fixed (database) |
+| **TOTAL** | **44** (see each section's status table for what remains open) |
 
 ---
 

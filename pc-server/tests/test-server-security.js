@@ -157,6 +157,66 @@ function waitForClose(ws, timeoutMs = 5000) {
     const profileCopy = (await request(local, port, { urlPath: '/api/profiles' })).data;
     ok(profileCopy.profilesMap[profileCopy.activeProfile].widgets.goal.title === 'Saved via config', 'the active profile holds the same saved settings');
 
+    console.log('Ledger and import safety (D2, D5, D8, D9, D11, D12)');
+    const ledger = async () => (await request(local, port, { urlPath: '/api/donations' })).data.transactions;
+    const jan = await post('/api/donations/record', { sender: 'Asha', amount: 100, date: '2026-01-15', time: '10:00:00' });
+    const feb = await post('/api/donations/record', {
+      sender: '=HYPERLINK("http://x","refund")', amount: 50, date: '2026-02-10', time: '11:00:00',
+      message: 'm'.repeat(2000), currency: 'rupees!!', sourceApp: { nested: true }, profile: '2026-02'
+    });
+    ok(jan.status === 200 && feb.status === 200 && (await ledger()).length === 2, 'two payments in two different months are recorded');
+    ok(feb.data.transaction.message.length === 500 && feb.data.transaction.currency === 'INR' && feb.data.transaction.sourceApp === 'Manual Entry',
+      'over-long and wrongly typed fields are capped or defaulted when stored');
+    ok(fs.existsSync(path.join(dataDir, '2026', '01.csv')) && fs.existsSync(path.join(dataDir, '2026', '02.csv')),
+      'a month-shaped profile value does not make a save drop the other months');
+
+    const download = await request(local, port, { urlPath: `/api/donations/csv?profile=${encodeURIComponent('a"b/../c')}` });
+    ok(download.text.includes(`"'=HYPERLINK(`), 'a downloaded CSV puts a quote in front of a formula-looking name');
+    ok(fs.readFileSync(path.join(dataDir, '2026', '02.csv'), 'utf8').includes(',"=HYPERLINK('), 'the ledger file on disk keeps the original name');
+    const disposition = download.headers['content-disposition'] || '';
+    ok(/^attachment; filename="[A-Za-z0-9 _.-]+"$/.test(disposition) && !disposition.includes('..'), `download file name is cleaned (${disposition})`);
+
+    const importFile = (csv, mode) => post('/api/donations/import', { csv, mode });
+    const garbage = await importFile('this is not a ledger\njust some text', 'replace');
+    ok(garbage.status === 400 && (await ledger()).length === 2, 'a "replace" import with nothing usable is refused and the ledger is untouched');
+    ok((await importFile(download.text, 'append')).status === 400 && (await ledger()).length === 2, 'an unknown import mode is refused');
+    const aliasOnly = await importFile('sender,alias,updatedAt\nAsha,Queen A,2026-01-01', 'replace');
+    ok(aliasOnly.status === 200 && aliasOnly.data.aliasCount === 1 && (await ledger()).length === 2, 'an aliases-only file in "replace" mode adds aliases and keeps the ledger');
+
+    const roundTrip = await importFile(download.text, 'merge');
+    const afterMerge = await ledger();
+    ok(roundTrip.status === 200 && afterMerge.length === 2 && afterMerge.some(t => (t.rawSender || t.sender) === '=HYPERLINK("http://x","refund")'),
+      're-importing a download restores the original name (no stray quote) and adds no duplicates');
+
+    const replacement = 'id,timestamp,date,time,sender,amount,currency,sourceApp,message\n'
+      + 'r1,,2026-03-05,09:00:00,Ravi,250,INR,GPay,hello\n'
+      + 'r2,,2026-03-06,09:00:00,Refund,-40,INR,GPay,negative\n'
+      + 'r3,,2026-13-45,09:00:00,BadDate,10,INR,GPay,impossible date\n';
+    const replaced = await importFile(replacement, 'replace');
+    const afterReplace = await ledger();
+    ok(replaced.status === 200 && replaced.data.importedCount === 2 && replaced.data.skippedCount === 1 && afterReplace.length === 2,
+      'a valid "replace" import works and skips the negative amount');
+    ok(!fs.existsSync(path.join(dataDir, '2026', '13.csv')), 'an impossible date does not create a month-13 file');
+    const backupDir = path.join(dataDir, 'backups', replaced.data.backup || 'missing');
+    ok(fs.existsSync(path.join(backupDir, '2026', '01.csv')) && fs.existsSync(path.join(backupDir, '2026', '02.csv')),
+      'the previous ledger is kept in a backup folder before a replace');
+
+    console.log('Profile names and storage folder (D1, D6)');
+    ok((await post('/api/profiles/switch', { name: 'constructor' })).status === 400, 'switching to "constructor" is refused');
+    ok((await post('/api/profiles/save', { name: '__proto__' })).status === 400 && (await post('/api/profiles/save', { name: '../evil' })).status === 400,
+      'reserved and path-like profile names are refused');
+    await post('/api/aliases', { sender: 'Asha', alias: 'Queen A', profile: 'constructor' });
+    await post('/api/goal/reset', { profile: 'toString' });
+    const namesAfter = (await request(local, port, { urlPath: '/api/profiles' })).data;
+    ok(JSON.stringify(namesAfter.profiles) === JSON.stringify(['Default']) && namesAfter.activeProfile === 'Default',
+      'unknown profile names in requests do not create or select profiles');
+    ok((await post('/api/profiles/save', { name: 'Night Stream' })).status === 200 && (await post('/api/profiles/switch', { name: 'Default' })).status === 200,
+      'a normal profile name still works');
+    ok((await request(local, port, { urlPath: '/api/settings' })).data.settings.widgets.goal.title === 'Saved via config', 'settings are intact afterwards');
+    ok((await post('/api/system/paths', { storageRootDir: '\\\\attacker\\share', copyCurrentData: true })).status === 400, 'a network share is refused as storage folder');
+    ok((await post('/api/system/paths', { storageRootDir: 'relative\\folder' })).status === 400, 'a relative storage folder is refused');
+    ok((await post('/api/system/paths', { storageRootDir: '' })).status === 200, 'resetting the storage folder to the default still works');
+
     console.log('Pages cannot be framed by another site (U1)');
     for (const urlPath of ['/config', '/overlay/alerts', '/overlay/goal', '/js/overlay.js', '/api/settings']) {
       const res = await request(local, port, { urlPath });
@@ -223,6 +283,7 @@ function waitForClose(ws, timeoutMs = 5000) {
       ok((await request(lan, port, { urlPath: '/config' })).status === 200, 'LAN device opens the dashboard without a prompt');
       ok((await request(lan, port, { urlPath: '/api/donations' })).status === 200, 'LAN device can use the API');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/open-browser', json: {} })).status === 403, 'LAN device cannot open a browser on the server PC');
+      ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/paths', json: { storageRootDir: os.tmpdir(), copyCurrentData: true } })).status === 403, 'LAN device cannot move the storage folder (D1)');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/system/open-explorer', json: { folderPath: paths.resolved.logsDir } })).status === 403, 'LAN device cannot open Explorer on the server PC');
 
       console.log('Password turned on');

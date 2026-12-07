@@ -113,6 +113,25 @@
     return str;
   }
 
+  // Spreadsheets run a cell that starts with = + - @ as a formula. Downloads
+  // put a single quote in front so it stays text; import removes it again.
+  function neutralizeFormula(val) {
+    if (val === null || val === undefined) return val;
+    const str = String(val);
+    return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+  }
+
+  function restoreFormula(val) {
+    if (typeof val !== 'string') return val;
+    return /^'[=+\-@\t\r]/.test(val) ? val.slice(1) : val;
+  }
+
+  function isRealCalendarDay(mo, da) {
+    const m = Number(mo);
+    const d = Number(da);
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  }
+
   function normalizeDate(val, fallbackTs) {
     if (val !== undefined && val !== null) {
       const str = String(val).trim();
@@ -123,7 +142,7 @@
           const yr = isoMatch[1];
           const mo = String(isoMatch[2]).padStart(2, '0');
           const da = String(isoMatch[3]).padStart(2, '0');
-          return `${yr}-${mo}-${da}`;
+          if (isRealCalendarDay(mo, da)) return `${yr}-${mo}-${da}`;
         }
         // 2. 4-digit year at end: DD-MM-YYYY or MM-DD-YYYY
         const dmy4Match = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[T\s].*)?$/);
@@ -137,7 +156,7 @@
             mo = p1;
             da = p2;
           }
-          return `${yrStr}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+          if (isRealCalendarDay(mo, da)) return `${yrStr}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
         }
         // 3. 2-digit year combinations: DD-MM-YY, MM-DD-YY, or YY-MM-DD
         const shortMatch = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
@@ -171,10 +190,11 @@
             mo = p2;
             da = p3;
           }
-          return `${yr}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+          if (isRealCalendarDay(mo, da)) return `${yr}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
         }
+        const looksNumericDate = !!(isoMatch || dmy4Match || shortMatch);
         // 4. Textual dates e.g. "15 Aug 2026", "August 15, 2026", "15-Aug-2026", "15-Aug-24"
-        const parsed = new Date(str);
+        const parsed = looksNumericDate ? new Date(NaN) : new Date(str);
         if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1970 && parsed.getFullYear() < 3000) {
           const yr = parsed.getFullYear();
           const mo = String(parsed.getMonth() + 1).padStart(2, '0');
@@ -182,7 +202,7 @@
           return `${yr}-${mo}-${da}`;
         }
         // 5. Numeric epoch string
-        const num = Number(str);
+        const num = looksNumericDate ? NaN : Number(str);
         if (!isNaN(num) && num > 0) {
           const d = new Date(num < 1e11 ? num * 1000 : num);
           if (!isNaN(d.getTime())) {
@@ -252,7 +272,8 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }
 
-  function formatCsvRow(tx) {
+  function formatCsvRow(tx, options) {
+    const text = (options && options.spreadsheetSafe) ? neutralizeFormula : (v) => v;
     const rawTs = Number(tx.timestamp);
     const dateStr = normalizeDate(tx.date, rawTs);
     const timeStr = normalizeTime(tx.time, rawTs);
@@ -273,16 +294,16 @@
     const currCode = (tx.currency ? String(tx.currency).trim().toUpperCase() : 'INR') || 'INR';
 
     return [
-      escapeCsvField(tx.id || `evt_${ts}`),
+      escapeCsvField(text(tx.id || `evt_${ts}`)),
       escapeCsvField(ts),
       escapeCsvField(dateStr),
       escapeCsvField(timeStr),
-      escapeCsvField(rawName),
-      escapeCsvField(canonicalName),
+      escapeCsvField(text(rawName)),
+      escapeCsvField(text(canonicalName)),
       effectiveAmount,
       escapeCsvField(currCode),
-      escapeCsvField(tx.sourceApp || 'Unknown'),
-      escapeCsvField(tx.message || '')
+      escapeCsvField(text(tx.sourceApp || 'Unknown')),
+      escapeCsvField(text(tx.message || ''))
     ].join(',');
   }
 
@@ -409,12 +430,12 @@
     return transactions;
   }
 
-  function serializeCsv(transactions) {
+  function serializeCsv(transactions, options) {
     const lines = [CSV_HEADERS.join(',')];
     if (Array.isArray(transactions)) {
       transactions.forEach(tx => {
         if (tx && typeof tx === 'object') {
-          lines.push(formatCsvRow(tx));
+          lines.push(formatCsvRow(tx, options));
         }
       });
     }
@@ -868,6 +889,8 @@
     normalizeTime,
     getMonthKey,
     escapeCsvField,
+    neutralizeFormula,
+    restoreFormula,
     formatCsvRow,
     parseCsv,
     serializeCsv,
