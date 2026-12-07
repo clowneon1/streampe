@@ -2706,19 +2706,24 @@
       <div class="modal-body" style="padding: 16px 20px;">
         <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
           Upload a <strong>ZIP Backup Bundle (.zip)</strong> or standalone <strong>CSV File (.csv)</strong> to restore
-          transactions and donor aliases into your active profile.
+          payments and donor aliases. All profiles share one ledger.
         </p>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label for="select-import-mode" style="font-weight: 600;">Import Action / Mode</label>
-          <select id="select-import-mode" class="form-control">
-            <option value="merge" selected>🔀 Merge (Combine with existing ledger)</option>
-            <option value="replace">⚠️ Replace (Overwrite profile ledger with imported data)</option>
-          </select>
-        </div>
-        <div class="form-group" style="margin-bottom: 12px;">
-          <label for="input-import-file-picker" style="font-weight: 600;">Select Backup File (.zip or .csv)</label>
-          <input type="file" id="input-import-file-picker" class="form-control" accept=".zip,.csv"
-            style="padding: 6px;" />
+        <label class="import-file-pick" id="import-file-pick" for="input-import-file-picker">
+          <input type="file" id="input-import-file-picker" accept=".zip,.csv" />
+          <i data-lucide="file-up"></i>
+          <span class="import-file-text">
+            <strong id="import-file-name">Choose a .zip or .csv file</strong>
+            <small>Click to browse</small>
+          </span>
+        </label>
+        <label class="checkbox-row" style="margin-top: 14px;">
+          <input type="checkbox" id="chk-import-replace" />
+          <span>Replace existing payments instead of merging</span>
+        </label>
+        <div class="warning-callout import-replace-warning" id="import-replace-warning" style="display: none;">
+          <i data-lucide="alert-triangle"></i>
+          <span>Every payment in the ledger, for all profiles, will be erased and replaced with this file.
+            A backup of the current ledger is saved first.</span>
         </div>
       </div>
       <div class="modal-footer">

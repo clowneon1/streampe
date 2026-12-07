@@ -1306,6 +1306,77 @@ input[type="color"]::-webkit-color-swatch {
   margin-bottom: 18px;
 }
 
+/* Import dialog: file picker and replace warning */
+.import-file-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.import-file-pick:hover,
+.import-file-pick:focus-within {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+.import-file-pick.has-file {
+  border-style: solid;
+}
+
+.import-file-pick input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.import-file-pick svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.import-file-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.import-file-text strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-file-text small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.import-replace-warning {
+  margin: 10px 0 0;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.import-replace-warning svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 .panel-header-with-switch {
   display: flex;
   justify-content: space-between;
@@ -2114,6 +2185,11 @@ input[type="color"]::-webkit-color-swatch {
   z-index: 99999;
   padding: 16px;
   animation: modalFadeIn 0.15s ease;
+}
+
+/* The confirm dialog can open on top of another modal. */
+#app-modal {
+  z-index: 100000;
 }
 
 @keyframes modalFadeIn {
