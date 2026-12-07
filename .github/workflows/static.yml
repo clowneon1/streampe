@@ -40,7 +40,7 @@ jobs:
     if: needs.check-merge.outputs.is_merged == 'true'
     runs-on: ubuntu-latest
     environment:
-      name: production-pages
+      name: github-pages
     steps:
       - name: Deployment approved
         run: echo "✅ Deployment approved. Proceeding with website deployment..."
