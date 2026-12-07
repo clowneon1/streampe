@@ -47,6 +47,12 @@ function isRequestAllowed(req) {
 
 function originGuard(req, res, next) {
   if (isRequestAllowed(req)) return next();
+  if (!isAllowedHostHeader((req.headers || {}).host)) {
+    return res.status(403).json({
+      ok: false,
+      error: 'StreamPe does not recognise this address. Open it with the IP address or computer name of the PC running StreamPe.'
+    });
+  }
   res.status(403).json({ ok: false, error: 'Cross-site request blocked' });
 }
 

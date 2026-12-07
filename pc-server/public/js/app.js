@@ -219,8 +219,49 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // 7. Optional Dashboard Password
+  function initDashboardPassword() {
+    const status    = document.getElementById('password-status');
+    const input     = document.getElementById('input-admin-password');
+    const setBtn    = document.getElementById('btn-set-password');
+    const removeBtn = document.getElementById('btn-remove-password');
+    if (!status || !input || !setBtn || !removeBtn) return;
+
+    function render(enabled) {
+      status.textContent = enabled
+        ? 'On. Other devices must sign in to open the dashboard'
+        : 'Off. Any device on your network can open the dashboard';
+      setBtn.textContent = enabled ? 'Change' : 'Set';
+      removeBtn.style.display = enabled ? '' : 'none';
+    }
+
+    async function save(password) {
+      try {
+        const res = await fetch('/api/auth/password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+        if (!data.ok) { showToast(data.error || 'Failed to update password'); return; }
+        input.value = '';
+        render(data.passwordEnabled);
+        showToast(data.passwordEnabled ? 'Dashboard password set' : 'Dashboard password turned off');
+      } catch (err) { showToast('Failed to update password'); }
+    }
+
+    setBtn.addEventListener('click', () => {
+      if (input.value.length < 8) { showToast('Use at least 8 characters'); return; }
+      save(input.value);
+    });
+    removeBtn.addEventListener('click', () => save(''));
+
+    fetch('/api/auth/status').then(r => r.json()).then(d => render(!!d.passwordEnabled))
+      .catch(() => { status.textContent = 'Could not load password status'; });
+  }
+
   // Boot
   fetchNetworkInfo();
+  initDashboardPassword();
   initStartupCheckbox();
   initStartMinimizedCheckbox();
   initStoragePathSettings();

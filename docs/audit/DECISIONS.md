@@ -82,7 +82,28 @@
 
 ---
 
+## Decision 6: Opt-in dashboard password
+**Date:** 2026-12-07  
+**Decision:** Built in 2.5. Off by default; set from the app window ("Dashboard Password" card).  
+**Behaviour when set:**
+- The PC running the server is never asked to sign in.
+- Other devices must sign in to open the dashboard or call any `/api/*` route.
+- Still open without sign-in: overlay pages and assets, `GET /api/settings`, `GET /api/config`, `GET /api/tts/*`, `/health`, and both WebSockets. Overlays in OBS and the phone app keep working.
+- Sessions last 30 days; changing the password signs everyone out. Five wrong attempts lock that device out for a minute.
+
+**Known limits:**
+- Traffic is plain HTTP, so the password and session cookie can be read by someone sniffing the same network.
+- Fake payments over the `/android` WebSocket are not covered; that needs pairing.
+- A reverse proxy on the same machine makes every request look local and bypasses the prompt.
+- Forgotten password: change it from the server PC, or delete `config/admin-auth.json` and restart.
+
+---
+
+## Decision 7: Port stays on the default
+**Date:** 2026-12-07  
+**Decision:** No sticky-port logic. The server should run on the default port (2907); the existing fallback behaviour is unchanged.
+
+---
+
 ## Upcoming Decisions Needed
-- [ ] Build the opt-in admin password in 2.5 or later?
 - [ ] Build opt-in phone pairing in 2.5 (needs an Android release) or later?
-- [ ] Make the server port sticky so overlay URLs survive restarts?

@@ -76,11 +76,11 @@ This document tracks security findings by section as audits are completed.
 | N3 | ✅ Fixed | `originGuard` rejects requests whose `Origin` differs from `Host`, cross-site `/api/*` fetches, and unrecognised `Host` names (DNS rebinding). `express.urlencoded` removed. LAN devices using an IP address or the machine name are unaffected. |
 | N4 | 🟡 Partly fixed | Web pages can no longer connect (WebSocket `Origin` check). A device on the LAN can still send fake payments until pairing exists. |
 | N5 | 🟡 Partly fixed | Same `Origin` check. LAN devices can still read the overlay feed, which is required for the two-PC overlay setup. |
-| N2, N6 | ⚠️ Accepted by default | Dashboard and API stay open on the LAN for zero-friction setup (Decision 5). Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are now loopback-only. |
+| N2, N6 | 🟡 Opt-in fix | Dashboard and API stay open on the LAN by default for zero-friction setup (Decision 5). An optional dashboard password (`admin-auth.js`) now closes this for users who set one: other devices must sign in for the dashboard and every `/api/*` route except overlay reads; the server PC is never prompted. Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are loopback-only regardless. |
 | N7 | 🟡 Partly fixed | WebSocket `maxPayload` set to 1 MiB. The 50 MB JSON body limit is unchanged because import needs it. |
 | N8–N12 | Open | Not addressed in this pass. |
 
-Verification: `tests/test-request-guards.js` (32 assertions) and the full `npm test` suite pass. The real server was not launched and the desktop app was not rebuilt, so the two launch routes and the packaged build still need a manual check.
+Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-auth.js` (47 assertions) and the full `npm test` suite pass. The password card and sign-in page have not been viewed in a browser. The real server was not launched and the desktop app was not rebuilt, so the two launch routes and the packaged build still need a manual check.
 
 #### Attack chains
 - **Drive-by code execution (N1 + N3).** Any web page the streamer opens can submit a hidden form to `http://127.0.0.1:2907/api/system/open-browser` with `url=" & <command> & "`. The form post is a "simple" request, so the browser sends it without a preflight, and the server runs the command as the streamer's Windows user. Fallback ports must be guessed, but the default is fixed.

@@ -17,6 +17,7 @@ const tests = [
   { name: 'WebSocket Live Pipeline & Broadcast Tests', file: 'tests/test-websocket-live-pipeline.js' },
   { name: 'REST API Endpoints Integration Tests', file: 'tests/test-api-endpoints.js' },
   { name: 'Request Guards (Origin, Host, Desktop-Only) Tests', file: 'tests/test-request-guards.js' },
+  { name: 'Optional Dashboard Password Tests', file: 'tests/test-admin-auth.js' },
   { name: 'UI DOM Contract & Element ID Integrity Tests', file: 'tests/test-ui-dom-contract.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
   { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' }
