@@ -170,7 +170,10 @@ class ServerDiscoveryManager(private val context: Context) {
                         val resp = String(receivePacket.data, 0, receivePacket.length).trim()
                         if (resp.contains("STREAMPE_RESPONSE")) {
                             val json = org.json.JSONObject(resp)
-                            val targetIp = json.optString("primaryIp", receivePacket.address?.hostAddress ?: "")
+                            val senderIp = receivePacket.address?.hostAddress ?: ""
+                            val claimedIp = json.optString("primaryIp", senderIp)
+                            val targetIp = if (ForwardingSafety.isPrivateLanIp(claimedIp)) claimedIp else senderIp
+                            if (!ForwardingSafety.isPrivateLanIp(targetIp)) continue
                             val port = json.optInt("port", 2907)
                             val hostName = json.optString("hostname", targetIp)
                             val instanceIdx = FALLBACK_PORTS.indexOf(port)

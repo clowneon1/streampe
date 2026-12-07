@@ -19,8 +19,8 @@
 | Networking | ✅ DONE (N8–N11 and LAN pairing open) | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
 | UI/Overlays | ✅ DONE (U9–U10 open) | 2026-12-07 | 2026-12-07 | 10 (3 HIGH) | 3 |
 | Database | ✅ DONE | 2026-12-07 | 2026-12-07 | 13 (4 HIGH) | 4 |
-| Android | ⬜ TODO | - | - | 0 | 0 |
-| **TOTAL** | - | - | - | **56** | **16** |
+| Android | ✅ DONE (AN4 partly, AN5 not changed) | 2026-12-07 | 2026-12-07 | 9 (2 HIGH) | 2 |
+| **TOTAL** | - | - | - | **65** | **18** |
 
 ---
 

@@ -64,7 +64,7 @@ object UpdateChecker {
                     val info = UpdateInfo(
                         hasUpdate = hasUpdate,
                         latestVersion = cleanTag.ifBlank { rawTag },
-                        downloadUrl = downloadUrl,
+                        downloadUrl = ForwardingSafety.safeDownloadUrl(downloadUrl, "${AppConstants.GITHUB_REPO_URL}/releases/latest"),
                         releaseNotes = releaseNotes
                     )
 

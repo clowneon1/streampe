@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.UUID
 
 class NotificationService : NotificationListenerService() {
@@ -37,8 +35,6 @@ class NotificationService : NotificationListenerService() {
         val text        = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()         ?: ""
         val bigText     = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()     ?: text
         val subText     = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()     ?: ""
-        val infoText    = extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()    ?: ""
-        val summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString() ?: ""
         val titleBig    = extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()    ?: title
 
         if (title.isBlank() && text.isBlank()) return
@@ -49,9 +45,6 @@ class NotificationService : NotificationListenerService() {
             ).toString()
         } catch (e: Exception) { pkg }
 
-        val isTestApp = pkg.contains("whatsapp", ignoreCase = true) || appName.contains("whatsapp", ignoreCase = true)
-
-        // Parse notification through PaymentParser rules
         val parsed = PaymentParser.parse(
             title = title,
             text = text,
@@ -60,55 +53,40 @@ class NotificationService : NotificationListenerService() {
             appName = appName
         )
 
-        // Filter out non-payment noise (OTPs, promos, cashbacks) unless it's a test event
-        if (!isTestApp && parsed == null) {
-            Log.d(TAG, "Filtered out non-payment notification from $pkg: title='$title' text='$text'")
+        // Only payments leave the phone. Everything else (chats, OTPs, promos)
+        // is dropped here, whichever app it came from.
+        if (parsed == null) {
+            Log.d(TAG, "Filtered out non-payment notification from $pkg")
             return
         }
 
-        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-        val linesArray = JSONArray()
-        textLines?.forEach { linesArray.put(it?.toString() ?: "") }
+        // The screen reader may already have forwarded this payment.
+        if (!ForwardingSafety.claim(pkg, parsed.sender, parsed.amount, ForwardingSafety.PATH_LISTENER, System.currentTimeMillis())) {
+            Log.d(TAG, "Skipped $pkg payment already forwarded by the screen reader")
+            return
+        }
 
-        val actionsArray = JSONArray()
-        notif.actions?.forEach { actionsArray.put(it.title?.toString() ?: "") }
-
+        val isTestApp = ForwardingSafety.isTestApp(pkg, appName)
         val alertId = UUID.randomUUID().toString()
 
-        val payload = JSONObject().apply {
-            put("alertId",     alertId)
-            put("source",      if (isTestApp) "tester" else "notification")
-            put("simulated",   isTestApp)
-            put("isTestEvent", isTestApp)
-            put("packageName", pkg)
-            put("appName",     appName)
-            put("sender",      parsed?.sender ?: "")
-            put("amount",      parsed?.amount ?: "")
-            put("message",     parsed?.message ?: "")
-            put("timestamp",   sbn.postTime)
-            put("notifId",     sbn.id)
-            put("key",         sbn.key)
-            put("title",       title)
-            put("titleBig",    titleBig)
-            put("text",        text)
-            put("bigText",     bigText)
-            put("subText",     subText)
-            put("infoText",    infoText)
-            put("summaryText", summaryText)
-            put("textLines",   linesArray)
-            put("category",    notif.category   ?: "")
-            put("priority",    notif.priority)
-            put("visibility",  notif.visibility)
-            put("isOngoing",   sbn.isOngoing)
-            put("isClearable", sbn.isClearable)
-            put("groupKey",    sbn.groupKey     ?: "")
-            put("tickerText",  notif.tickerText?.toString() ?: "")
-            put("actions",     actionsArray)
-        }
+        val payload = ForwardingSafety.buildPayload(
+            alertId = alertId,
+            source = if (isTestApp) "tester" else "notification",
+            simulated = isTestApp,
+            packageName = pkg,
+            appName = appName,
+            parsed = parsed,
+            timestamp = sbn.postTime,
+            title = title,
+            text = text,
+            bigText = bigText,
+            titleBig = titleBig,
+            subText = subText
+        )
 
         AlertLog.add(AlertLog.fromJson(payload))
 
-        Log.d(TAG, "Forwarding [$appName] alertId=$alertId sender='${parsed?.sender}' amount='${parsed?.amount}'")
+        Log.d(TAG, "Forwarding [$appName] alertId=$alertId")
         WebSocketManager.send(payload.toString())
     }
 
