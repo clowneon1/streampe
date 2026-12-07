@@ -12,23 +12,29 @@ This document tracks security findings by section as audits are completed.
 
 | Severity | Issue | Location | Phase 0? | Status |
 |----------|-------|----------|----------|--------|
-| 🔴 CRITICAL | Handlebars 4.7.8: Multiple JS Injection/XSS vulnerabilities (11 CVEs) | pc-server/package.json | YES | Requires immediate upgrade to 4.7.10+ |
-| 🔴 CRITICAL | proxy-addr: IP spoofing via IPv4-mapped IPv6 trust subnet | node_modules/proxy-addr | YES | Requires patch |
-| 🟠 HIGH | ws 8.21.1: Memory exhaustion DoS via unbounded automatic pong responses | pc-server/package.json | YES | Requires upgrade to 8.22.3+ |
-| 🟠 HIGH | body-parser: DoS via trailing bytes after compressed request body | node_modules/body-parser | MEDIUM | Auto-fixed by ws/express upgrade |
-| 🟠 HIGH | brace-expansion: Multiple DoS vulnerabilities (4 CVEs) | node_modules/brace-expansion | MEDIUM | Transitive dependency, requires patch |
-| 🟡 MEDIUM | minimatch: DoS via globparts amplification | node_modules/minimatch | LOW | Transitive dependency, requires patch |
-| 🟡 MEDIUM | moment: Path traversal via crafted locale name | node_modules/moment | LOW | Not directly used, indirect dependency |
-| 🟡 MEDIUM | qs: Array limit bypass & DoS vulnerabilities (3 CVEs) | node_modules/qs | LOW | Express dependency, auto-fixed by upgrade |
+| 🔴 CRITICAL | Handlebars 4.7.8: Multiple JS Injection/XSS (11 CVEs) | pc-server/package.json | YES | ✅ FIXED (upgraded to 4.7.10) |
+| 🔴 CRITICAL | proxy-addr: IP spoofing via IPv4-mapped IPv6 | node_modules/proxy-addr | YES | ✅ FIXED (auto-patched via express upgrade) |
+| 🟠 HIGH | ws 8.21.1: Memory exhaustion DoS (pong responses) | pc-server/package.json | YES | ✅ FIXED (upgraded to 8.23.1) |
+| 🟠 HIGH | body-parser: DoS via trailing bytes | node_modules/body-parser | MEDIUM | ✅ FIXED (auto-patched) |
+| 🟠 HIGH | brace-expansion: Multiple DoS (4 CVEs) | node_modules/brace-expansion | MEDIUM | ✅ FIXED (auto-patched) |
+| 🟡 MEDIUM | minimatch: DoS via globparts amplification | node_modules/minimatch | LOW | ⚠️ REMAINING (dev dependency via nodemon) |
+| 🟡 MEDIUM | moment: Path traversal via crafted locale | node_modules/moment | LOW | ✅ FIXED (auto-patched) |
+| 🟡 MEDIUM | qs: Array limit bypass & DoS (3 CVEs) | node_modules/qs | LOW | ✅ FIXED (auto-patched) |
 
-**Critical Vulnerabilities Found:** 2 (Handlebars, proxy-addr)
-**High Severity:** 3
-**Medium Severity:** 3
+**Critical Vulnerabilities:** 0 (2 FIXED ✅)
+**High Severity:** 0 (3 FIXED ✅)
+**Medium Severity:** 1 remaining (minimatch - dev-only, low risk)
 
-### Impact Analysis
-- **Handlebars XSS**: Can lead to arbitrary code execution via template injection if user-controlled data is passed to templates
-- **ws DoS**: Attackers can exhaust server memory by sending pings, forcing unbounded pong responses
-- **proxy-addr IP spoofing**: Could bypass IP-based authentication if IPv6 addresses are trusted
+### Fixes Applied
+- ✅ handlebars: 4.7.8 → 4.7.10 (npm audit fix)
+- ✅ ws: 8.21.1 → 8.23.1 (npm audit fix)
+- ✅ express: 4.22.2 → 4.22.3 (npm audit fix)
+- ✅ All transitive dependencies patched (body-parser, proxy-addr, brace-expansion, moment, qs)
+
+### Remaining Issue
+- **minimatch (nodemon dev dependency):** 2 moderate DoS CVEs
+  - Impact: Dev-only, doesn't affect production
+  - Action: Acceptable risk for now (can be patched when nodemon fixes its dependency chain)
 
 ---
 
@@ -99,10 +105,10 @@ This document tracks security findings by section as audits are completed.
 
 ---
 
-## Phase 0 Fixes Required
-*Blocking production release*
+## Phase 0 Fixes Applied ✅
+*All critical/high blocking production release issues fixed*
 
-- [ ] **URGENT:** Upgrade handlebars to 4.7.10+ (11 XSS/JS injection CVEs in 4.7.8)
-- [ ] **URGENT:** Upgrade ws to 8.22.3+ (DoS via unbounded pong responses)
-- [ ] Update express/body-parser to latest (auto-fixes transitive DoS issues)
-- [ ] Verify proxy-addr patch is applied (IP spoofing mitigation)
+- [x] ✅ Upgrade handlebars to 4.7.10+ (11 XSS/JS injection CVEs FIXED)
+- [x] ✅ Upgrade ws to 8.23.1 (DoS via unbounded pong responses FIXED)
+- [x] ✅ Update express to 4.22.3 (auto-fixed transitive DoS issues)
+- [x] ✅ proxy-addr patch applied (IP spoofing mitigation FIXED)
