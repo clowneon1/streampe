@@ -295,6 +295,17 @@ function waitForClose(ws, timeoutMs = 5000) {
       const health = await request(lan, port, { urlPath: '/health' });
       ok(health.data.app === 'StreamPe' && health.data.sessionToken === undefined, 'the health check does not return the session token (A5)');
 
+      console.log('Networking leftovers: test route, body size, what the server tells strangers');
+      ok((await request(local, port, { urlPath: '/api/test' })).status === 404, 'a plain GET can no longer fire a test alert (N8)');
+      ok((await request(local, port, { method: 'POST', urlPath: '/api/test', json: { simulated: true } })).status === 200, 'the dashboard test button (POST) still works');
+      const padding = 'x'.repeat(2 * 1024 * 1024);
+      ok((await request(local, port, { method: 'POST', urlPath: '/api/aliases', json: { padding } })).status === 413, 'an ordinary route refuses a 2 MB body (N7)');
+      ok((await request(local, port, { method: 'POST', urlPath: '/api/test', json: { simulated: true, padding } })).status === 200, 'a route that carries settings still takes a 2 MB body');
+      ok(health.data.hostname && health.data.port === port, 'the health check still names the PC for the phone');
+      ok(health.data.primaryIp === undefined && health.data.androidClients === undefined && health.data.obsClients === undefined, 'the health check no longer lists addresses or connected devices (N10)');
+      const netInfo = await request(local, port, { urlPath: '/api/network-info' });
+      ok(netInfo.data.mobileWsUrl && netInfo.data.interfaces === undefined, 'network info no longer lists every network adapter (N10)');
+
       await new Promise((resolve, reject) => {
         const phone = new WebSocket(`ws://${local}:${port}/android`);
         phone.on('error', reject);

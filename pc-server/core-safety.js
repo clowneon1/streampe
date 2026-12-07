@@ -57,6 +57,40 @@ function readFileTail(filePath, maxBytes = 512 * 1024) {
   }
 }
 
+// Request body sizes. Settings embed images and sounds, and a ledger import
+// carries the whole file; nothing else needs more than a small body.
+const BODY_LIMITS = { small: '1mb', large: '50mb' };
+const LARGE_BODY_ROUTES = new Set([
+  '/api/settings',
+  '/api/config',
+  '/api/profiles/save',
+  '/api/donations/import',
+  '/api/test'
+]);
+
+function takesLargeBody(routePath) {
+  return LARGE_BODY_ROUTES.has(String(routePath || '').replace(/\/+$/, ''));
+}
+
+// One log file never grows past this; the logger then starts a numbered part.
+const LOG_MAX_FILE_SIZE = '10m';
+
+// File names of one day's log, oldest part first:
+// application_<date>.log, application_<date>.log.1, application_<date>.log.2 ...
+function logPartsForDate(fileNames, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return [];
+  const base = `application_${date}.log`;
+  const parts = [];
+  for (const name of fileNames || []) {
+    if (name === base) parts.push({ name, index: 0 });
+    else if (typeof name === 'string' && name.startsWith(`${base}.`)) {
+      const suffix = name.slice(base.length + 1);
+      if (/^\d+$/.test(suffix)) parts.push({ name, index: Number(suffix) });
+    }
+  }
+  return parts.sort((a, b) => a.index - b.index).map(part => part.name);
+}
+
 // Arguments for `reg.exe`, passed as a list so no shell ever parses the path.
 function startupRegistryAddArgs(exePath) {
   return ['add', RUN_KEY, '/v', 'StreamPe', '/t', 'REG_SZ', '/d', `"${exePath}"`, '/f'];
@@ -69,6 +103,10 @@ function startupRegistryQueryArgs(valueName) {
 module.exports = {
   TTS_LIMITS,
   RUN_KEY,
+  BODY_LIMITS,
+  LOG_MAX_FILE_SIZE,
+  takesLargeBody,
+  logPartsForDate,
   cleanTtsVoice,
   clampNumber,
   createLimiter,

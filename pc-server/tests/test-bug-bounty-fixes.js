@@ -173,8 +173,10 @@ console.log('\n--- Test 7: Unified Health Endpoint Verification ---');
 const serverJsContent = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 const healthMatches = serverJsContent.match(/app\.get\(['"]\/health['"]/g);
 assert.strictEqual(healthMatches ? healthMatches.length : 0, 1, 'Only exactly 1 app.get("/health") handler must exist');
-assert.ok(serverJsContent.includes('androidClients: getActiveWsCount(androidClients)'), 'Health route must return androidClients count');
-assert.ok(serverJsContent.includes('obsClients: getActiveWsCount(obsClients)'), 'Health route must return obsClients count');
+// Device counts moved out of the public health check (audit N10); the
+// dashboard reads them from /api/network-info.
+assert.ok(!serverJsContent.includes('androidClients: getActiveWsCount(androidClients)'), 'Health route must not return the androidClients count');
+assert.ok(serverJsContent.includes('androidClientsCount: getActiveWsCount(androidClients)'), 'Network info must return the androidClients count');
 assert.ok(serverJsContent.includes('version: APP_VERSION'), 'Health route must return APP_VERSION');
 console.log('  ✅ PASS: Single unified /health endpoint verified.');
 

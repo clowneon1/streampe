@@ -5,6 +5,19 @@ This document tracks security findings by section as audits are completed.
 
 ---
 
+## Still open
+Everything not listed here is fixed, or accepted on purpose (marked ⚪ Accepted in its section).
+
+| ID | Severity | What is open | Closes with |
+|----|----------|--------------|-------------|
+| N4 | 🟠 HIGH | A device on the LAN can send fake payments to the phone socket | Phone pairing |
+| AN4 | 🟡 MEDIUM | The phone cannot tell the user's own server from another device answering as StreamPe | Phone pairing |
+| A5 | 🟢 LOW | The session token is generated and passed around but checked by nothing | Phone pairing (token removed) |
+| U9 | 🟢 LOW | No general Content-Security-Policy | Moving inline scripts into files |
+| U10 | 🟢 LOW | Fonts load from Google Fonts on every page | Shipping the fonts with the app |
+
+---
+
 ## By Section
 
 ### Dependencies & Build
@@ -56,9 +69,9 @@ Scope: update checker (`update-manager.js`), desktop shell (`src-tauri/`), speec
 | A9 | 🟢 LOW | Registry and folder-picker commands are built as shell strings from file paths (a path containing `%` is expanded by the shell). The folder-picker script uses a fixed temp file name | `server.js` startup and `/api/system/pick-folder` | NO | ✅ Fixed |
 | A10 | 🟢 LOW | `/api/tts/google` is defined twice; the second copy is unreachable and has no length limit | `server.js` | NO | ✅ Fixed |
 | A11 | 🟢 LOW (build) | `download-bun.ps1` fetches the latest Bun with no pinned version or hash check; Bun compiles the server that ships to users. The release zip has no published checksum | `scripts/download-bun.ps1`, `scripts/package-release.js` | NO | ✅ Fixed |
-| A12 | 🟢 LOW | The live log view reads the whole day's log file on every poll. The daily file has no size cap and debug logging is always on | `server.js` `/api/logs/live` | NO | 🟡 Partly fixed |
+| A12 | 🟢 LOW | The live log view reads the whole day's log file on every poll. The daily file has no size cap and debug logging is always on | `server.js` `/api/logs/live` | NO | ✅ Fixed |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 0 &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 9 (7 fixed, 2 partly fixed)
+**Critical Issues Found:** 0 &nbsp; **High:** 0 &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 9 (8 fixed, 1 partly fixed)
 
 #### How each was established
 All twelve come from reading the code. None was exploited or reproduced before fixing.
@@ -86,7 +99,7 @@ New module `core-safety.js` holds the server-side helpers.
 | A9 | `reg query` / `reg add` and the folder picker run through `execFile` with argument lists. The picker script gets a random file name. |
 | A10 | The second route is deleted. |
 | A11 | Bun is pinned to 1.3.14 (the version in use) and checked against the SHA-256 published in that release's `SHASUMS256.txt`; a mismatch aborts. The release build writes a `SHA256SUMS` file next to the zip. |
-| A12 | The live view reads only the last 512 KB of the file. No size cap was added to the daily file: the logger would roll over to `.log.1`, which the viewer does not read. Debug logging is left on for support. |
+| A12 | The live view reads only the last 512 KB of the newest file. One log file stops at 10 MB; the logger then starts a numbered part (`.log.1`, `.log.2`), and the download, live view and clear button handle every part of a day. Logs older than 7 days are still deleted. Debug logging is left on for support, and there is no limit on how many parts one day can produce. |
 
 This also closes Networking N12 (duplicate speech route, `server-start` binding the wrong port).
 
@@ -95,24 +108,24 @@ Verification: new `tests/test-core-safety.js` (39 assertions; the update checker
 ---
 
 ### Networking
-*Status: AUDITED 2026-12-07 by code reading of `pc-server/server.js`. Nothing was exploited or run; no fixes applied yet.*
+*Status: AUDITED 2026-12-07 by code reading of `pc-server/server.js`. Fixes are listed under "Fix status" below. "Accepted" means the behaviour is kept on purpose; the reason is in the fix table.*
 
 | ID | Severity | Issue | Location | Phase 0? | Status |
 |----|----------|-------|----------|----------|--------|
-| N1 | 🔴 CRITICAL | Command injection: request body `url` / `folderPath` is interpolated into a shell string passed to `exec()` | `server.js:2908-2926` (`/api/system/open-browser`, `/api/system/open-explorer`) | YES | Open |
-| N2 | 🔴 CRITICAL | No authentication on any HTTP route while the server listens on `0.0.0.0`. `SESSION_TOKEN` is generated but never checked, and `/health` hands it to anyone | `server.js:3501`, `3032`, `3285-3302` | YES | Open |
-| N3 | 🟠 HIGH | Cross-site requests are accepted: no `Origin`/`Host` validation, and `express.urlencoded` lets a plain HTML form reach every POST route without a CORS preflight | `server.js:120-121` | YES | Open |
-| N4 | 🟠 HIGH | `/android` WebSocket accepts any client with no token or origin check; messages become on-stream alerts and ledger entries | `server.js:3146-3219` | YES | Open |
-| N5 | 🟠 HIGH | OBS WebSocket (any path other than `/android`) sends full settings and every live payment to any client, including a web page | `server.js:3231-3243` | YES | Open |
-| N6 | 🟡 MEDIUM | Unauthenticated destructive and system routes: clear/replace ledgers, change storage root (copies data to any directory), restart/stop server, edit startup registry entry, raise UAC firewall prompt | `server.js:2352, 2586, 2746, 2776, 2878, 3013, 3044` | YES (closed by N2 fix) | Open |
-| N7 | 🟡 MEDIUM | Memory DoS: 50 MB JSON/urlencoded body limit and no `maxPayload` on the WebSocket server (ws default is 100 MiB) | `server.js:116, 120-121` | NO | Open |
-| N8 | 🟡 MEDIUM | `GET /api/test` changes state (fires an alert; writes to goal/leaderboard when isolated mode is off) | `server.js:3106` | NO | Open |
-| N9 | 🟢 LOW | TTS endpoints are an open proxy to Microsoft/Google; `/api/tts/edge` has no text length cap | `server.js:340-387` | NO | Open |
-| N10 | 🟢 LOW | Information disclosure: `/health`, `/api/network-info`, `/api/system/paths`, UDP discovery reply expose hostname, IPs, filesystem paths. mDNS advertises `sessionRequired: 'true'` although nothing is required | `server.js:2731, 2824, 3285, 3316, 3430` | NO | Open |
-| N11 | 🟢 LOW | `/api/system/pick-folder` writes a fixed-name `.ps1` to the temp dir and runs it with `-ExecutionPolicy Bypass` (local race) | `server.js:2928-3005` | NO | Open |
+| N1 | 🔴 CRITICAL | Command injection: request body `url` / `folderPath` is interpolated into a shell string passed to `exec()` | `server.js:2908-2926` (`/api/system/open-browser`, `/api/system/open-explorer`) | YES | ✅ Fixed |
+| N2 | 🔴 CRITICAL | No authentication on any HTTP route while the server listens on `0.0.0.0`. `SESSION_TOKEN` is generated but never checked, and `/health` hands it to anyone | `server.js:3501`, `3032`, `3285-3302` | YES | ⚪ Accepted |
+| N3 | 🟠 HIGH | Cross-site requests are accepted: no `Origin`/`Host` validation, and `express.urlencoded` lets a plain HTML form reach every POST route without a CORS preflight | `server.js:120-121` | YES | ✅ Fixed |
+| N4 | 🟠 HIGH | `/android` WebSocket accepts any client with no token or origin check; messages become on-stream alerts and ledger entries | `server.js:3146-3219` | YES | 🟡 Partly fixed |
+| N5 | 🟠 HIGH | OBS WebSocket (any path other than `/android`) sends full settings and every live payment to any client, including a web page | `server.js:3231-3243` | YES | ⚪ Accepted |
+| N6 | 🟡 MEDIUM | Unauthenticated destructive and system routes: clear/replace ledgers, change storage root (copies data to any directory), restart/stop server, edit startup registry entry, raise UAC firewall prompt | `server.js:2352, 2586, 2746, 2776, 2878, 3013, 3044` | YES (closed by N2 fix) | ⚪ Accepted |
+| N7 | 🟡 MEDIUM | Memory DoS: 50 MB JSON/urlencoded body limit and no `maxPayload` on the WebSocket server (ws default is 100 MiB) | `server.js:116, 120-121` | NO | ✅ Fixed |
+| N8 | 🟡 MEDIUM | `GET /api/test` changes state (fires an alert; writes to goal/leaderboard when isolated mode is off) | `server.js:3106` | NO | ✅ Fixed |
+| N9 | 🟢 LOW | TTS endpoints are an open proxy to Microsoft/Google; `/api/tts/edge` has no text length cap | `server.js:340-387` | NO | ✅ Fixed |
+| N10 | 🟢 LOW | Information disclosure: `/health`, `/api/network-info`, `/api/system/paths`, UDP discovery reply expose hostname, IPs, filesystem paths. mDNS advertises `sessionRequired: 'true'` although nothing is required | `server.js:2731, 2824, 3285, 3316, 3430` | NO | ✅ Fixed |
+| N11 | 🟢 LOW | `/api/system/pick-folder` writes a fixed-name `.ps1` to the temp dir and runs it with `-ExecutionPolicy Bypass` (local race) | `server.js:2928-3005` | NO | ✅ Fixed |
 | N12 | 🟢 LOW | Dead/incorrect code: second `/api/tts/google` handler is shadowed; `/api/system/server-start` rebinds to `PORT`/2907 instead of the active fallback port | `server.js:1999, 3028` | NO | ✅ Fixed (App/Core A1, A10) |
 
-**Critical Issues Found:** 2 &nbsp; **High:** 3 &nbsp; **Medium:** 3 &nbsp; **Low:** 4
+**Critical Issues Found:** 2 (1 fixed, 1 accepted) &nbsp; **High:** 3 (1 fixed, 1 partly fixed, 1 accepted) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
 
 #### Fix status (2026-12-07, branch `audit/networking`)
 | ID | Status | What changed |
@@ -120,10 +133,14 @@ Verification: new `tests/test-core-safety.js` (39 assertions; the update checker
 | N1 | ✅ Fixed | `open-browser` and `open-explorer` no longer use a shell. They launch `explorer.exe` with an argument array, accept only this server's own page URLs and StreamPe storage folders, and are loopback-only. |
 | N3 | ✅ Fixed | `originGuard` rejects requests whose `Origin` differs from `Host`, cross-site `/api/*` fetches, and unrecognised `Host` names (DNS rebinding). `express.urlencoded` removed. LAN devices using an IP address or the machine name are unaffected. |
 | N4 | 🟡 Partly fixed | Web pages can no longer connect (WebSocket `Origin` check). A device on the LAN can still send fake payments until pairing exists. |
-| N5 | 🟡 Partly fixed | Same `Origin` check. LAN devices can still read the overlay feed, which is required for the two-PC overlay setup. |
-| N2, N6 | 🟡 Opt-in fix | Dashboard and API stay open on the LAN by default for zero-friction setup (Decision 5). An optional dashboard password (`admin-auth.js`) now closes this for users who set one: other devices must sign in for the dashboard and every `/api/*` route except overlay reads; the server PC is never prompted. Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are loopback-only regardless. |
-| N7 | 🟡 Partly fixed | WebSocket `maxPayload` set to 1 MiB. The 50 MB JSON body limit is unchanged because import needs it. |
-| N8–N12 | Open | Not addressed in this pass. |
+| N5 | ⚪ Accepted | Web pages can no longer connect (WebSocket `Origin` check). Devices on the LAN can still read the overlay feed. This is kept on purpose: overlays must load from any device on the network (second streaming PC, server on a Raspberry Pi). |
+| N2, N6 | ⚪ Accepted (opt-in fix) | Dashboard and API stay open on the LAN by default for zero-friction setup (Decision 5). An optional dashboard password (`admin-auth.js`) now closes this for users who set one: other devices must sign in for the dashboard and every `/api/*` route except overlay reads; the server PC is never prompted. Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are loopback-only regardless. |
+| N7 | ✅ Fixed | WebSocket `maxPayload` is 1 MiB. Request bodies are limited to 1 MB, except on the five routes that carry settings (which embed images and sounds) or a ledger import, which keep 50 MB: `/api/settings`, `/api/config`, `/api/profiles/save`, `/api/donations/import`, `/api/test`. |
+| N8 | ✅ Fixed | `GET /api/test` is removed. The dashboard test buttons already use `POST`. |
+| N9 | ✅ Fixed | Done in App/Core (A2): the speech routes validate the voice, clamp rate and pitch, cap text length and run at most 4 at once. They still relay to the speech services, which is their job. |
+| N10 | ✅ Fixed | `/health` returns only the app name, version, PC name, port and WebSocket path. It no longer returns the address or how many devices are connected, and it stopped returning the session token in App/Core (A5). `/api/network-info` no longer lists every network adapter. `/api/system/paths` is limited to the server PC (Database D1). The mDNS record drops the operating system and the false `sessionRequired` flag. The PC name stays in discovery replies so the phone can show which PC it found. |
+| N11 | ✅ Fixed | Done in App/Core: the folder picker script gets a random file name and is started with an argument list, not a shell string. |
+| N12 | ✅ Fixed | Done in App/Core (A1, A10). |
 
 Verification: `tests/test-request-guards.js` (32 assertions), `tests/test-admin-auth.js` (47 assertions) and the full `npm test` suite pass. The password card and sign-in page have not been viewed in a browser. `tests/test-server-security.js` (58 assertions) starts the real `server.js` in test mode (`STREAMPE_TEST_MODE=1`: throwaway data folder, random port, no registry/firewall/discovery, no Explorer launches) and checks N1, N3, N4, N5, N7 and the password flow end to end, using the machine's LAN address to act as another device. The suite is not run on GitHub Actions; `scripts/package-release.js` runs it as the first step of every release build and aborts the build (before the version bump) if anything fails. Still manual: the real Explorer/browser launch in the packaged desktop app.
 
@@ -278,13 +295,13 @@ Scope: the companion app in `android-app/`: manifest and exported components, no
 | AN2 | 🟠 HIGH | The accessibility reader reacts to notification-shade changes but then reads every open window. Text in any app that names a payment app and reads like a payment can fire an alert | `PaymentAccessibilityService.kt` `handleShadeEvent` | YES | ✅ Fixed |
 | AN3 | 🟡 MEDIUM | Likely double counting with accessibility on: the listener and the reader each send the same payment under a different id, and the reader re-sends a row still in the shade after 2 seconds. The server only de-duplicates by id | both services | NO | ✅ Fixed |
 | AN4 | 🟡 MEDIUM | The phone trusts any server: discovery lists anything that answers `/health` with success, a UDP reply can name any address, and a `network_changed` message makes the phone switch to and save any address | `HealthCheck.kt`, `ServerDiscoveryManager.kt`, `WebSocketManager.kt` | NO | 🟡 Partly fixed |
-| AN5 | 🟡 MEDIUM | The Gradle release build type is signed with the debug key | `app/build.gradle` | NO | ⚪ Not changed |
+| AN5 | 🟡 MEDIUM | The Gradle release build type is signed with the debug key | `app/build.gradle` | NO | ⚪ Accepted |
 | AN6 | 🟢 LOW | Each payment is sent with far more than the server uses (all text lines, ticker text, action labels, notification keys), unencrypted on the LAN and passed on to overlays | `NotificationService.kt` | NO | ✅ Fixed |
 | AN7 | 🟢 LOW | Filtered, non-payment notifications are written to the system log with their title and text | both services | NO | ✅ Fixed |
 | AN8 | 🟢 LOW | The update link from GitHub is opened without checking where it points | `UpdateChecker.kt` | NO | ✅ Fixed |
 | AN9 | 🟢 LOW | The alert history keeps the full raw payload of the last 200 notifications | `AlertLog.kt` | NO | ✅ Fixed (by AN6) |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 2 (fixed) &nbsp; **Medium:** 3 (1 fixed, 1 partly, 1 not changed) &nbsp; **Low:** 4 (fixed)
+**Critical Issues Found:** 0 &nbsp; **High:** 2 (fixed) &nbsp; **Medium:** 3 (1 fixed, 1 partly fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
 
 #### How each was established
 All from reading the code. Nothing was run on a device. AN3 in particular is a reading of two code paths, not an observed double count.
@@ -306,7 +323,7 @@ New file `ForwardingSafety.kt` holds the rules, free of Android classes so they 
 | AN2 | Each window's package is checked and only the system notification shade is read. |
 | AN3 | Before sending, each path claims the payment (app, payer, amount). The second path within 15 seconds is dropped, and the shade reader does not send a payment that either path already sent in the last 5 minutes. Two notifications from the listener are always two payments. |
 | AN4 | `/health` must answer as StreamPe (a reply with no app name is still accepted, for older servers). A UDP discovery reply and a `network_changed` message may only name a private LAN address, and the phone checks `/health` there before switching. **Still open:** nothing proves a server is the user's own; a device on the LAN can still pose as one. That needs pairing (see Networking). |
-| AN5 | Not changed. Releases are signed in Android Studio with the maintainer's own keystore; the Gradle setting only affects command-line release builds. |
+| AN5 | Accepted, not changed. Releases are signed in Android Studio with the maintainer's own keystore; the Gradle setting only affects command-line release builds. |
 | AN6 | The payload is limited to id, source, simulated flag, package, app name, payer, amount, message, time, title, big title, text, big text and sub text. |
 | AN7 | Log lines carry the app's package name only. |
 | AN8 | The link is opened only if it starts with `https://github.com/`; otherwise the releases page is used. |
@@ -323,11 +340,11 @@ Verification: new `ForwardingSafetyTest.kt` (13 tests); the whole Android unit s
 
 | Priority | Count |
 |----------|-------|
-| 🔴 Critical | 2 fixed (deps), 1 fixed + 1 opt-in fix (networking) |
-| 🟠 High | 3 fixed (deps), 1 fixed + 2 partly fixed (networking), 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 1 opt-in fix, 1 partly fixed, 1 open (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 1 fixed, 1 partly fixed, 1 not changed (android) |
-| 🟢 Low | 1 fixed, 3 open (networking); 2 fixed, 2 open (UI); 4 fixed (database); 7 fixed, 2 partly fixed (app/core); 4 fixed (android) |
-| **TOTAL** | **65** (see each section's status table for what remains open) |
+| 🔴 Critical | 2 fixed (deps); 1 fixed, 1 accepted (networking) |
+| 🟠 High | 3 fixed (deps); 1 fixed, 1 partly fixed, 1 accepted (networking); 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 2 fixed, 1 accepted (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 1 fixed, 1 partly fixed, 1 accepted (android) |
+| 🟢 Low | 4 fixed (networking); 2 fixed, 2 open (UI); 4 fixed (database); 8 fixed, 1 partly fixed (app/core); 4 fixed (android) |
+| **TOTAL** | **65** (5 still open or partly fixed: see "Still open" at the top) |
 
 ---
 
