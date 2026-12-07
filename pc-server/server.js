@@ -2657,6 +2657,9 @@ app.get('/api/settings', (req, res) => {
 app.post('/api/settings', (req, res) => {
   alertSettings = applySettingsPatch(alertSettings, req.body);
   const targetProf = profilesStore.activeProfile || 'Default';
+  // The metrics sync below reads the active profile from the store, so the
+  // store must hold the patched settings first or the save is thrown away.
+  profilesStore.profiles[targetProf] = alertSettings;
   if (req.body?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(targetProf);
     if (!meta.goal) meta.goal = {};
@@ -2738,6 +2741,9 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config', (req, res) => {
   alertSettings = applySettingsPatch(alertSettings, req.body);
   const targetProf = profilesStore.activeProfile || 'Default';
+  // The metrics sync below reads the active profile from the store, so the
+  // store must hold the patched settings first or the save is thrown away.
+  profilesStore.profiles[targetProf] = alertSettings;
   if (req.body?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(targetProf);
     if (!meta.goal) meta.goal = {};
