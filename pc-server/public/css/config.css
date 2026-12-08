@@ -3018,3 +3018,35 @@ input[type="color"]::-webkit-color-swatch {
   display: inline-block;
   animation: spinOnce 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
+
+/* ── Pairing tab and request dialog ── */
+.pairing-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.pairing-card[hidden] { display: none; }
+.pairing-card-title { font-size: 14px; font-weight: 500; color: var(--text-main); }
+.phone-note { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+.phone-note[hidden] { display: none; }
+.phone-list { display: flex; flex-direction: column; gap: 8px; }
+.phone-list:empty { display: none; }
+.phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.phone-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.phone-row-name { font-size: 13px; font-weight: 500; color: var(--text-main); }
+.phone-row-detail { font-size: 12px; color: var(--text-muted); }
+.phone-row .btn { padding: 6px 12px; font-size: 12px; flex-shrink: 0; }

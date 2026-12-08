@@ -111,6 +111,9 @@
         <button class="tab-btn" data-tab="test-panel">
           <span class="icon"><i data-lucide="send"></i></span> Test Alerts
         </button>
+        <button class="tab-btn" data-tab="pairing">
+          <span class="icon"><i data-lucide="smartphone"></i></span> Pairing
+        </button>
         <button class="tab-btn" data-tab="server-logs">
           <span class="icon"><i data-lucide="clipboard-list"></i></span> Logs
         </button>
@@ -2157,6 +2160,27 @@
         </div>
 
         <!-- Tab 9: Server Logs -->
+        <div class="tab-content" id="tab-pairing">
+          <div style="margin-bottom: 14px;">
+            <h2 class="panel-title"><i data-lucide="smartphone"></i> Pairing</h2>
+            <p class="panel-desc">Phones that can send payments to this PC. A new phone asks here first, and only paired phones are accepted.</p>
+          </div>
+          <div class="pairing-card">
+            <span class="pairing-card-title">Waiting to connect</span>
+            <div class="phone-list" id="pairing-waiting-list"></div>
+            <span class="phone-note" id="pairing-waiting-empty">No phone is waiting.</span>
+          </div>
+          <div class="pairing-card" id="pairing-outdated-notice" hidden>
+            <span class="pairing-card-title">Phone app needs an update</span>
+            <span class="phone-note">A phone with an older StreamPe app tried to connect. Update the phone app to this version, then connect again.</span>
+          </div>
+          <div class="pairing-card">
+            <span class="pairing-card-title">Paired phones</span>
+            <div class="phone-list" id="pairing-paired-list"></div>
+            <span class="phone-note" id="pairing-paired-empty">No phone is paired yet. The first phone that connects is paired automatically.</span>
+          </div>
+        </div>
+
         <div class="tab-content" id="tab-server-logs">
           <div class="panel-header-with-switch" style="margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
             <div>
@@ -2393,6 +2417,23 @@
 
 
   <!-- ══ UNIVERSAL MODAL SYSTEM ════════════════════════════════════ -->
+  <!-- Phone pairing request: opens as soon as a phone asks to connect -->
+  <div id="pairing-request-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="max-width: 440px; width: 92%;">
+      <div class="modal-header">
+        <h3>A phone wants to connect</h3>
+        <button type="button" class="modal-close-btn" id="pairing-request-close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="phone-note">Allow it only if this is your phone. Payments from a phone you have not allowed are ignored.</p>
+        <div class="phone-list" id="pairing-request-list" style="margin-top: 12px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="pairing-request-later">Decide later</button>
+      </div>
+    </div>
+  </div>
+
   <div id="app-modal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
@@ -2839,6 +2880,8 @@
   <script src="/js/lib/config-migration.js"></script>
   <script src="/js/storage.js"></script>
   <script src="/js/config.js"></script>
+  <script src="/js/lib/pairing-requests.js"></script>
+  <script src="/js/pairing-panel.js"></script>
   <script src="/js/init-icons.js"></script>
 </body>
 

@@ -40,6 +40,7 @@ const tests = [
   { name: 'Modals and Select Options Unslop (Config Page) Tests', file: 'tests/test-modals-unslop.js' },
   { name: 'Utility Pages Unslop (Preview, Desktop Window, TTS Studio) Tests', file: 'tests/test-utility-pages-unslop.js' },
   { name: 'Public Website Unslop Tests', file: 'tests/test-website-unslop.js' },
+  { name: 'Phone Pairing Dialog and Tab Tests', file: 'tests/test-pairing-panel.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
   { name: 'Single Accent Theme (theme.css) Tests', file: 'tests/test-theme-unslop.js' },

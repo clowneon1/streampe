@@ -159,6 +159,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Shared with pairing-panel.js, which is loaded after this file.
+  window.showToast = (message, type) => showToast(message, type);
+  window.confirmDialog = options => AppModal.show(options).then(value => value === true);
+
   function showToast(message, type = 'info') {
     const toast = el('toast');
     if (!toast) return;

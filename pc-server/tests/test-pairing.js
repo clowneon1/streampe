@@ -268,18 +268,20 @@ async function serverTests() {
 }
 
 function desktopWindowTests() {
-  console.log('The desktop window can allow, deny and remove phones');
-  const html = fs.readFileSync(path.join(SERVER_DIR, 'public', 'app.html'), 'utf8');
-  const script = fs.readFileSync(path.join(SERVER_DIR, 'public', 'js', 'app.js'), 'utf8');
-  for (const id of ['pairing-requests-card', 'pairing-requests-list', 'outdated-phone-card', 'paired-phones-list', 'paired-phones-empty']) {
-    ok(html.includes(`id="${id}"`) && script.includes(`'${id}'`), `#${id} exists and is used by the script`);
-  }
-  ok(/id="pairing-requests-card" hidden/.test(html) && /id="outdated-phone-card" hidden/.test(html), 'the request and update cards start hidden');
-  ok(html.includes('id="paired-phones-card"') && html.includes('.section-card[hidden]'), 'the paired list has its card, and a hidden card is really hidden');
-  const home = html.slice(html.indexOf('id="tab-home"'), html.indexOf('id="tab-settings"'));
-  ok(home.includes('id="pairing-requests-card"') && !home.includes('id="paired-phones-card"'), 'requests show on Home, the paired list in Settings');
-  for (const action of ['approve', 'deny', 'remove']) ok(script.includes(`pairingAction('${action}'`), `the window can ${action} a phone`);
-  const rowBuilder = script.slice(script.indexOf('function phoneRow'), script.indexOf('async function pairingAction'));
+  console.log('Phones are paired from the config page, not the desktop window');
+  const app = fs.readFileSync(path.join(SERVER_DIR, 'public', 'app.html'), 'utf8');
+  const appScript = fs.readFileSync(path.join(SERVER_DIR, 'public', 'js', 'app.js'), 'utf8');
+  ok(!app.includes('id="pairing-requests-card"') && !app.includes('id="paired-phones-card"'), 'the desktop window no longer shows pairing cards');
+  ok(!appScript.includes('fetchPairing') && !appScript.includes('/api/pairing'), 'the desktop window no longer polls pairing');
+
+  const config = fs.readFileSync(path.join(SERVER_DIR, 'public', 'config.html'), 'utf8');
+  ok(config.includes('data-tab="pairing"') && config.includes('id="tab-pairing"'), 'config page has a Pairing tab');
+  ok(config.includes('id="pairing-request-modal"') && config.includes('id="pairing-request-later"'), 'config page has the request dialog with Decide later');
+  ok(config.includes('/js/pairing-panel.js') && config.includes('/js/lib/pairing-requests.js'), 'config page loads the pairing scripts');
+  const panel = fs.readFileSync(path.join(SERVER_DIR, 'public', 'js', 'pairing-panel.js'), 'utf8');
+  for (const action of ['approve', 'deny', 'remove']) ok(panel.includes(`act('${action}'`), `the config page can ${action} a phone`);
+  ok(panel.includes('/api/pairing'), 'the config page reads the pairing state');
+  const rowBuilder = panel.slice(panel.indexOf('function row('), panel.indexOf('async function act('));
   ok(!/innerHTML/.test(rowBuilder) && /textContent = name/.test(rowBuilder), 'phone names are shown as text, never as HTML');
 }
 
