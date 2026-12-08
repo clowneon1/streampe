@@ -1497,7 +1497,7 @@
         <div class="tab-content" id="tab-cycling">
           <div class="panel-header-with-switch">
             <div>
-              <h2 class="panel-title">Cycling Info Widget</h2>
+              <h2 class="panel-title">Cycling info widget</h2>
               <p class="panel-desc">A rotational widget that cycles through top supporters, recent donations, and
                 socials.</p>
             </div>
@@ -1507,66 +1507,65 @@
               <label class="switch-container">
                 <input type="checkbox" id="chk-enable-cycling" checked />
                 <span class="switch-slider"></span>
-                <span class="switch-label">Enable Widget</span>
+                <span class="switch-label">Enable widget</span>
               </label>
             </div>
           </div>
 
           <details class="collapsible-advanced" open>
             <summary class="collapsible-summary">
-              <span><i data-lucide="list"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Cycling Items &amp;
-                Timing</span>
+              <span><i data-lucide="list"></i> Cycling items and
+                timing</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-cycling-duration">Cycle Duration (ms)</label>
+                  <label for="input-cycling-duration">Cycle duration (ms)</label>
                   <input type="number" id="input-cycling-duration" class="form-control" min="1000" max="60000"
                     step="500" value="5000" />
                 </div>
                 <div class="form-group">
-                  <label for="select-cycling-in-effect">Transition In (Enter)</label>
+                  <label for="select-cycling-in-effect">Transition in (enter)</label>
                   <select id="select-cycling-in-effect" class="form-control">
-                    <option value="fade">Fade In</option>
-                    <option value="slide-up" selected>Slide Up</option>
-                    <option value="slide-down">Slide Down</option>
-                    <option value="slide-left">Slide Left</option>
-                    <option value="slide-right">Slide Right</option>
-                    <option value="zoom">Zoom In</option>
-                    <option value="flip">Flip In</option>
+                    <option value="fade">Fade in</option>
+                    <option value="slide-up" selected>Slide up</option>
+                    <option value="slide-down">Slide down</option>
+                    <option value="slide-left">Slide left</option>
+                    <option value="slide-right">Slide right</option>
+                    <option value="zoom">Zoom in</option>
+                    <option value="flip">Flip in</option>
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="select-cycling-out-effect">Transition Out (Exit)</label>
+                  <label for="select-cycling-out-effect">Transition out (exit)</label>
                   <select id="select-cycling-out-effect" class="form-control">
-                    <option value="fade">Fade Out</option>
-                    <option value="slide-up" selected>Slide Up</option>
-                    <option value="slide-down">Slide Down</option>
-                    <option value="slide-left">Slide Left</option>
-                    <option value="slide-right">Slide Right</option>
-                    <option value="zoom">Zoom Out</option>
-                    <option value="flip">Flip Out</option>
+                    <option value="fade">Fade out</option>
+                    <option value="slide-up" selected>Slide up</option>
+                    <option value="slide-down">Slide down</option>
+                    <option value="slide-left">Slide left</option>
+                    <option value="slide-right">Slide right</option>
+                    <option value="zoom">Zoom out</option>
+                    <option value="flip">Flip out</option>
                   </select>
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-cycling-in-duration">Transition In Duration (ms)</label>
+                  <label for="input-cycling-in-duration">Transition in duration (ms)</label>
                   <input type="number" id="input-cycling-in-duration" class="form-control" min="100" max="5000"
                     step="50" value="500" />
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-out-duration">Transition Out Duration (ms)</label>
+                  <label for="input-cycling-out-duration">Transition out duration (ms)</label>
                   <input type="number" id="input-cycling-out-duration" class="form-control" min="100" max="5000"
                     step="50" value="400" />
                 </div>
               </div>
 
               <div class="form-group">
-                <label>Manage Cycling Items</label>
+                <label>Manage cycling items</label>
                 <div id="cycling-items-list" class="cycling-items-list">
                   <!-- Items injected by JS -->
                 </div>
@@ -1584,36 +1583,35 @@
 
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="palette"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Style, Borders
-                &amp; Media</span>
+              <span><i data-lucide="palette"></i> Style, borders
+                and media</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label>Background Color</label>
+                  <label>Background color</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-cycling-bg-color" class="color-picker" value="#0a0e17" />
                     <input type="text" id="input-cycling-bg-color-hex" class="form-control" value="#0a0e17" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-bg-opacity">Background Opacity (%)</label>
+                  <label for="input-cycling-bg-opacity">Background opacity (%)</label>
                   <input type="number" id="input-cycling-bg-opacity" class="form-control" min="0" max="100"
                     value="85" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-cycling-accent-color">Accent Color</label>
+                  <label for="input-cycling-accent-color">Accent color</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-cycling-accent-color" class="color-picker" value="#00e5ff" />
                     <input type="text" id="input-cycling-accent-color-hex" class="form-control" value="#00e5ff" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-border-color">Border Color</label>
+                  <label for="input-cycling-border-color">Border color</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-cycling-border-color" class="color-picker" value="#ffffff" />
                     <input type="text" id="input-cycling-border-color-hex" class="form-control" value="#ffffff22" />
@@ -1622,12 +1620,12 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-cycling-border-width">Border Width (px)</label>
+                  <label for="input-cycling-border-width">Border width (px)</label>
                   <input type="number" id="input-cycling-border-width" class="form-control" min="0" max="20"
                     value="1" />
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-border-radius">Border Radius (px)</label>
+                  <label for="input-cycling-border-radius">Border radius (px)</label>
                   <input type="number" id="input-cycling-border-radius" class="form-control" min="0" max="100"
                     value="14" />
                 </div>
@@ -1638,19 +1636,19 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-cycling-media-size">Media / Icon Size (px)</label>
+                  <label for="input-cycling-media-size">Media / icon size (px)</label>
                   <input type="number" id="input-cycling-media-size" class="form-control" min="16" max="120"
                     value="32" />
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-media-bg">Media Background</label>
+                  <label for="input-cycling-media-bg">Media background</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-cycling-media-bg" class="color-picker" value="#00e5ff" />
                     <input type="text" id="input-cycling-media-bg-hex" class="form-control" value="#00e5ff1a" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="input-cycling-media-radius">Media Radius (px)</label>
+                  <label for="input-cycling-media-radius">Media radius (px)</label>
                   <input type="number" id="input-cycling-media-radius" class="form-control" min="0" max="50"
                     value="8" />
                 </div>
@@ -1660,14 +1658,13 @@
 
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="type"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Typography</span>
+              <span><i data-lucide="type"></i> Typography</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label for="cycling-font-family">Font Family</label>
+                  <label for="cycling-font-family">Font family</label>
                   <select id="cycling-font-family" class="form-control">
                     <option value="Inter" selected>Inter</option>
                     <option value="Outfit">Outfit</option>
@@ -1677,7 +1674,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="cycling-font-size">Text Font Size</label>
+                  <label for="cycling-font-size">Text font size</label>
                   <div class="input-unit-group">
                     <input type="number" id="cycling-font-size" class="form-control" step="0.1" value="18" />
                     <select id="cycling-font-size-unit" class="form-control unit-select">
@@ -1689,30 +1686,30 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Text Color</label>
+                  <label>Text color</label>
                   <div class="color-picker-row">
                     <input type="color" id="cycling-text-color" class="color-picker" value="#ffffff" />
                     <input type="text" id="cycling-text-color-hex" class="form-control" value="#ffffff" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="cycling-label-font-size">Label Font Size (px)</label>
+                  <label for="cycling-label-font-size">Label font size (px)</label>
                   <input type="number" id="cycling-label-font-size" class="form-control" min="8" max="40" value="11" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Label Color</label>
+                  <label>Label color</label>
                   <div class="color-picker-row">
                     <input type="color" id="cycling-label-color" class="color-picker" value="#00e5ff" />
                     <input type="text" id="cycling-label-color-hex" class="form-control" value="#00e5ff" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="cycling-label-transform">Label Transform</label>
+                  <label for="cycling-label-transform">Label transform</label>
                   <select id="cycling-label-transform" class="form-control">
-                    <option value="uppercase" selected>UPPERCASE</option>
-                    <option value="none">Normal Case</option>
+                    <option value="uppercase" selected>Uppercase</option>
+                    <option value="none">Normal case</option>
                     <option value="capitalize">Capitalize</option>
                   </select>
                 </div>
@@ -1722,15 +1719,14 @@
 
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="maximize"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Canvas &amp;
-                Position</span>
+              <span><i data-lucide="maximize"></i> Canvas and
+                position</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label for="cycling-canvas-preset">Canvas Preset</label>
+                  <label for="cycling-canvas-preset">Canvas preset</label>
                   <select id="cycling-canvas-preset" class="form-control">
                     <option value="1080p">1080p — 1920 × 1080</option>
                     <option value="720p">720p — 1280 × 720</option>
@@ -1738,20 +1734,20 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="cycling-layout-width">Widget Width (px)</label>
+                  <label for="cycling-layout-width">Widget width (px)</label>
                   <input type="number" id="cycling-layout-width" class="form-control" min="100" max="2000"
                     value="350" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label for="cycling-position-preset">Position Preset</label>
+                  <label for="cycling-position-preset">Position preset</label>
                   <select id="cycling-position-preset" class="form-control">
                     <option value="center" selected>Center</option>
-                    <option value="bottom-left">Bottom Left</option>
-                    <option value="bottom-right">Bottom Right</option>
-                    <option value="top-left">Top Left</option>
-                    <option value="top-right">Top Right</option>
+                    <option value="bottom-left">Bottom left</option>
+                    <option value="bottom-right">Bottom right</option>
+                    <option value="top-left">Top left</option>
+                    <option value="top-right">Top right</option>
                   </select>
                 </div>
               </div>
@@ -1760,9 +1756,8 @@
 
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="settings"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Advanced Code &amp;
-                Layout Settings</span>
+              <span><i data-lucide="settings"></i> Advanced code and
+                layout settings</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
@@ -1778,9 +1773,9 @@
                 style="display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 8px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
-                    <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Cycling Code</div>
+                    <div style="font-weight: 500; font-size: 13.5px; color: var(--text-main);">Enable custom cycling code</div>
                     <div style="font-size: 12px; color: var(--text-dim);">Override cycling banner theme with custom
-                      HTML &amp; CSS</div>
+                      HTML and CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-cycling-custom-code" />
@@ -1789,7 +1784,7 @@
                 </div>
 
                 <button class="btn btn-primary btn-popout-code" type="button" data-popout-widget="cycling"
-                  style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; padding: 9px 16px; font-size: 13px;">
+                  style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; padding: 9px 16px; font-size: 13px;">
                   <i data-lucide="code-2"></i> Open Code Studio
                 </button>
               </div>
