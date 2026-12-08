@@ -68,8 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const input = document.getElementById('input-connection-url');
       if (input && input.value) {
         navigator.clipboard.writeText(input.value)
-          .then(() => showToast('Copied Connection URL!'))
-          .catch(() => showToast('Copied URL!'));
+          .then(() => showToast('Copied connection URL'))
+          .catch(() => showToast('Copied URL'));
       }
     });
   }
