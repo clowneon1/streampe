@@ -3443,7 +3443,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const monthSelect = el('select-analytics-month');
           if (monthSelect) {
             const currentVal = analyticsState.month;
-            let optionsHtml = '<option value="all">📅 All Time (Full History)</option>';
+            let optionsHtml = '<option value="all">All time</option>';
 
             mData.months.forEach(m => {
               const [yr, mo] = m.split('-').map(Number);
@@ -3478,29 +3478,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const a = data.analytics || {};
 
-      const formatCompact = (amt) => (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCompactCurrency)
-        ? PaymentsCsv.formatCompactCurrency(amt)
-        : `₹${(parseFloat(amt) || 0).toLocaleString('en-IN')}`;
+      const formatMoney = (amt) => (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCurrency)
+        ? PaymentsCsv.formatCurrency(amt)
+        : `₹${(parseFloat(amt) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
       // 3. Update KPI Cards & Single-Line Summary Bar
-      if (el('kpi-total-revenue')) el('kpi-total-revenue').innerHTML = formatCompact(a.totalRevenue || 0);
+      if (el('kpi-total-revenue')) el('kpi-total-revenue').textContent = formatMoney(a.totalRevenue || 0);
       if (el('kpi-total-count')) el('kpi-total-count').textContent = (a.totalDonationsCount || 0).toLocaleString();
       if (el('kpi-unique-donors')) el('kpi-unique-donors').textContent = (a.uniqueDonorsCount || 0).toLocaleString();
-      if (el('kpi-avg-amount')) el('kpi-avg-amount').innerHTML = formatCompact(a.averageDonation || 0);
+      if (el('kpi-avg-amount')) el('kpi-avg-amount').textContent = formatMoney(a.averageDonation || 0);
       if (el('kpi-peak-day')) {
         const peak = a.peakDay;
-        if (peak && peak.date !== 'N/A' && peak.amount > 0) {
-          el('kpi-peak-day').textContent = `${peak.date} · ${formatCompact(peak.amount)}`;
-        } else {
-          el('kpi-peak-day').textContent = 'N/A';
+        const hasPeak = peak && peak.date !== 'N/A' && peak.amount > 0;
+        el('kpi-peak-day').textContent = hasPeak ? formatMoney(peak.amount) : 'N/A';
+        if (el('kpi-peak-day-sub')) {
+          el('kpi-peak-day-sub').textContent = hasPeak ? peak.date : 'Highest daily revenue';
         }
       }
 
       // Single-Line Filtered Stats Summary Bar
-      if (el('summary-stat-total')) el('summary-stat-total').innerHTML = formatCompact(a.totalRevenue || 0);
+      if (el('summary-stat-total')) el('summary-stat-total').textContent = formatMoney(a.totalRevenue || 0);
       if (el('summary-stat-count')) el('summary-stat-count').textContent = (a.totalDonationsCount || 0).toLocaleString();
       if (el('summary-stat-donors')) el('summary-stat-donors').textContent = (a.uniqueDonorsCount || 0).toLocaleString();
-      if (el('summary-stat-avg')) el('summary-stat-avg').innerHTML = formatCompact(a.averageDonation || 0);
+      if (el('summary-stat-avg')) el('summary-stat-avg').textContent = formatMoney(a.averageDonation || 0);
       if (el('summary-stat-badge')) {
         const filterParts = [];
         if (analyticsState.provider && analyticsState.provider !== 'all') {
@@ -3545,10 +3545,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const legend = el('analytics-donut-legend');
     if (!svg || !centerAmt || !legend) return;
 
-    centerAmt.textContent = (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCompactCurrency)
-      ? PaymentsCsv.formatCompactCurrency(donut.totalRevenue || 0)
+    centerAmt.textContent = (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCurrency)
+      ? PaymentsCsv.formatCurrency(donut.totalRevenue || 0)
       : (donut.formattedTotal || '₹0.00');
-    if (centerLbl) centerLbl.textContent = `${donut.totalCount || 0} Earnings`;
+    if (centerLbl) centerLbl.textContent = `${donut.totalCount || 0} transactions`;
 
     const segments = donut.segments || [];
 
@@ -3556,7 +3556,7 @@ document.addEventListener('DOMContentLoaded', () => {
       svg.innerHTML = `
         <circle cx="110" cy="110" r="85" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="26" />
       `;
-      legend.innerHTML = '<span style="font-size: 11px; color: var(--text-muted);">No donation data for current filter</span>';
+      legend.innerHTML = '<span class="analytics-legend-empty">No donation data for current filter</span>';
       return;
     }
 
@@ -3596,11 +3596,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Render interactive legend pills
     legend.innerHTML = segments.map(seg => `
-      <div class="analytics-legend-pill" title="${seg.count} transactions">
-        <span class="analytics-legend-dot" style="background: ${seg.color}; box-shadow: 0 0 6px ${seg.glow};"></span>
-        <span style="font-weight: 600;">${TemplateEngine.escapeHtml(seg.name)}</span>
-        <span style="color: var(--text-muted); font-size: 10px;">${seg.percentage}%</span>
-        <span style="font-weight: 700; color: var(--accent);">${seg.formattedAmount}</span>
+      <div class="analytics-legend-row" title="${seg.count} transactions">
+        <span class="analytics-legend-dot" style="--swatch: ${seg.color};"></span>
+        <span class="analytics-legend-name">${TemplateEngine.escapeHtml(seg.name)}</span>
+        <span class="analytics-legend-pct">${seg.percentage}%</span>
+        <span class="analytics-legend-amt">${seg.formattedAmount}</span>
       </div>
     `).join('');
   }
@@ -3713,11 +3713,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ${delimiterHtml}
         <g class="trend-slot-group" data-date="${t.date}" data-amount="${t.formattedAmount}">
           <rect x="${slotX}" y="${topMargin}" width="${slotWidth}" height="${plotHeight}"
-            fill="rgba(0, 244, 254, 0.06)" rx="4" opacity="0" class="trend-slot-hover" />
+            fill="rgba(255, 255, 255, 0.04)" rx="4" opacity="0" class="trend-slot-hover" />
 
-          <rect class="trend-bar" x="${barX}" y="${barY}" width="${barWidth}" height="${barHeight}" rx="4"
-            fill="${isPositive ? 'url(#trendBarGrad)' : 'rgba(255,255,255,0.08)'}"
-            opacity="${isPositive ? '0.92' : '0.4'}"
+          <rect class="trend-bar${isPositive && t.amount === rawMax ? ' is-peak' : ''}" x="${barX}" y="${barY}" width="${barWidth}" height="${barHeight}" rx="4"
+            opacity="${isPositive ? '1' : '0.4'}"
           >
             <title>${t.date}: ${t.formattedAmount} (${t.count || 0} donations)</title>
           </rect>
@@ -3726,7 +3725,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           <!-- X Axis Label with High Legibility Font -->
           <text x="${slotX + slotWidth / 2}" y="${viewBoxHeight - (isModal ? 14 : 10)}" text-anchor="middle"
-            fill="${isPositive ? '#ffffff' : 'var(--text-muted)'}"
+            fill="${isPositive ? 'var(--text-main)' : 'var(--text-muted)'}"
             font-size="${isModal ? '12.5' : (trends.length > 10 ? '10' : '11.5')}"
             font-weight="${isPositive ? '600' : '500'}"
             font-family="Geist, sans-serif"
@@ -3738,13 +3737,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     svg.innerHTML = `
-      <defs>
-        <linearGradient id="trendBarGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d5baff" />
-          <stop offset="60%" stop-color="#9146ff" />
-          <stop offset="100%" stop-color="rgba(145, 70, 255, 0.3)" />
-        </linearGradient>
-      </defs>
       ${gridHtml}
       ${barsHtml}
     `;
@@ -3759,7 +3751,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnNext = el('btn-ledger-next');
     if (!body) return;
 
-    if (!body.children.length || !body.querySelector('tr[style*="border-bottom"]')) {
+    if (!body.children.length || !body.querySelector('tr.earn-row')) {
       body.innerHTML = `
         <tr class="table-loading-row">
           <td colspan="7">
@@ -3806,8 +3798,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr class="table-empty-row">
             <td colspan="7">
               <div class="table-loading-container">
-                <i data-lucide="inbox" style="width: 28px; height: 28px; color: var(--text-dim); opacity: 0.5;"></i>
-                <div style="font-size: 13px; color: var(--text-muted);">No matching transactions found</div>
+                <i data-lucide="inbox" class="earn-empty-icon"></i>
+                <div class="earn-muted">No matching transactions found</div>
               </div>
             </td>
           </tr>
@@ -3825,33 +3817,31 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasAlias = formattedName && rawName && formattedName.trim().toLowerCase() !== rawName.trim().toLowerCase();
 
         return `
-          <tr style="border-bottom: 1px solid var(--border);">
-            <td style="padding: 10px 10px; color: var(--text-muted); font-size: 12px;">
-              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${TemplateEngine.escapeHtml(tx.date || '')}</div>
-              <div style="font-size: 11px; color: var(--text-muted);">${TemplateEngine.escapeHtml(tx.time || '')}</div>
+          <tr class="earn-row">
+            <td>
+              <div>${TemplateEngine.escapeHtml(tx.date || '')}</div>
+              <span class="earn-sub">${TemplateEngine.escapeHtml(tx.time || '')}</span>
             </td>
-            <td style="padding: 10px 10px;">
-              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${TemplateEngine.escapeHtml(rawName)}</div>
+            <td>${TemplateEngine.escapeHtml(rawName)}</td>
+            <td>
+              ${hasAlias ? TemplateEngine.escapeHtml(formattedName) : '<span class="earn-muted">—</span>'}
             </td>
-            <td style="padding: 10px 10px;">
-              ${hasAlias ? `<div style="color: var(--accent-light, #d5baff); font-weight: 400; font-size: 13px;"><i data-lucide="tag" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i>${TemplateEngine.escapeHtml(formattedName)}</div>` : '<span style="opacity: 0.3; font-size: 12px;">—</span>'}
-            </td>
-            <td style="padding: 10px 10px;">
+            <td>
               <span class="provider-badge ${pKey}">${TemplateEngine.escapeHtml(meta.name)}</span>
             </td>
-            <td style="padding: 10px 10px; color: var(--text-muted); font-size: 12.5px;">
-              ${tx.message ? `<div style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f1f5f9;">${TemplateEngine.escapeHtml(tx.message)}</div>` : '<span style="opacity: 0.4;">—</span>'}
+            <td class="earn-muted">
+              ${tx.message ? `<div class="earn-msg">${TemplateEngine.escapeHtml(tx.message)}</div>` : '<span class="earn-muted">—</span>'}
             </td>
-            <td style="padding: 10px 10px; text-align: right; font-weight: 400; color: var(--text-main); font-size: 13px; font-variant-numeric: tabular-nums;">
+            <td class="earn-amount">
               ${PaymentsCsv.formatCurrency(tx.amount, curr)}
             </td>
-            <td style="padding: 6px 10px; text-align: center; white-space: nowrap;">
-              <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+            <td class="earn-actions-cell">
+              <div class="earn-row-actions">
                 <button type="button" class="btn-table-action btn-edit-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Edit transaction">
-                  <i data-lucide="pencil" style="width: 13px; height: 13px;"></i>
+                  <i data-lucide="pencil"></i>
                 </button>
                 <button type="button" class="btn-table-action btn-delete-danger btn-delete-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Delete transaction">
-                  <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+                  <i data-lucide="trash-2"></i>
                 </button>
               </div>
             </td>

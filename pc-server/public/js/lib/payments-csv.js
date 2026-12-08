@@ -50,7 +50,7 @@
     paytm: { name: 'Paytm', color: '#00b9f5', glow: 'rgba(0, 185, 245, 0.4)', icon: 'wallet' },
     amazon: { name: 'Amazon Pay', color: '#ff9900', glow: 'rgba(255, 153, 0, 0.4)', icon: 'package' },
     bhim: { name: 'BHIM UPI', color: '#00c853', glow: 'rgba(0, 200, 83, 0.4)', icon: 'landmark' },
-    manual: { name: 'Manual Entry', color: '#ffab00', glow: 'rgba(255, 171, 0, 0.4)', icon: 'pencil' },
+    manual: { name: 'Manual Entry', color: '#8e8e94', glow: 'rgba(255, 171, 0, 0.4)', icon: 'pencil' },
     other: { name: 'Other', color: '#00e5ff', glow: 'rgba(0, 229, 255, 0.4)', icon: 'circle-dollar-sign' }
   };
 
@@ -551,7 +551,7 @@
       return {
         ...p,
         percentage: parseFloat(percentage.toFixed(1)),
-        formattedAmount: formatCompactCurrency(p.totalAmount)
+        formattedAmount: formatCurrency(p.totalAmount)
       };
     }).sort((a, b) => b.totalAmount - a.totalAmount);
 
@@ -566,7 +566,7 @@
 
     return {
       totalRevenue,
-      formattedTotal: formatCompactCurrency(totalRevenue),
+      formattedTotal: formatCurrency(totalRevenue),
       totalCount: list.length,
       segments
     };

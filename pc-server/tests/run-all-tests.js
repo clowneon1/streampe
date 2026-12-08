@@ -25,6 +25,7 @@ const tests = [
   { name: 'UI & Overlay Hardening (XSS, Messaging, CDN) Tests', file: 'tests/test-ui-hardening.js' },
   { name: 'Default Alert Template (Transparent, No Accent) Tests', file: 'tests/test-default-alert-template.js' },
   { name: 'UI DOM Contract & Element ID Integrity Tests', file: 'tests/test-ui-dom-contract.js' },
+  { name: 'Earnings Tab Unslop (Accent, Money Format, Labels) Tests', file: 'tests/test-earnings-ui.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
   { name: 'Config Schema & Multi-Generation Migration Tests', file: 'tests/test-config-schema-migration.js' },
   { name: 'Audit Findings Document Consistency Tests', file: 'tests/test-audit-docs.js' }

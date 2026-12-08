@@ -1926,289 +1926,221 @@
           </div>
         </div>
 
-        <!-- Tab: Earning Overview & Analytics -->
+        <!-- Tab: Earnings overview & analytics -->
         <div class="tab-content active" id="tab-earnings">
-          <div class="panel-header-with-switch" style="margin-bottom: 16px;">
+          <header class="earn-head">
             <div>
-              <h2 class="panel-title" style="display: flex; align-items: center; gap: 8px;">
-                <i data-lucide="line-chart" style="color: var(--accent);"></i>
-                <span>Earnings Overview &amp; Analytics</span>
-              </h2>
-              <p class="panel-desc">Real-time payment analytics, income distributions, and supporter transactions from
-                your ledger.</p>
+              <h2 class="panel-title">Earnings overview &amp; analytics</h2>
+              <p class="panel-desc">Real-time payment analytics, income distributions, and supporter transactions from your ledger.</p>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <div class="earn-actions">
               <button class="btn btn-record-payment" id="btn-open-record-modal" type="button">
-                <i data-lucide="plus-circle"></i> Add Payment
+                <i data-lucide="plus-circle"></i> Add payment
               </button>
-              <button class="btn btn-backup-action" id="btn-analytics-export-csv" type="button"
-                title="Download CSV / ZIP backup">
+              <button class="btn btn-backup-action" id="btn-analytics-export-csv" type="button" title="Download CSV / ZIP backup">
                 <i data-lucide="download"></i> Export
               </button>
-              <button class="btn btn-backup-action" id="btn-analytics-import" type="button"
-                title="Upload CSV / ZIP backup">
+              <button class="btn btn-backup-action" id="btn-analytics-import" type="button" title="Upload CSV / ZIP backup">
                 <i data-lucide="upload"></i> Import
               </button>
               <input type="file" id="input-backup-file" accept=".zip,.csv" style="display: none;" />
             </div>
-          </div>
+          </header>
 
-          <!-- Filter & Month Toolbar -->
-          <div class="analytics-filter-toolbar">
-            <div class="analytics-filter-group">
-              <label for="select-analytics-month"
-                style="font-size: 12px; font-weight: 600; color: var(--text-muted);"><i data-lucide="calendar"
-                  style="width: 13px; height: 13px; vertical-align: middle;"></i> Month:</label>
-              <select id="select-analytics-month" class="form-control"
-                style="width: auto; min-width: 140px; padding: 5px 10px; font-size: 12px;">
-                <option value="all">📅 All Time (Full History)</option>
+          <!-- Filters -->
+          <section class="earn-filters" aria-label="Filters">
+            <div class="earn-field">
+              <label for="select-analytics-month">Month</label>
+              <select id="select-analytics-month" class="form-control earn-select">
+                <option value="all">All time</option>
               </select>
             </div>
 
-            <div class="analytics-filter-group">
-              <label for="select-analytics-provider"
-                style="font-size: 12px; font-weight: 600; color: var(--text-muted);"><i data-lucide="filter"
-                  style="width: 13px; height: 13px; vertical-align: middle;"></i> Method:</label>
-              <select id="select-analytics-provider" class="form-control"
-                style="width: auto; min-width: 130px; padding: 5px 10px; font-size: 12px;">
-                <option value="all">All Payment Methods</option>
+            <div class="earn-field">
+              <label for="select-analytics-provider">Method</label>
+              <select id="select-analytics-provider" class="form-control earn-select">
+                <option value="all">All methods</option>
                 <option value="phonepe">PhonePe</option>
                 <option value="gpay">Google Pay</option>
                 <option value="paytm">Paytm</option>
                 <option value="amazon">Amazon Pay</option>
                 <option value="bhim">BHIM UPI</option>
-                <option value="manual">Manual Entry</option>
+                <option value="manual">Manual entry</option>
                 <option value="other">Other</option>
               </select>
             </div>
 
-            <div class="analytics-filter-group">
-              <div class="analytics-range-pills">
+            <div class="earn-field">
+              <span class="earn-field-label">Period</span>
+              <div class="analytics-range-pills" role="group" aria-label="Period">
                 <button type="button" class="analytics-range-btn active" data-range="all">All</button>
-                <button type="button" class="analytics-range-btn" data-range="month">This Month</button>
-                <button type="button" class="analytics-range-btn" data-range="week">This Week</button>
+                <button type="button" class="analytics-range-btn" data-range="month">This month</button>
+                <button type="button" class="analytics-range-btn" data-range="week">This week</button>
                 <button type="button" class="analytics-range-btn" data-range="today">Today</button>
               </div>
             </div>
 
-            <div class="analytics-filter-group" style="flex: 1; min-width: 160px; justify-content: flex-end;">
-              <input type="text" id="input-analytics-search" class="form-control" placeholder="Search donor or note..."
-                style="font-size: 12px; padding: 5px 10px; max-width: 200px;" />
-              <button class="btn btn-secondary" id="btn-refresh-analytics" type="button"
-                style="padding: 5px 10px; font-size: 12px;" title="Refresh Analytics"><i
-                  data-lucide="rotate-cw"></i></button>
+            <div class="earn-search">
+              <input type="text" id="input-analytics-search" class="form-control" placeholder="Search donor or note" />
+              <button class="btn btn-secondary earn-icon-btn" id="btn-refresh-analytics" type="button" title="Refresh analytics">
+                <i data-lucide="rotate-cw"></i>
+              </button>
             </div>
-          </div>
+          </section>
 
-          <!-- 5 KPI Summary Metric Cards -->
-          <div class="analytics-kpi-grid">
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-title">Total Revenue</span>
-                <div class="analytics-kpi-icon"><i data-lucide="indian-rupee"></i></div>
-              </div>
-              <div class="analytics-kpi-value" id="kpi-total-revenue">&#8377;0.00</div>
-              <div class="analytics-kpi-sub" id="kpi-total-revenue-sub">Gross income received</div>
+          <!-- Summary: five figures on one ruled strip -->
+          <section class="earn-kpis" aria-label="Summary">
+            <div class="earn-kpi">
+              <span class="earn-kpi-label">Total revenue</span>
+              <span class="earn-kpi-value" id="kpi-total-revenue">&#8377;0.00</span>
+              <span class="earn-kpi-sub" id="kpi-total-revenue-sub">Gross income received</span>
             </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-title">Total Earnings</span>
-                <div class="analytics-kpi-icon"><i data-lucide="gift"></i></div>
-              </div>
-              <div class="analytics-kpi-value" id="kpi-total-count">0</div>
-              <div class="analytics-kpi-sub">Total verified transactions</div>
+            <div class="earn-kpi">
+              <span class="earn-kpi-label">Transactions</span>
+              <span class="earn-kpi-value" id="kpi-total-count">0</span>
+              <span class="earn-kpi-sub">Verified payments</span>
             </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-title">Unique Supporters</span>
-                <div class="analytics-kpi-icon"><i data-lucide="users"></i></div>
-              </div>
-              <div class="analytics-kpi-value" id="kpi-unique-donors">0</div>
-              <div class="analytics-kpi-sub">Individual supporters</div>
+            <div class="earn-kpi">
+              <span class="earn-kpi-label">Unique supporters</span>
+              <span class="earn-kpi-value" id="kpi-unique-donors">0</span>
+              <span class="earn-kpi-sub">Individual supporters</span>
             </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-title">Average Earning</span>
-                <div class="analytics-kpi-icon"><i data-lucide="calculator"></i></div>
-              </div>
-              <div class="analytics-kpi-value" id="kpi-avg-amount">&#8377;0.00</div>
-              <div class="analytics-kpi-sub">Per payment contribution</div>
+            <div class="earn-kpi">
+              <span class="earn-kpi-label">Average earning</span>
+              <span class="earn-kpi-value" id="kpi-avg-amount">&#8377;0.00</span>
+              <span class="earn-kpi-sub">Per payment contribution</span>
             </div>
-
-            <div class="analytics-kpi-card">
-              <div class="analytics-kpi-header">
-                <span class="analytics-kpi-title">Peak Earning Day</span>
-                <div class="analytics-kpi-icon"><i data-lucide="trending-up"></i></div>
-              </div>
-              <div class="analytics-kpi-value" id="kpi-peak-day" style="font-size: 16px;">N/A</div>
-              <div class="analytics-kpi-sub" id="kpi-peak-day-sub">Highest daily revenue</div>
+            <div class="earn-kpi">
+              <span class="earn-kpi-label">Peak earning day</span>
+              <span class="earn-kpi-value" id="kpi-peak-day">N/A</span>
+              <span class="earn-kpi-sub" id="kpi-peak-day-sub">Highest daily revenue</span>
             </div>
-          </div>
+          </section>
 
-          <!-- Interactive Visual Charts Grid -->
-          <div class="analytics-charts-grid">
-            <!-- Left: Interactive Donut Chart with Center Total -->
-            <div class="analytics-card">
-              <div class="analytics-card-header">
-                <div class="analytics-card-title"><i data-lucide="pie-chart"></i> Payment Methods Breakdown</div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <select id="select-donut-view-mode" class="form-control"
-                    style="font-size: 11px; padding: 2px 6px; height: 26px; width: auto;" title="Breakdown Timeframe">
-                    <option value="all" selected>📅 All Time (Full History)</option>
-                    <option value="week">📅 Current Week (7 Days)</option>
-                    <option value="month" selected>🗓️ Current Month (Weeks)</option>
-                    <option value="year">📊 Current Year (12 Months)</option>
-                  </select>
-                </div>
-              </div>
+          <!-- Charts: the timeline is the main chart, the donut is the detail -->
+          <section class="earn-charts">
+            <article class="earn-panel">
+              <header class="earn-panel-head">
+                <h3 class="earn-panel-title">Payment methods</h3>
+                <select id="select-donut-view-mode" class="form-control earn-select-sm" title="Breakdown timeframe">
+                  <option value="all">All time</option>
+                  <option value="week">This week</option>
+                  <option value="month" selected>This month</option>
+                  <option value="year">This year</option>
+                </select>
+              </header>
               <div class="analytics-donut-container">
                 <div class="analytics-donut-wrapper" id="analytics-donut-wrapper">
-                  <svg id="analytics-donut-svg" viewBox="0 0 220 220" width="220" height="220"
-                    style="overflow: visible;">
+                  <svg id="analytics-donut-svg" viewBox="0 0 220 220" width="220" height="220" style="overflow: visible;">
                     <!-- Donut arcs injected by JS -->
                   </svg>
                   <div class="analytics-donut-center">
                     <div class="analytics-donut-center-amount" id="donut-center-amount">&#8377;0</div>
-                    <div class="analytics-donut-center-label" id="donut-center-label">Total Received</div>
+                    <div class="analytics-donut-center-label" id="donut-center-label">Total received</div>
                   </div>
                 </div>
                 <div class="analytics-donut-legend" id="analytics-donut-legend">
-                  <!-- Legend items injected by JS -->
+                  <!-- Legend rows injected by JS -->
                 </div>
               </div>
-            </div>
+            </article>
 
-            <!-- Right: Income Timeline Grid Graph (Detached View) -->
-            <div class="analytics-card">
-              <div class="analytics-card-header">
-                <div class="analytics-card-title"><i data-lucide="bar-chart-2"></i> Income Timeline</div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <select id="select-trend-view-mode" class="form-control"
-                    style="font-size: 11px; padding: 2px 6px; height: 26px; width: auto;" title="Timeline Resolution">
-                    <option value="week">📅 Current Week (7 Days)</option>
-                    <option value="month" selected>🗓️ Current Month (Weeks)</option>
-                    <option value="year">📊 Current Year (12 Months)</option>
+            <article class="earn-panel">
+              <header class="earn-panel-head">
+                <h3 class="earn-panel-title">Income timeline</h3>
+                <div class="earn-tools">
+                  <select id="select-trend-view-mode" class="form-control earn-select-sm" title="Timeline resolution">
+                    <option value="week">This week, by day</option>
+                    <option value="month" selected>This month, by week</option>
+                    <option value="year">This year, by month</option>
                   </select>
-                  <button type="button" class="btn-copy-icon" id="btn-open-timeline-modal"
-                    title="Expand Income Timeline in Popup Modal" style="width: 26px; height: 26px;">
+                  <button type="button" class="btn-copy-icon" id="btn-open-timeline-modal" title="Expand income timeline">
                     <i data-lucide="maximize-2" style="width: 12px; height: 12px;"></i>
                   </button>
                 </div>
-              </div>
+              </header>
               <div class="analytics-trend-container" id="analytics-trend-container">
                 <svg id="analytics-trend-svg" width="100%" height="220" style="overflow: visible;">
                   <!-- Bars injected by JS -->
                 </svg>
               </div>
-            </div>
-          </div>
+            </article>
+          </section>
 
-          <!-- Full-Width Filterable Payments & Earnings Ledger -->
-          <div class="analytics-card" style="margin-bottom: 0;">
-            <div class="analytics-card-header" style="flex-wrap: wrap; gap: 10px;">
-              <div class="analytics-card-title">
-                <i data-lucide="receipt"></i> All Payments &amp; Earnings Ledger
-                <span class="preview-badge" id="ledger-count-label" style="font-size: 11px; margin-left: 6px;">0
-                  records</span>
+          <!-- Ledger -->
+          <section class="earn-panel">
+            <header class="earn-panel-head">
+              <div class="earn-ledger-title">
+                <h3 class="earn-panel-title">Payments ledger</h3>
+                <span class="earn-count" id="ledger-count-label">0 records</span>
               </div>
-              <div style="display: flex; gap: 8px; align-items: center;">
-                <label style="font-size: 11px; color: var(--text-muted);">Rows per page:</label>
-                <select id="select-ledger-limit" class="form-control"
-                  style="width: auto; padding: 3px 8px; font-size: 11px;">
+              <div class="earn-tools">
+                <label for="select-ledger-limit">Rows per page</label>
+                <select id="select-ledger-limit" class="form-control earn-select-sm">
                   <option value="25">25</option>
                   <option value="50" selected>50</option>
                   <option value="100">100</option>
                 </select>
-                <button class="btn btn-outline" id="btn-clear-column-filters" type="button"
-                  style="font-size: 11px; padding: 4px 8px;" title="Reset all column filters">
-                  <i data-lucide="filter-x"></i> Reset Filters
+                <button class="btn btn-outline earn-tool-btn" id="btn-clear-column-filters" type="button" title="Reset all column filters">
+                  <i data-lucide="filter-x"></i> Reset filters
                 </button>
-                <button class="btn btn-outline" id="btn-download-filtered-csv" type="button"
-                  style="font-size: 11px; padding: 4px 8px;" title="Download currently filtered ledger list as CSV">
-                  <i data-lucide="download"></i> Export Filtered CSV
+                <button class="btn btn-outline earn-tool-btn" id="btn-download-filtered-csv" type="button" title="Download the filtered ledger as CSV">
+                  <i data-lucide="download"></i> Export filtered
                 </button>
                 <button type="button" class="btn-expand-toggle" id="btn-ledger-expand" title="Expand table height">
-                  <i data-lucide="maximize-2" style="width:13px; height:13px;"></i>
+                  <i data-lucide="maximize-2" style="width: 13px; height: 13px;"></i>
                 </button>
               </div>
-            </div>
+            </header>
 
-
-            <!-- Single-Line Filtered Stats Summary Bar -->
-            <div id="analytics-filtered-summary-bar"
-              style="background: rgba(0, 229, 255, 0.05); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: var(--radius-md); padding: 8px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px;">
-              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                <span><span style="color: var(--text-muted);">Filtered Total:</span> <strong id="summary-stat-total"
-                    style="color: var(--accent); font-size: 13px;">&#8377;0.00</strong></span>
-                <span style="color: var(--border);">|</span>
-                <span><span style="color: var(--text-muted);">Transactions:</span> <strong id="summary-stat-count"
-                    style="color: var(--text-main);">0</strong></span>
-                <span style="color: var(--border);">|</span>
-                <span><span style="color: var(--text-muted);">Unique Donors:</span> <strong id="summary-stat-donors"
-                    style="color: var(--text-main);">0</strong></span>
-                <span style="color: var(--border);">|</span>
-                <span><span style="color: var(--text-muted);">Average:</span> <strong id="summary-stat-avg"
-                    style="color: var(--text-main);">&#8377;0.00</strong></span>
+            <!-- Filtered totals for the current view -->
+            <div class="earn-summary" id="analytics-filtered-summary-bar">
+              <div class="earn-summary-items">
+                <span>Filtered total<strong id="summary-stat-total">&#8377;0.00</strong></span>
+                <span>Transactions<strong id="summary-stat-count">0</strong></span>
+                <span>Unique donors<strong id="summary-stat-donors">0</strong></span>
+                <span>Average<strong id="summary-stat-avg">&#8377;0.00</strong></span>
               </div>
-              <div id="summary-stat-badge" style="font-size: 11px; color: var(--text-muted); font-weight: 500;">Showing
-                all records</div>
+              <span class="earn-summary-note" id="summary-stat-badge">Showing all records</span>
             </div>
 
-            <!-- Full Table with Sticky Column Filter Headers -->
+            <!-- Table with column filters in the header -->
             <div class="analytics-ledger-table-container">
-              <table style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 720px;">
-                <thead
-                  style="position: sticky; top: 0; z-index: 10; background: var(--surface-2); box-shadow: 0 2px 6px rgba(0,0,0,0.3);">
-                  <tr
-                    style="border-bottom: 1px solid var(--border); text-align: left; color: var(--text-muted); font-size: 12px;">
-                    <th style="padding: 10px 10px; width: 210px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div
-                        style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 4px;">
-                        <span style="font-weight: 500; color: var(--text-muted);">Date &amp; Time</span>
-                        <select id="select-col-date-sort" class="form-control"
-                          style="font-size: 11px; padding: 2px 5px; height: 24px; width: auto;" title="Date Sort Order">
-                          <option value="desc">↓ Newest First</option>
-                          <option value="asc">↑ Oldest First</option>
+              <table class="earn-table">
+                <thead>
+                  <tr>
+                    <th class="resizable-col" style="width: 210px;">
+                      <div class="earn-th-head">
+                        <span>Date &amp; time</span>
+                        <select id="select-col-date-sort" class="form-control earn-col-select" title="Date sort order">
+                          <option value="desc">Newest first</option>
+                          <option value="asc">Oldest first</option>
                         </select>
                       </div>
-                      <div style="display: flex; flex-direction: column; gap: 3px;">
-                        <div style="display: flex; align-items: center; gap: 4px;">
-                          <span style="font-size: 11px; color: var(--text-muted); width: 32px;">From:</span>
-                          <input type="date" id="filter-col-date-from" class="form-control"
-                            style="font-size: 11.5px; padding: 2px 4px; height: 24px; flex: 1;" title="Start date" />
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 4px;">
-                          <span style="font-size: 11px; color: var(--text-muted); width: 32px;">To:</span>
-                          <input type="date" id="filter-col-date-to" class="form-control"
-                            style="font-size: 11.5px; padding: 2px 4px; height: 24px; flex: 1;" title="End date" />
-                        </div>
+                      <div class="earn-date-filters">
+                        <label class="earn-date-row"><span>From</span>
+                          <input type="date" id="filter-col-date-from" class="form-control earn-col-input" title="Start date" />
+                        </label>
+                        <label class="earn-date-row"><span>To</span>
+                          <input type="date" id="filter-col-date-to" class="form-control earn-col-input" title="End date" />
+                        </label>
                       </div>
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th style="padding: 10px 10px; min-width: 150px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div style="margin-bottom: 6px; font-weight: 500; color: var(--text-muted);">Original Sender</div>
-                      <input type="text" id="filter-col-donor" class="form-control" placeholder="Filter donor..."
-                        style="font-size: 12px; padding: 4px 8px; height: 28px;" />
+                    <th class="resizable-col" style="min-width: 150px;">
+                      <div class="earn-th-label">Original sender</div>
+                      <input type="text" id="filter-col-donor" class="form-control earn-col-input" placeholder="Filter donor" />
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th style="padding: 10px 10px; min-width: 150px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div style="margin-bottom: 6px; font-weight: 500; color: var(--text-muted);">Display Name</div>
-                      <input type="text" id="filter-col-alias" class="form-control" placeholder="Filter display name..."
-                        style="font-size: 12px; padding: 4px 8px; height: 28px;" />
+                    <th class="resizable-col" style="min-width: 150px;">
+                      <div class="earn-th-label">Display name</div>
+                      <input type="text" id="filter-col-alias" class="form-control earn-col-input" placeholder="Filter display name" />
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th style="padding: 10px 10px; width: 140px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div style="margin-bottom: 6px; font-weight: 500; color: var(--text-muted);">Payment Method</div>
-                      <select id="filter-col-provider" class="form-control"
-                        style="font-size: 12px; padding: 4px 8px; height: 28px;">
-                        <option value="all">All Methods</option>
+                    <th class="resizable-col" style="width: 150px;">
+                      <div class="earn-th-label">Payment method</div>
+                      <select id="filter-col-provider" class="form-control earn-col-select earn-col-full">
+                        <option value="all">All methods</option>
                         <option value="phonepe">PhonePe</option>
                         <option value="gpay">Google Pay</option>
                         <option value="paytm">Paytm</option>
@@ -2219,35 +2151,24 @@
                       </select>
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th style="padding: 10px 10px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div style="margin-bottom: 6px; font-weight: 500; color: var(--text-muted);">Message / Note</div>
-                      <input type="text" id="filter-col-note" class="form-control" placeholder="Search message..."
-                        style="font-size: 12px; padding: 4px 8px; height: 28px;" />
+                    <th class="resizable-col">
+                      <div class="earn-th-label">Message / note</div>
+                      <input type="text" id="filter-col-note" class="form-control earn-col-input" placeholder="Search message" />
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th
-                      style="padding: 10px 10px; text-align: right; width: 160px; background: var(--surface-2); position: relative;"
-                      class="resizable-col">
-                      <div
-                        style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; gap: 4px;">
-                        <span style="font-weight: 500; color: var(--text-muted);">Amount</span>
-                        <select id="select-col-amount-sort" class="form-control"
-                          style="font-size: 11px; padding: 2px 5px; height: 24px; width: auto; text-align: left;"
-                          title="Amount Sort Order">
-                          <option value="none" selected>— None</option>
-                          <option value="desc">↓ Highest First</option>
-                          <option value="asc">↑ Lowest First</option>
+                    <th class="resizable-col" style="width: 170px; text-align: right;">
+                      <div class="earn-th-head earn-th-end">
+                        <span>Amount</span>
+                        <select id="select-col-amount-sort" class="form-control earn-col-select" title="Amount sort order">
+                          <option value="none" selected>None</option>
+                          <option value="desc">Highest first</option>
+                          <option value="asc">Lowest first</option>
                         </select>
                       </div>
-                      <input type="number" id="filter-col-min-amount" class="form-control" placeholder="Min ₹..."
-                        style="font-size: 12px; padding: 4px 8px; height: 28px; text-align: right;" />
+                      <input type="number" id="filter-col-min-amount" class="form-control earn-col-input earn-col-end" placeholder="Min amount" />
                       <div class="col-resize-handle" title="Drag to resize column width"></div>
                     </th>
-                    <th
-                      style="padding: 10px 10px; width: 60px; text-align: center; background: var(--surface-2); font-weight: 500; color: var(--text-muted);">
-                      Action
-                    </th>
+                    <th style="width: 72px; text-align: center;">Action</th>
                   </tr>
                 </thead>
                 <tbody id="analytics-ledger-body">
@@ -2255,8 +2176,7 @@
                     <td colspan="7">
                       <div class="table-loading-container">
                         <div class="rotation-spinner spinner-lg"></div>
-                        <div style="font-size: 13px; color: var(--text-muted); font-weight: 500;">Loading earnings &amp;
-                          analytics...</div>
+                        <div class="earn-muted">Loading earnings &amp; analytics...</div>
                       </div>
                     </td>
                   </tr>
@@ -2264,21 +2184,13 @@
               </table>
             </div>
 
-            <!-- Pagination Footer: Compact and positioned away from bottom-right overlays -->
-            <div
-              style="display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted);">
-              <div
-                style="display: flex; align-items: center; gap: 8px; background: var(--surface-2); padding: 4px 8px; border-radius: var(--radius-md); border: 1px solid var(--border);">
-                <button type="button" class="btn btn-outline" id="btn-ledger-prev"
-                  style="padding: 4px 10px; font-size: 11.5px;" disabled>&larr; Previous</button>
-                <span id="ledger-pagination-info"
-                  style="font-weight: 600; color: var(--text-main); font-size: 11.5px; padding: 0 6px;">Page 1 of
-                  1</span>
-                <button type="button" class="btn btn-outline" id="btn-ledger-next"
-                  style="padding: 4px 10px; font-size: 11.5px;" disabled>Next &rarr;</button>
-              </div>
-            </div>
-          </div>
+            <!-- Pagination -->
+            <footer class="earn-pager">
+              <button type="button" class="btn btn-outline earn-tool-btn" id="btn-ledger-prev" disabled>&larr; Previous</button>
+              <span id="ledger-pagination-info" class="earn-pager-info">Page 1 of 1</span>
+              <button type="button" class="btn btn-outline earn-tool-btn" id="btn-ledger-next" disabled>Next &rarr;</button>
+            </footer>
+          </section>
         </div>
 
         <!-- Tab 9: Server Logs -->
