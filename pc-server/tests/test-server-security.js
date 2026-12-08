@@ -224,6 +224,13 @@ function waitForClose(ws, timeoutMs = 5000) {
         && /frame-ancestors 'self'/.test(res.headers['content-security-policy'] || '')
         && res.headers['x-content-type-options'] === 'nosniff', `${urlPath} is sent with anti-framing headers`);
     }
+    for (const urlPath of ['/config', '/app', '/overlay/alerts', '/overlay/list', '/login', '/tts-preview.html']) {
+      const policy = (await request(local, port, { urlPath })).headers['content-security-policy'] || '';
+      ok(/script-src 'self' 'unsafe-eval'(;|$)/.test(policy) && /object-src 'none'/.test(policy), `${urlPath} is sent with the script policy (U9)`);
+    }
+    for (const urlPath of ['/css/fonts.css', '/fonts/inter-latin.woff2', '/js/vendor/lucide.min.js', '/js/tts-preview.js', '/js/login.js']) {
+      ok((await request(local, port, { urlPath })).status === 200, `${urlPath} is served by the app itself (U9, U10)`);
+    }
 
     console.log('Cross-site requests are blocked (N3)');
     const evil = { Origin: 'https://evil.example.com' };

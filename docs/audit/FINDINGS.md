@@ -13,8 +13,6 @@ Everything not listed here is fixed, or accepted on purpose (marked ⚪ Accepted
 | N4 | 🟠 HIGH | A device on the LAN can send fake payments to the phone socket | Phone pairing |
 | AN4 | 🟡 MEDIUM | The phone cannot tell the user's own server from another device answering as StreamPe | Phone pairing |
 | A5 | 🟢 LOW | The session token is generated and passed around but checked by nothing | Phone pairing (token removed) |
-| U9 | 🟢 LOW | No general Content-Security-Policy | Moving inline scripts into files |
-| U10 | 🟢 LOW | Fonts load from Google Fonts on every page | Shipping the fonts with the app |
 
 ---
 
@@ -184,10 +182,10 @@ Scope: everything under `pc-server/public` (dashboard, Code Studio, TTS studio, 
 | U6 | 🟢 LOW | Release-notes renderer did not escape quotes, so a link URL in GitHub release notes could add attributes to the generated `<a>` tag | `config.js` `formatReleaseNotesMarkdown` | NO | ✅ Fixed |
 | U7 | 🟢 LOW | Dashboard toasts used `innerHTML` with profile names, template names, file names and server error text | `config.js` `showToast` | NO | ✅ Fixed |
 | U8 | 🟡 MEDIUM | Custom JS (Code Studio) is stored in settings and executed in OBS and the dashboard. Whoever can write settings can run script there. Settings are writable by any LAN device unless the dashboard password is set (N2) | `overlay.js`, `goal.js`, `list.js` (`new Function`) | NO | ✅ Fixed (feature removed) |
-| U9 | 🟢 LOW | No general Content-Security-Policy. Pages rely on inline scripts, inline handlers and user-written custom JS, so a strict policy needs a redesign | all pages | NO | Open |
-| U10 | 🟢 LOW | Fonts are loaded from Google Fonts on every page, including overlays (privacy / offline, not an injection risk) | all pages | NO | Open |
+| U9 | 🟢 LOW | No general Content-Security-Policy. Pages rely on inline scripts, inline handlers and user-written custom JS, so a strict policy needs a redesign | all pages | NO | ✅ Fixed |
+| U10 | 🟢 LOW | Fonts are loaded from Google Fonts on every page, including overlays (privacy / offline, not an injection risk) | all pages | NO | ✅ Fixed |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 3 (fixed) &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 4 (2 fixed, 2 open)
+**Critical Issues Found:** 0 &nbsp; **High:** 3 (fixed) &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 4 (fixed)
 
 #### What changed
 | ID | Change |
@@ -215,7 +213,8 @@ Verification: `tests/test-ui-hardening.js` (36 assertions) renders attack payloa
 - Provider names in the analytics donut come from a fixed table, not from payment data.
 
 #### Open items and notes
-- **U9.** With custom JS gone, a real CSP now only needs the inline scripts and inline handlers moved into files. Candidate for a later release.
+- **U9, fixed later.** Every page is now sent with a Content-Security-Policy. Scripts run only from the StreamPe server: the four inline script blocks and the 26 inline handlers of the speech preview page moved into files, and lucide, CodeMirror and Prettier ship inside the app at the same pinned versions (their hashes are recorded in `public/js/vendor/VENDORED.json` and checked by a test). Two limits: `script-src` keeps `'unsafe-eval'` because Handlebars compiles overlay templates at run time, and styles, images, sounds and fonts stay open (`'unsafe-inline'`, any host) because a user's own overlay template may point anywhere. So the policy stops injected scripts, not injected styling.
+- **U10, fixed later.** The seven font families (Inter, Montserrat, Outfit, Poppins, Roboto, Geist, Fira Code) ship in `public/fonts` and no page contacts Google Fonts or a CDN. Overlays and the dashboard work with no internet connection. A user template that names some other web font still loads it from wherever the template points.
 - **Found while testing, fixed:** a change sent to `POST /api/settings` or `POST /api/config` was not kept, because `syncDerivedMetricsToSettings` replaced the freshly patched settings with the older copy held in the profile store. Both handlers now store the patched settings in the profile store before the sync. Covered by save-and-read-back checks in `tests/test-server-security.js` (now 69 assertions), which fail without the fix.
 - Transaction ids from the phone are stored as received. The dashboard now escapes them; length and character limits belong to the Database section.
 - Not security, noticed while reading: widget titles in the built-in (non-custom) goal / list / leaderboard layouts are escaped twice, so a title containing `&` shows as `&amp;`.
@@ -343,8 +342,8 @@ Verification: new `ForwardingSafetyTest.kt` (13 tests); the whole Android unit s
 | 🔴 Critical | 2 fixed (deps); 1 fixed, 1 accepted (networking) |
 | 🟠 High | 3 fixed (deps); 1 fixed, 1 partly fixed, 1 accepted (networking); 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
 | 🟡 Medium | 2 fixed, 1 accepted (deps); 2 fixed, 1 accepted (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 1 fixed, 1 partly fixed, 1 accepted (android) |
-| 🟢 Low | 4 fixed (networking); 2 fixed, 2 open (UI); 4 fixed (database); 8 fixed, 1 partly fixed (app/core); 4 fixed (android) |
-| **TOTAL** | **65** (5 still open or partly fixed: see "Still open" at the top) |
+| 🟢 Low | 4 fixed (networking); 4 fixed (UI); 4 fixed (database); 8 fixed, 1 partly fixed (app/core); 4 fixed (android) |
+| **TOTAL** | **65** (3 still open or partly fixed: see "Still open" at the top) |
 
 ---
 

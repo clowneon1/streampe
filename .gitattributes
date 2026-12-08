@@ -1,0 +1,5 @@
+
+# Vendored third-party files are hash-checked by the tests: never change their bytes.
+pc-server/public/js/vendor/** -text
+pc-server/public/css/vendor/** -text
+pc-server/public/fonts/*.woff2 binary

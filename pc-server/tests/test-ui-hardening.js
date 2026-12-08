@@ -93,23 +93,76 @@ console.log('Pages only accept window messages from their own origin (U1)');
   ok(wildcard.length === 0, `no postMessage is sent to the "*" wildcard target ${wildcard.join(', ')}`);
 }
 
-console.log('Third-party scripts are pinned and integrity-checked (U5)');
+console.log('Third-party scripts ship with the app at a fixed, hash-checked version (U5)');
+{
+  const crypto = require('crypto');
+  const manifest = JSON.parse(read('js/vendor/VENDORED.json'));
+  const entries = Object.entries(manifest);
+  ok(entries.length === 10, `the vendored file list is complete (${entries.length})`);
+  const bad = [];
+  for (const [servedPath, info] of entries) {
+    const file = path.join(PUBLIC_DIR, servedPath);
+    const pinned = /(@\d+\.\d+\.\d+|\/\d+\.\d+\.\d+\/)/.test(info.source) && !/@latest/.test(info.source);
+    const actual = fs.existsSync(file)
+      ? `sha384-${crypto.createHash('sha384').update(fs.readFileSync(file)).digest('base64')}`
+      : 'missing';
+    if (!pinned || actual !== info.integrity) bad.push(servedPath);
+  }
+  ok(bad.length === 0, `every vendored file matches its recorded hash and comes from a fixed version ${bad.join(' | ')}`);
+}
+
+console.log('Pages load nothing from other hosts and carry no inline script (U9, U10)');
 {
   const pages = listFiles(PUBLIC_DIR, ['.html']);
-  const bad = [];
-  let external = 0;
+  const external = [];
+  const inlineScripts = [];
+  const inlineHandlers = [];
+  const missing = [];
   for (const file of pages) {
-    const tags = fs.readFileSync(file, 'utf8').match(/<script[^>]+src="https?:\/\/[^"]+"[^>]*>/g) || [];
-    for (const tag of tags) {
-      external++;
-      const pinned = !/@latest/.test(tag) && /(@\d+\.\d+\.\d+|\/\d+\.\d+\.\d+\/)/.test(tag);
-      if (!pinned || !/integrity="sha384-[A-Za-z0-9+/=]+"/.test(tag) || !/crossorigin="anonymous"/.test(tag)) {
-        bad.push(`${path.basename(file)}: ${tag}`);
+    const name = path.basename(file);
+    const html = fs.readFileSync(file, 'utf8');
+    for (const tag of html.match(/<(?:script|link|img|iframe|audio|video|source)\b[^>]*>/g) || []) {
+      const ref = (/\b(?:src|href)="([^"]*)"/.exec(tag) || [])[1];
+      if (!ref) {
+        if (tag.startsWith('<script')) inlineScripts.push(name);
+        continue;
+      }
+      if (/^(https?:)?\/\//.test(ref)) { external.push(`${name}: ${ref}`); continue; }
+      if (/^<(script|link)/.test(tag) && /\.(js|css)$/.test(ref) && !fs.existsSync(path.join(PUBLIC_DIR, ref.replace(/^\//, '')))) {
+        missing.push(`${name}: ${ref}`);
       }
     }
+    if (/<[^>]+\son[a-z]+\s*=\s*["']/.test(html)) inlineHandlers.push(name);
   }
-  ok(external > 0, `found external script tags to check (${external})`);
-  ok(bad.length === 0, `every external script has a fixed version and an integrity hash ${bad.join(' | ')}`);
+  ok(pages.length >= 12, `found the pages to check (${pages.length})`);
+  ok(external.length === 0, `no page loads a script, style, frame or media file from another host ${external.join(' | ')}`);
+  ok(inlineScripts.length === 0, `no page has an inline script block ${inlineScripts.join(', ')}`);
+  ok(inlineHandlers.length === 0, `no page has an inline event handler ${inlineHandlers.join(', ')}`);
+  ok(missing.length === 0, `every local script and stylesheet a page names exists ${missing.join(' | ')}`);
+
+  const ownFiles = [...listFiles(path.join(PUBLIC_DIR, 'js'), ['.js']), ...listFiles(path.join(PUBLIC_DIR, 'css'), ['.css'])]
+    .filter(file => !/[\\/]vendor[\\/]/.test(file) && !/handlebars\.min\.js$/.test(file));
+  const builtHandlers = ownFiles.filter(file => /\son(click|input|change|error|load)\s*=\s*\\?["']/.test(fs.readFileSync(file, 'utf8')));
+  ok(builtHandlers.length === 0, `no script builds HTML with an inline event handler ${builtHandlers.map(f => path.basename(f)).join(', ')}`);
+  const remote = ownFiles.filter(file => /fonts\.(googleapis|gstatic)\.com|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(fs.readFileSync(file, 'utf8')));
+  ok(remote.length === 0, `no script or stylesheet refers to Google Fonts or a CDN ${remote.map(f => path.basename(f)).join(', ')}`);
+
+  const fontsCss = read('css/fonts.css');
+  const fontUrls = fontsCss.match(/url\(([^)]+)\)/g) || [];
+  ok(fontUrls.length > 40, `the font stylesheet lists the bundled font files (${fontUrls.length} references)`);
+  ok(fontUrls.every(u => /^url\(\/fonts\/[a-z0-9-]+\.woff2\)$/.test(u) && fs.existsSync(path.join(PUBLIC_DIR, u.slice(5, -1)))),
+    'every font reference points at a file shipped in public/fonts');
+  for (const family of ['Inter', 'Montserrat', 'Outfit', 'Poppins', 'Roboto', 'Geist', 'Fira Code']) {
+    ok(fontsCss.includes(`font-family: '${family}'`), `${family} is bundled`);
+  }
+
+  const policy = require('../request-guards').CONTENT_SECURITY_POLICY;
+  const directive = (name) => (policy.split('; ').find(part => part.startsWith(`${name} `)) || '').slice(name.length + 1);
+  ok(directive('default-src') === "'self'", "by default everything loads from this server only");
+  ok(directive('script-src') === "'self' 'unsafe-eval'", 'scripts run only from this server, with no inline script allowed');
+  ok(directive('object-src') === "'none'" && directive('base-uri') === "'self'" && directive('frame-ancestors') === "'self'",
+    'plugins are blocked, and base and framing are limited to this server');
+  ok(/ws:/.test(directive('connect-src')) && directive('frame-src') === "'self'", 'overlay sockets and preview frames keep working');
 }
 
 console.log('Dashboard renders stored payment fields as text (U3)');
@@ -156,8 +209,8 @@ console.log('Widget settings values are escaped where they build HTML (U4)');
   const cycling = read('js/cycling-widget.js');
   ok(/src="\$\{TemplateEngine\.escapeHtml\(imageUrl\)\}"/.test(cycling), 'cycling widget escapes the image URL');
   ok(/data-lucide="\$\{TemplateEngine\.escapeHtml\(icon \|\| 'star'\)\}"/.test(cycling), 'cycling widget escapes the icon name');
-  const tts = read('tts-preview.html');
-  ok(!/onclick="selectVoice\('\$\{v\.id\}'\)"/.test(tts) && /selectVoice\(\$\{jsArg\(v\.id\)\}\)/.test(tts), 'voice list does not build inline handlers from raw ids');
+  const tts = read('js/tts-preview.js');
+  ok(!/onclick=/.test(tts) && /data-click="selectVoice" data-arg="\$\{TemplateEngine\.escapeHtml\(v\.id\)\}"/.test(tts), 'voice list passes the voice id as escaped data, not as an inline handler');
   ok(!/title="\$\{v\.name\}"/.test(tts), 'voice list escapes voice names');
 }
 
