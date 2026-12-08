@@ -1102,10 +1102,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const active = currentTemplate();
     const activeId = active ? active.id : config.activeTemplateId;
     const newOptionsHtml = config.alertTemplates.map(t => {
-      const star = t.isDefault ? ' ⭐' : '';
       const flags = [t.isDefault ? 'fallback' : '', t.enabled ? '' : 'disabled']
         .filter(Boolean).join(', ');
-      const label = TemplateEngine.escapeHtml(t.name) + (flags ? ` (${flags})` : '') + star;
+      const label = TemplateEngine.escapeHtml(t.name) + (flags ? ` (${flags})` : '');
       return `<option value="${TemplateEngine.escapeHtml(t.id)}"${t.id === activeId ? ' selected' : ''}>${label}</option>`;
     }).join('');
     if (select.innerHTML !== newOptionsHtml) {
@@ -1118,7 +1117,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const summary = el('template-summary');
     if (summary) {
       summary.textContent = active
-        ? `${config.alertTemplates.length} template(s). "${active.name}" matches: ${describeFilters(active)}.`
+        ? `${config.alertTemplates.length} ${config.alertTemplates.length === 1 ? 'template' : 'templates'}. "${active.name}" matches: ${describeFilters(active)}.`
         : '';
     }
 
@@ -2304,7 +2303,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el('btn-template-default').addEventListener('click', withTemplate((template) => {
       if (!template) return;
       config.alertTemplates.forEach(t => { t.isDefault = t.id === template.id; });
-      showToast(`⭐ "${template.name}" is now the fallback template`);
+      showToast('<i data-lucide="star"></i> "' + template.name + '" is now the fallback template');
     }));
 
     el('btn-template-delete').addEventListener('click', withTemplate(async (template) => {

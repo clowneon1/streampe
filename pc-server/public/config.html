@@ -263,8 +263,8 @@
         <div class="tab-content" id="tab-text">
           <div class="panel-header-with-switch">
             <div>
-              <h2 class="panel-title">Alert Template Setup</h2>
-              <p class="panel-desc">Text, amount matching filters, and template rules for the selected template.</p>
+              <h2 class="panel-title">Alert template</h2>
+              <p class="panel-desc">Text, amount filters and rules for the selected template.</p>
             </div>
             <button class="btn btn-secondary btn-copy-icon" type="button" id="btn-copy-alert-url-tab"
               title="Copy Alert Overlay URL"><i data-lucide="copy"></i></button>
@@ -273,26 +273,24 @@
           <!-- Collapsible Section: Alert Text & Variables -->
           <details class="collapsible-advanced" open>
             <summary class="collapsible-summary">
-              <span><i data-lucide="type"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Alert Text
-                Templates &amp; Variables</span>
+              <span><i data-lucide="type"></i> Text and variables</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group">
-                <label for="input-title-template">Title Template</label>
+                <label for="input-title-template">Title template</label>
                 <input type="text" id="input-title-template" class="form-control"
                   placeholder="{{sender}} sent {{amount}}" />
               </div>
 
               <div class="form-group">
-                <label for="input-subtitle-template">Subtitle Template</label>
+                <label for="input-subtitle-template">Subtitle template</label>
                 <input type="text" id="input-subtitle-template" class="form-control"
                   placeholder="{{sourceApp}} payment received" />
               </div>
 
               <div class="variable-pills-container">
-                <span class="pills-label">Click variable tag to insert into template:</span>
+                <span class="pills-label">Click a variable to insert it</span>
                 <div class="variable-pills">
                   <span class="var-pill" data-var="sender">{{sender}}</span>
                   <span class="var-pill" data-var="amount">{{amount}}</span>
@@ -307,19 +305,17 @@
           </details>
 
           <!-- Collapsible Section: Media & Sound -->
-          <details class="collapsible-advanced" style="margin-top: 16px;">
+          <details class="collapsible-advanced">
             <summary class="collapsible-summary">
-              <span><i data-lucide="clapperboard"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Media &amp; Sound
-                Settings</span>
+              <span><i data-lucide="clapperboard"></i> Media and sound</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group drop-zone" data-drop-kind="image">
-                <label for="input-image-url">Image or GIF URL (Drag &amp; Drop here)</label>
+                <label for="input-image-url">Image or GIF URL, or drop a file</label>
                 <div class="input-with-button">
                   <input type="text" id="input-image-url" class="form-control"
-                    placeholder="https://example.com/alert.gif or select file..." />
+                    placeholder="https://example.com/alert.gif or choose a file" />
                   <button class="btn btn-secondary btn-browse" type="button" id="btn-browse-image"><i
                       data-lucide="folder-open"></i>
                     Browse</button>
@@ -328,10 +324,10 @@
               </div>
 
               <div class="form-group drop-zone" data-drop-kind="sound">
-                <label for="input-sound-url">Sound URL or Local File (Drag &amp; Drop here)</label>
+                <label for="input-sound-url">Sound URL or file, or drop one here</label>
                 <div class="input-with-button">
                   <input type="text" id="input-sound-url" class="form-control"
-                    placeholder="https://example.com/chime.mp3 or select audio file..." />
+                    placeholder="https://example.com/chime.mp3 or choose an audio file" />
                   <button class="btn btn-secondary btn-browse" type="button" id="btn-browse-sound"><i
                       data-lucide="folder-open"></i>
                     Browse</button>
@@ -342,13 +338,13 @@
               </div>
 
               <div class="form-group">
-                <label for="input-sound-volume">Sound Volume</label>
+                <label for="input-sound-volume">Sound volume</label>
                 <input type="number" id="input-sound-volume" class="form-control" min="0" max="100" value="80" />
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="select-media-position">Media Position</label>
+                  <label for="select-media-position">Media position</label>
                   <select id="select-media-position" class="form-control">
                     <option value="top">Top</option>
                     <option value="left">Left</option>
@@ -358,7 +354,7 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="input-media-size">Media Size</label>
+                  <label for="input-media-size">Media size</label>
                   <div class="input-unit-group">
                     <input type="number" id="input-media-size" class="form-control" min="10" max="2000" value="100" />
                     <span class="unit-label">px</span>
@@ -369,34 +365,32 @@
           </details>
 
           <!-- Collapsible Section: Narration Settings -->
-          <details class="collapsible-advanced" style="margin-top: 16px;">
+          <details class="collapsible-advanced">
             <summary class="collapsible-summary">
-              <span><i data-lucide="mic"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Narration
-                Settings</span>
+              <span><i data-lucide="mic"></i> Narration</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group checkbox-group" style="margin-bottom: 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                   <input type="checkbox" id="tpl-tts-enabled" />
-                  <span style="font-weight: 600;">Enable Narration &amp; Voice Alerts</span>
+                  <span>Enable narration and voice alerts</span>
                 </label>
                 <p class="panel-desc" style="margin-top: 4px; margin-left: 24px;">
-                  Read donor names, donation amounts, and custom messages aloud using studio AI voices.
+                  Read sender names, amounts and messages aloud with studio voices.
                 </p>
               </div>
 
               <div id="tts-controls-wrapper">
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="tpl-tts-volume">TTS Volume</label>
+                    <label for="tpl-tts-volume">Voice volume</label>
                     <input type="number" id="tpl-tts-volume" class="form-control" min="0" max="100" step="1"
                       value="100" />
                   </div>
 
                   <div class="form-group">
-                    <label for="tpl-tts-delay">Speech Delay ms</label>
+                    <label for="tpl-tts-delay">Speech delay (ms)</label>
                     <input type="number" id="tpl-tts-delay" class="form-control" min="0" max="10000" step="50"
                       value="400" />
                   </div>
@@ -405,7 +399,7 @@
                 <div class="form-group" style="margin-top: 6px;">
                   <button type="button" id="btn-open-tts-studio" class="btn btn-secondary"
                     style="width: 100%; height: 42px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                    <i data-lucide="sparkles" style="width: 15px; height: 15px; color: var(--accent);"></i>
+                    <i data-lucide="sparkles"></i>
                     <span>Open Voice Studio</span>
                   </button>
                 </div>
@@ -423,12 +417,10 @@
             </div>
           </details>
 
-          <!-- Collapsible Section: Amount Filters & Matching -->
-          <details class="collapsible-advanced" style="margin-top: 16px;">
+          <!-- Collapsible Section: Amount matching and triggers -->
+          <details class="collapsible-advanced">
             <summary class="collapsible-summary">
-              <span><i data-lucide="target"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Amount Matching
-                &amp; Trigger Filters</span>
+              <span><i data-lucide="target"></i> Amount matching and triggers</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
@@ -439,22 +431,20 @@
               </div>
 
               <div class="form-group">
-                <label>Amount Filters</label>
+                <label>Amount filters</label>
                 <div id="amount-filter-list" class="amount-filter-list"></div>
                 <button class="btn btn-secondary" type="button" id="btn-filter-row-add" style="margin-top: 8px;"><i
-                    data-lucide="plus"></i> Add Filter</button>
+                    data-lucide="plus"></i> Add filter</button>
               </div>
 
               <div class="form-group">
-                <label for="input-match-test">Match &amp; Trigger Tester (&#8377;)</label>
+                <label for="input-match-test">Match and trigger tester (&#8377;)</label>
                 <div class="input-with-button">
                   <input type="number" id="input-match-test" class="form-control" placeholder="e.g. 500" step="any" />
-                  <button class="btn btn-secondary" type="button" id="btn-match-test"><i data-lucide="zap"></i> Test
-                    Alert for
-                    Amount</button>
+                  <button class="btn btn-secondary" type="button" id="btn-match-test"><i data-lucide="zap"></i> Test this amount</button>
                 </div>
                 <div class="variable-pills" style="margin-top: 8px; flex-wrap: wrap; gap: 6px; align-items: center;">
-                  <span class="pills-label">Quick Test Amounts:</span>
+                  <span class="pills-label">Quick amounts</span>
                   <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="50"
                     style="padding: 2px 8px; font-size: 11px;">&#8377;50</button>
                   <button type="button" class="btn btn-outline btn-quick-test-amount" data-amount="100"
@@ -467,7 +457,7 @@
                     style="padding: 2px 8px; font-size: 11px;">&#8377;5,000</button>
                 </div>
                 <p class="panel-desc" id="match-test-result"
-                  style="margin-top: 6px; font-weight: 600; color: var(--accent-color);"></p>
+                  style="margin-top: 6px; font-weight: 500; color: var(--text-main);"></p>
               </div>
             </div>
           </details>
