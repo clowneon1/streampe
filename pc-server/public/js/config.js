@@ -176,8 +176,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     toast.appendChild(document.createTextNode(iconMatch ? text.slice(iconMatch[0].length) : text));
     if (window.lucide) lucide.createIcons();
-    toast.style.borderColor = type === 'error' ? '#ff5252' : 'var(--accent, #e0a843)';
-    toast.style.boxShadow = type === 'error' ? '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 82, 82, 0.35)' : '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(224, 168, 67, 0.35))';
+    toast.style.borderColor = type === 'error' ? '#ff5252' : 'var(--accent)';
+    toast.style.boxShadow = type === 'error' ? '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 82, 82, 0.35)' : '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(var(--accent-rgb), 0.35))';
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 3000);
   }
@@ -1869,7 +1869,7 @@ document.addEventListener('DOMContentLoaded', () => {
     html = html.replace(/\*(.*?)\*/gim, '<em style="color: #cbd5e1;">$1</em>');
 
     // Inline code `code`
-    html = html.replace(/`([^`]+)`/gim, '<code style="background: rgba(224, 168, 67, 0.12); color: var(--accent-light); padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: monospace; border: 1px solid rgba(224, 168, 67, 0.25);">$1</code>');
+    html = html.replace(/`([^`]+)`/gim, '<code style="background: rgba(var(--accent-rgb), 0.12); color: var(--accent-light); padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: monospace; border: 1px solid rgba(var(--accent-rgb), 0.25);">$1</code>');
 
     // Markdown links [text](url)
     html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gim, '<a href="$2" target="_blank" style="color: var(--accent-light); text-decoration: underline;">$1</a>');
@@ -3232,7 +3232,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (_) { }
 
     const levelStyles = {
-      INFO: 'background: rgba(224, 168, 67, 0.15); color: #f2c56e; border: 1px solid rgba(224, 168, 67, 0.35);',
+      INFO: 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35);',
       WARN: 'background: rgba(255, 214, 0, 0.12); color: #ffd600; border: 1px solid rgba(255, 214, 0, 0.28);',
       ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 700;',
       EVENT: 'background: rgba(224, 64, 251, 0.15); color: #e040fb; border: 1px solid rgba(224, 64, 251, 0.3);',
@@ -3241,7 +3241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const badgeStyle = levelStyles[level] || 'color: #cbd5e1;';
-    const tagHtml = tag ? `<span style="color: #f2c56e; font-weight: 600; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
+    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 600; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
 
     return `<div class="log-line log-level-${level.toLowerCase()}" style="margin-bottom: 3px; line-height: 1.6; font-family: inherit;"><span style="color: #475569; font-size: 10px; margin-right: 6px; user-select: none;">[${TemplateEngine.escapeHtml(timeDisplay)}]</span><span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; margin-right: 6px; letter-spacing: 0.5px; ${badgeStyle}">${level}</span>${tagHtml}<span style="color: #f1f5f9;">${TemplateEngine.escapeHtml(msg)}</span></div>`;
   }

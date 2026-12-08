@@ -1,0 +1,25 @@
+/* ── StreamPe accent theme ────────────────────────────────────────────────
+   The one place the accent colour is defined. Every page links this file
+   before its own stylesheet and refers to these tokens, never to a hex value.
+
+   To change the accent for the whole project, change --accent and
+   --accent-rgb here (and the hover/light shades). --accent-rgb is the same
+   colour as --accent in R, G, B form, so translucent tints follow it:
+   rgba(var(--accent-rgb), 0.15).
+
+   --on-accent is the text colour for anything filled with the accent. It must
+   reach 4.5:1 against the accent, so it is dark on the ochre accent. */
+:root {
+  --accent: #e0a843;
+  --accent-rgb: 224, 168, 67;
+  --accent-hover: #c98f2e;
+  --accent-light: #f2c56e;
+  --accent-glow: rgba(var(--accent-rgb), 0.3);
+  --border-accent: rgba(var(--accent-rgb), 0.4);
+  --on-accent: #18181b;
+}
+
+/* Title icons in the overlays and the UI draw in the accent colour. */
+.widget-title-icon {
+  color: var(--accent);
+}

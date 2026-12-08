@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StreamPe</title>
+    <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/fonts.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -25,7 +26,7 @@
       width: 54px;
       height: 54px;
       border-radius: 12px;
-      background: linear-gradient(135deg, rgba(224, 168, 67, 0.15), rgba(0, 244, 254, 0.15));
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.15), rgba(0, 244, 254, 0.15));
       border: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
@@ -50,9 +51,9 @@
     .spinner {
       width: 28px;
       height: 28px;
-      border: 2.5px solid rgba(224, 168, 67, 0.18);
-      border-top-color: #e0a843;
-      border-right-color: #f2c56e;
+      border: 2.5px solid rgba(var(--accent-rgb), 0.18);
+      border-top-color: var(--accent);
+      border-right-color: var(--accent-light);
       border-radius: 50%;
       -webkit-animation: spin 0.8s linear infinite;
       animation: spin 0.8s linear infinite;

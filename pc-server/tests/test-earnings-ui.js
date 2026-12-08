@@ -74,11 +74,12 @@ ok(!/animation|animate-/.test(tabCss), 'No looping animation in the tab styles')
 ok(!/text-transform/.test(tabCss), 'No uppercase text transform in the tab styles');
 ok(!/transform:\s*translateY/.test(tabCss), 'No hover lift on the tab cards');
 
-console.log('\n--- Accent (scoped to the Earnings tab) ---');
+console.log('\n--- Accent (one source: css/theme.css) ---');
+const theme = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'theme.css'), 'utf8');
 const scoped = between(css, '#tab-earnings {', '}');
-ok(/--accent:\s*#e0a843/i.test(scoped), 'Earnings tab sets the ochre accent #e0a843');
-ok(/--cyan:\s*#e0a843/i.test(scoped), 'Earnings tab also moves --cyan to ochre');
-ok(/:root\s*\{[^}]*--accent:\s*#e0a843/i.test(css), 'Global accent is the same ochre as the Earnings tab');
+ok(/--accent:\s*#e0a843/i.test(theme), 'theme.css defines the ochre accent #e0a843');
+ok(!/--accent:/.test(scoped), 'Earnings tab does not redefine the accent, so it follows theme.css');
+ok(!/--accent:\s*#/i.test(css), 'config.css does not hard-code an accent colour');
 ok(contrast('#e0a843', '#18181b') >= 4.5, `Ochre button text on the button reaches 4.5:1 (${contrast('#e0a843', '#18181b').toFixed(2)}:1)`);
 ok(contrast('#e0a843', '#18181b') >= 4.5, `Ochre accent on the panel surface reaches 4.5:1`);
 

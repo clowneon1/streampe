@@ -48,7 +48,7 @@
 
 /* Typography */
 .alert-title { font-size: 1.1em; font-weight: 800; margin-bottom: 4px; color: var(--text-color, #ffffff); letter-spacing: -0.01em; }
-.alert-subtitle { font-size: 0.75em; color: var(--accent-color, #d5baff); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.alert-subtitle { font-size: 0.75em; color: var(--accent-color, var(--accent-light)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .alert-message { font-size: 0.85em; margin-top: 8px; color: rgba(255, 255, 255, 0.92); font-style: italic; }
 
 /* Animations */
@@ -81,14 +81,14 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--goal-border-radius, 8px);
   padding: var(--goal-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
 }
 .goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .goal-title { font-size: 1.05em; font-weight: 800; color: var(--goal-text-color, #ffffff); letter-spacing: -0.01em; }
-.goal-subtitle { font-size: 0.8em; color: var(--goal-accent-color, #d5baff); font-weight: 600; }
+.goal-subtitle { font-size: 0.8em; color: var(--goal-accent-color, var(--accent-light)); font-weight: 600; }
 .goal-subtitle:empty { display: none; }
 .goal-end-date { font-size: 0.75em; color: rgba(255, 255, 255, 0.6); font-weight: 500; }
 .goal-bar-wrapper {
@@ -98,9 +98,9 @@
 }
 .goal-bar-fill {
   height: 100%;
-  background: var(--goal-bar-fill-style, linear-gradient(90deg, #9146ff, #d5baff));
+  background: var(--goal-bar-fill-style, linear-gradient(90deg, var(--accent), var(--accent-light)));
   transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
-  box-shadow: 0 0 14px rgba(145, 70, 255, 0.45);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.45);
   border-radius: var(--goal-bar-roundness, 6px);
 }
 .goal-bar-text {
@@ -113,7 +113,7 @@
     leaderboard: {
       customHTML: `<div class="lb-card">
   <div class="lb-header">
-    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9146ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
     <div class="lb-title">{{title}}</div>
   </div>
   <div class="lb-list">
@@ -126,7 +126,7 @@
   border: var(--lb-border-width, 1px) solid var(--lb-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--lb-border-radius, 8px);
   padding: var(--lb-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -149,17 +149,17 @@
 .rank-1 .lb-badge { background: #ffb703; color: #131315; font-weight: 900; box-shadow: 0 0 10px rgba(255, 183, 3, 0.6); }
 .rank-1 .lb-amount { color: #ffb703; font-weight: 800; }
 .lb-row.rank-2 { background: rgba(213, 186, 255, 0.08); border-color: rgba(213, 186, 255, 0.45); }
-.rank-2 .lb-badge { background: rgba(213, 186, 255, 0.22); color: #d5baff; border: 1px solid rgba(213, 186, 255, 0.5); }
-.rank-2 .lb-amount { color: #d5baff; font-weight: 750; }
-.lb-row.rank-3 { background: rgba(145, 70, 255, 0.06); border-color: rgba(145, 70, 255, 0.35); }
-.rank-3 .lb-badge { background: rgba(145, 70, 255, 0.2); color: #c499ff; border: 1px solid rgba(145, 70, 255, 0.5); }
-.rank-3 .lb-amount { color: #c499ff; font-weight: 750; }
-.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
+.rank-2 .lb-badge { background: rgba(213, 186, 255, 0.22); color: var(--accent-light); border: 1px solid rgba(213, 186, 255, 0.5); }
+.rank-2 .lb-amount { color: var(--accent-light); font-weight: 750; }
+.lb-row.rank-3 { background: rgba(var(--accent-rgb), 0.06); border-color: rgba(var(--accent-rgb), 0.35); }
+.rank-3 .lb-badge { background: rgba(var(--accent-rgb), 0.2); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.5); }
+.rank-3 .lb-amount { color: var(--accent-light); font-weight: 750; }
+.lb-amount { font-weight: 700; color: var(--lb-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     recent: {
       customHTML: `<div class="lb-card">
   <div class="lb-header">
-    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9146ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
     <div class="lb-title">{{title}}</div>
   </div>
   <div class="lb-list">
@@ -172,7 +172,7 @@
   border: var(--recent-border-width, 1px) solid var(--recent-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--recent-border-radius, 8px);
   padding: var(--recent-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -186,9 +186,9 @@
   padding: 8px 12px; margin-bottom: 6px;
   transition: all 0.2s ease;
 }
-.lb-row:hover { border-color: rgba(145, 70, 255, 0.4); box-shadow: 0 0 12px rgba(145, 70, 255, 0.18); }
-.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
+.lb-row:hover { border-color: rgba(var(--accent-rgb), 0.4); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.18); }
+.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(var(--accent-rgb), 0.18); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35); flex-shrink: 0; }
+.lb-amount { font-weight: 700; color: var(--recent-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     list: {
       customHTML: `<div class="lb-card">
@@ -205,7 +205,7 @@
   border: var(--list-border-width, 1px) solid var(--list-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--list-border-radius, 8px);
   padding: var(--list-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -219,8 +219,8 @@
   padding: 8px 12px; margin-bottom: 6px;
   transition: all 0.2s ease;
 }
-.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`
+.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(var(--accent-rgb), 0.18); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35); flex-shrink: 0; }
+.lb-amount { font-weight: 700; color: var(--list-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     cycling: {
       customHTML: `<div class="cycling-card effect-in-{{transitionIn}}">
@@ -235,12 +235,12 @@
   border: var(--cycling-border-width, 1px) solid var(--cycling-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--cycling-border-radius, 8px);
   padding: var(--cycling-padding, 14px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
 }
-.cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, #d5baff); font-weight: 800; letter-spacing: 0.05em; }
+.cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, var(--accent-light)); font-weight: 800; letter-spacing: 0.05em; }
 .cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`
     }
   };
@@ -328,7 +328,7 @@
       isDefault: true,
       isBuiltin: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#9146ff',
+      accentColor: '#e0a843',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     },
     'recent-donations': {
@@ -341,7 +341,7 @@
       isDefault: true,
       isBuiltin: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#9146ff',
+      accentColor: '#e0a843',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     },
     'vip-donors': {
@@ -363,8 +363,8 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'phonepe', minAmount: 0, timeRange: 'all' },
-      accentColor: '#9146ff',
-      borderColor: 'rgba(145, 70, 255, 0.3)'
+      accentColor: '#e0a843',
+      borderColor: 'rgba(224, 168, 67, 0.3)'
     },
     'gpay-supporters': {
       presetKey: 'gpay-supporters',
@@ -374,7 +374,7 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'gpay', minAmount: 0, timeRange: 'all' },
-      accentColor: '#d5baff',
+      accentColor: '#f2c56e',
       borderColor: 'rgba(213, 186, 255, 0.3)'
     },
     'amazon-pay-supporters': {
@@ -396,7 +396,7 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#9146ff',
+      accentColor: '#e0a843',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     }
   };
@@ -423,7 +423,7 @@
     },
     style: {
       backgroundColor: '#131315', backgroundOpacity: 88,
-      accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)', padding: 16,
+      accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)', padding: 16,
       rowBgColor: '#18181b'
     },
     animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -444,7 +444,7 @@
       style: {
         // Transparent, no side accent: text sits directly on the stream.
         backgroundColor: '#131315', backgroundOpacity: 0,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
+        accentColor: '#e0a843', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },
@@ -466,9 +466,9 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
-        barHeight: 34, barColor: '#18181b', fillColor: '#9146ff',
-        barRoundness: 6, barOpacity: 100, useGradient: true, fillColor2: '#d5baff',
+        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
+        barHeight: 34, barColor: '#18181b', fillColor: '#e0a843',
+        barRoundness: 6, barOpacity: 100, useGradient: true, fillColor2: '#f2c56e',
         effect: 'none'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -490,7 +490,7 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
+        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
         rowBgColor: '#18181b'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -512,7 +512,7 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
+        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
         rowBgColor: '#18181b'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -536,12 +536,12 @@
         titleTemplate: '', subtitleTemplate: '',
         fontFamily: 'Inter', fontSize: 18, fontSizeUnit: 'px', fontWeight: 700, fontStyle: 'normal',
         color: '#ffffff', textAlign: 'left', textTransform: 'none', letterSpacing: 0, letterSpacingUnit: 'px', lineHeight: 1.3,
-        labelFontSize: 11, labelFontSizeUnit: 'px', labelFontWeight: 800, labelColor: '#d5baff', labelTransform: 'uppercase'
+        labelFontSize: 11, labelFontSizeUnit: 'px', labelFontWeight: 800, labelColor: '#f2c56e', labelTransform: 'uppercase'
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#9146ff', borderColor: '#ffffff22', borderRadius: 8, borderWidth: 1, padding: 14,
-        mediaSize: 30, mediaBgColor: 'rgba(145, 70, 255, 0.15)', mediaRadius: 6
+        accentColor: '#e0a843', borderColor: '#ffffff22', borderRadius: 8, borderWidth: 1, padding: 14,
+        mediaSize: 30, mediaBgColor: 'rgba(224, 168, 67, 0.15)', mediaRadius: 6
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 350 },

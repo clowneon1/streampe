@@ -322,16 +322,52 @@
     return parsed;
   }
 
+  /**
+   * Profiles saved with the old purple accent move to the project accent (theme.css).
+   * Colour fields keep hex values, because colour pickers need hex. Stored CSS and HTML
+   * use the theme tokens, so overlays follow the theme after this migration.
+   */
+  const PURPLE_TO_ACCENT_HEX = [
+    [/#9146ff/gi, '#e0a843'],
+    [/#7a26e7/gi, '#c98f2e'],
+    [/#d5baff/gi, '#f2c56e'],
+    [/#c499ff/gi, '#f2c56e'],
+    [/rgba\(145,\s*70,\s*255,/gi, 'rgba(224, 168, 67,']
+  ];
+  const PURPLE_TO_ACCENT_TOKEN = [
+    [/#9146ff/gi, 'var(--accent)'],
+    [/#7a26e7/gi, 'var(--accent-hover)'],
+    [/#d5baff/gi, 'var(--accent-light)'],
+    [/#c499ff/gi, 'var(--accent-light)'],
+    [/rgba\(145,\s*70,\s*255,/gi, 'rgba(var(--accent-rgb),']
+  ];
+  const CSS_KEY = /css|html/i;
+
+  function upgradeAccentTokens(value, key) {
+    if (typeof value === 'string') {
+      const rules = CSS_KEY.test(key || '') ? PURPLE_TO_ACCENT_TOKEN : PURPLE_TO_ACCENT_HEX;
+      return rules.reduce((s, [re, to]) => s.replace(re, to), value);
+    }
+    if (Array.isArray(value)) return value.map(v => upgradeAccentTokens(v, key));
+    if (isObject(value)) {
+      const out = {};
+      Object.keys(value).forEach(k => { out[k] = upgradeAccentTokens(value[k], k); });
+      return out;
+    }
+    return value;
+  }
+
   const ConfigMigration = {
     isVersion2,
     isWidgetConfigJson,
     widgetConfigToV1,
     upgradeLegacyTokens,
+    upgradeAccentTokens: config => upgradeAccentTokens(config, ''),
 
     /** Any generation of config in, normalized v2 config out. */
     migrate(raw) {
       if (!isObject(raw)) return ConfigSchema.createDefaultConfig();
-      const upgraded = upgradeLegacyTokens(raw);
+      const upgraded = upgradeAccentTokens(upgradeLegacyTokens(raw), '');
       if (isVersion2(upgraded)) return ConfigSchema.normalizeConfig(upgraded);
       const v1 = isWidgetConfigJson(upgraded) ? widgetConfigToV1(upgraded) : upgraded;
       return ConfigSchema.normalizeConfig(v1ToV2(v1));

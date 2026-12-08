@@ -13,16 +13,11 @@
 
   --border: #26262c;
   --border-light: rgba(255, 255, 255, 0.06);
-  --border-accent: rgba(224, 168, 67, 0.4);
 
-  --accent: #e0a843;              /* Ochre: the one accent, matches the Earnings overview */
-  --accent-hover: #c98f2e;
-  --accent-light: #f2c56e;
   --accent-glow: transparent;     /* No glows: focus uses a solid ring */
-  --on-accent: #18181b;           /* Text on accent fills */
 
-  --cyan: #e0a843;
-  --cyan-dim: #c98f2e;
+  --cyan: var(--accent);
+  --cyan-dim: var(--accent-hover);
   --cyan-glow: transparent;
 
   --live-red: #EB0400;            /* Live alerts & critical badges */
@@ -88,7 +83,7 @@
 .rotation-spinner {
   display: inline-block;
   border-radius: 50%;
-  border: 2.5px solid rgba(224, 168, 67, 0.18);
+  border: 2.5px solid rgba(var(--accent-rgb), 0.18);
   border-top-color: var(--accent);
   border-right-color: var(--cyan);
   -webkit-animation: spin 0.8s linear infinite;
@@ -147,7 +142,7 @@ body {
   left: 0;
   width: 100%;
   height: 2px;
-  background: linear-gradient(90deg, #e0a843, #f2c56e);
+  background: linear-gradient(90deg, var(--accent), var(--accent-light));
   z-index: 2;
 }
 
@@ -448,14 +443,14 @@ body {
 }
 
 .top-ip-code {
-  background: rgba(224, 168, 67, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent-light);
   font-family: 'Fira Code', 'Consolas', monospace;
   padding: 5px 12px;
   border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 700;
-  border: 1px solid rgba(224, 168, 67, 0.35);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
@@ -1135,7 +1130,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .drop-zone.drag-over {
-  background: rgba(224, 168, 67, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
   border: 1px dashed var(--accent);
 }
 
@@ -1423,7 +1418,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .preview-badge {
-  background: rgba(224, 168, 67, 0.15);
+  background: rgba(var(--accent-rgb), 0.15);
   color: var(--accent-light);
   font-size: 10px;
   padding: 2px 8px;
@@ -1490,8 +1485,8 @@ input[type="color"]::-webkit-color-swatch {
   right: 24px;
   background: #11121a;
   color: #ffffff;
-  border: 1px solid var(--accent, #e0a843);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(224, 168, 67, 0.35));
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(var(--accent-rgb), 0.35));
   padding: 11px 20px;
   border-radius: 8px;
   font-size: 13px;
@@ -1548,7 +1543,7 @@ input[type="color"]::-webkit-color-swatch {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(224, 168, 67, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
   border: 1px solid var(--accent);
   color: var(--accent-light);
   padding: 3px 10px;
@@ -1630,13 +1625,8 @@ input[type="color"]::-webkit-color-swatch {
    primary button, the peak bar and focus. Surfaces are neutral; the only
    rich color is the payment-method donut, where each hue means a method. */
 #tab-earnings {
-  --accent: #e0a843;
-  --accent-hover: #c98f2e;
-  --accent-light: #f2c56e;
   --accent-glow: transparent;
-  --cyan: #e0a843;
   --cyan-glow: transparent;
-  --border-accent: rgba(224, 168, 67, 0.4);
   --earn-line: rgba(255, 255, 255, 0.08);
   --earn-line-strong: rgba(255, 255, 255, 0.14);
 }
@@ -2245,7 +2235,7 @@ input[type="color"]::-webkit-color-swatch {
   white-space: nowrap;
 }
 
-.provider-badge.phonepe { background: rgba(224, 168, 67, 0.15); color: #f2c56e; border: 1px solid rgba(224, 168, 67, 0.3); }
+.provider-badge.phonepe { background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.3); }
 .provider-badge.gpay    { background: rgba(0, 244, 254, 0.15); color: #63f7ff; border: 1px solid rgba(0, 244, 254, 0.3); }
 .provider-badge.paytm   { background: rgba(0, 185, 245, 0.15); color: #80deea; border: 1px solid rgba(0, 185, 245, 0.3); }
 .provider-badge.amazon  { background: rgba(255, 153, 0, 0.15); color: #ffcc80; border: 1px solid rgba(255, 153, 0, 0.3); }
@@ -2588,7 +2578,7 @@ input[type="color"]::-webkit-color-swatch {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: linear-gradient(135deg, var(--accent), #c98f2e);
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
   color: #ffffff;
   padding: 3px 8px;
   border-radius: 6px;
@@ -2783,9 +2773,9 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .code-studio-bottom-tab.active {
-  color: var(--accent-light, #f2c56e);
-  background: rgba(224, 168, 67, 0.15);
-  border: 1px solid rgba(224, 168, 67, 0.3);
+  color: var(--accent-light);
+  background: rgba(var(--accent-rgb), 0.15);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
 }
 
 .code-studio-bottom-content {
@@ -2816,26 +2806,26 @@ input[type="color"]::-webkit-color-swatch {
 .code-studio-btn-snippet i {
   width: 12px;
   height: 12px;
-  color: var(--accent-light, #f2c56e);
+  color: var(--accent-light);
 }
 
 .code-studio-btn-snippet:hover {
-  background: rgba(224, 168, 67, 0.2);
-  border-color: rgba(224, 168, 67, 0.4);
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.4);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 .code-studio-btn-snippet.active {
-  background: var(--accent, #e0a843);
-  border-color: var(--accent, #e0a843);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
 .code-studio-chip {
-  background: rgba(224, 168, 67, 0.12);
-  border: 1px solid rgba(224, 168, 67, 0.25);
-  color: var(--accent-light, #f2c56e);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  color: var(--accent-light);
   font-family: 'Fira Code', 'Consolas', monospace;
   font-size: 11.5px;
   font-weight: 500;

@@ -1,6 +1,6 @@
 :root {
   --recent-bg-opacity: 0.88;
-  --recent-accent-color: #9146ff;
+  --recent-accent-color: var(--accent);
   --recent-row-bg-color: #18181b;
   --recent-border-radius: 8px;
   --recent-padding: 16px;
@@ -44,7 +44,7 @@ body {
   border: var(--recent-border-width, 1px) solid var(--recent-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--recent-border-radius, 8px);
   padding: var(--recent-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--recent-bg-opacity, 0.88)), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--recent-bg-opacity, 0.88)), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(calc(var(--recent-bg-opacity, 0.88) * 12px));
   -webkit-backdrop-filter: blur(calc(var(--recent-bg-opacity, 0.88) * 12px));
   color: #fff;
@@ -87,8 +87,8 @@ body {
 }
 
 .lb-row:hover {
-  border-color: rgba(145, 70, 255, 0.4);
-  box-shadow: 0 0 12px rgba(145, 70, 255, 0.18);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.18);
 }
 
 .lb-user-info {
@@ -105,9 +105,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(145, 70, 255, 0.18);
-  color: #d5baff;
-  border: 1px solid rgba(145, 70, 255, 0.35);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent-light);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   font-weight: 800;
   font-size: 11px;
   flex-shrink: 0;
@@ -122,7 +122,7 @@ body {
 
 .lb-amount {
   font-weight: 700;
-  color: var(--recent-accent-color, #d5baff);
+  color: var(--recent-accent-color, var(--accent-light));
   font-family: 'Fira Code', 'Consolas', monospace;
   font-size: 14px;
 }

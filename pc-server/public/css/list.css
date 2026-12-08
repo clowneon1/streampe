@@ -1,5 +1,5 @@
 :root {
-  --list-accent-color: #9146ff;
+  --list-accent-color: var(--accent);
   --list-row-bg-color: #18181b;
   --list-border-radius: 8px;
   --list-padding: 16px;
@@ -57,7 +57,7 @@ body, html {
   border: var(--list-border-width, 1px) solid var(--list-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--list-border-radius, 8px);
   padding: var(--list-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--list-bg-opacity, 0.88)), 0 0 20px rgba(145, 70, 255, calc(var(--list-bg-opacity, 0.88) * 0.15));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--list-bg-opacity, 0.88)), 0 0 20px rgba(var(--accent-rgb), calc(var(--list-bg-opacity, 0.88) * 0.15));
   backdrop-filter: blur(calc(var(--list-bg-opacity, 0.88) * 12px));
   -webkit-backdrop-filter: blur(calc(var(--list-bg-opacity, 0.88) * 12px));
   pointer-events: auto;
@@ -112,8 +112,8 @@ body, html {
 }
 
 .lb-row.rank-3 {
-  background: rgba(145, 70, 255, 0.06);
-  border-color: rgba(145, 70, 255, 0.35);
+  background: rgba(var(--accent-rgb), 0.06);
+  border-color: rgba(var(--accent-rgb), 0.35);
 }
 
 .lb-user-info {
@@ -152,23 +152,23 @@ body, html {
 
 .rank-2 .lb-badge {
   background: rgba(213, 186, 255, 0.22);
-  color: #d5baff;
+  color: var(--accent-light);
   border: 1px solid rgba(213, 186, 255, 0.5);
 }
 
 .rank-2 .lb-amount {
-  color: #d5baff;
+  color: var(--accent-light);
   font-weight: 750;
 }
 
 .rank-3 .lb-badge {
-  background: rgba(145, 70, 255, 0.2);
-  color: #c499ff;
-  border: 1px solid rgba(145, 70, 255, 0.5);
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--accent-light);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
 }
 
 .rank-3 .lb-amount {
-  color: #c499ff;
+  color: var(--accent-light);
   font-weight: 750;
 }
 
@@ -192,4 +192,8 @@ body, html {
   font-size: 13px;
   color: rgba(255, 255, 255, 0.4);
   font-style: italic;
+}
+
+.widget-title-icon {
+  color: var(--list-accent-color, var(--accent));
 }
