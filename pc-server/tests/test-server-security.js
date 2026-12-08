@@ -10,6 +10,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
+const pairing = require('../pairing');
 
 const SERVER_START_TIMEOUT_MS = 30000;
 const PASSWORD = 'integration-test-password';
@@ -94,6 +95,27 @@ function wsOpen(host, port, urlPath, headers = {}) {
     ws.on('open', () => resolve(ws));
     ws.on('error', () => resolve(null));
   });
+}
+
+// Connects as the test phone and completes pairing: the first time the server
+// pairs it automatically, later connections answer the server's challenge.
+const TEST_PHONE = { id: 'security-test-phone-0001', key: null, serverId: null };
+async function openPairedPhone(host, port) {
+  const ws = await wsOpen(host, port, '/android');
+  if (!ws) return null;
+  const clientNonce = `security-test-nonce-${Date.now()}`;
+  const first = waitForMessage(ws, m => m.type === 'paired' || m.type === 'challenge');
+  const ready = waitForMessage(ws, m => m.type === 'ready');
+  ws.send(JSON.stringify({ type: 'hello', protocol: 1, phoneId: TEST_PHONE.id, phoneName: 'Test phone', clientNonce }));
+  const reply = await first;
+  if (!reply) return null;
+  if (reply.type === 'paired') {
+    TEST_PHONE.key = reply.key;
+    TEST_PHONE.serverId = reply.serverId;
+  } else {
+    ws.send(JSON.stringify({ type: 'auth', proof: pairing.proof(TEST_PHONE.key, 'phone', TEST_PHONE.serverId, TEST_PHONE.id, clientNonce, reply.serverNonce) }));
+  }
+  return (await ready) ? ws : null;
 }
 
 function waitForMessage(ws, predicate, timeoutMs = 5000) {
@@ -266,8 +288,14 @@ function waitForClose(ws, timeoutMs = 5000) {
     ok(await wsOpen(local, port, '/', evil) === null, 'web page on another site cannot read the overlay feed');
     const obs = await wsOpen(local, port, '/', { Origin: localOrigin });
     ok(obs !== null, 'overlay page connects');
-    const phone = await wsOpen(local, port, '/android');
-    ok(phone !== null, 'phone app (no Origin header) connects');
+    const stranger = await wsOpen(local, port, '/android');
+    ok(stranger !== null, 'phone app (no Origin header) can open the socket');
+    const noAlert = waitForMessage(obs, m => m.type === 'payment_notification', 800);
+    stranger.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe', text: 'FAKE has sent Rs. 999.00 to your bank account', timestamp: Date.now() }));
+    ok(await noAlert === null, 'a device that has not paired cannot send a payment (N4)');
+    stranger.close();
+    const phone = await openPairedPhone(local, port);
+    ok(phone !== null, 'the phone app pairs and is ready');
     const alertPromise = waitForMessage(obs, m => m.type === 'payment_notification');
     phone.send(JSON.stringify({
       packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe',
@@ -313,14 +341,10 @@ function waitForClose(ws, timeoutMs = 5000) {
       const netInfo = await request(local, port, { urlPath: '/api/network-info' });
       ok(netInfo.data.mobileWsUrl && netInfo.data.interfaces === undefined, 'network info no longer lists every network adapter (N10)');
 
-      await new Promise((resolve, reject) => {
-        const phone = new WebSocket(`ws://${local}:${port}/android`);
-        phone.on('error', reject);
-        phone.on('open', () => {
-          phone.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'Your OTP is 482913', text: 'Available balance SECRET-BALANCE-77' }));
-          setTimeout(() => { phone.close(); resolve(); }, 700);
-        });
-      });
+      const pairedPhone = await openPairedPhone(local, port);
+      pairedPhone.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'Your OTP is 482913', text: 'Available balance SECRET-BALANCE-77' }));
+      await new Promise(resolve => setTimeout(resolve, 700));
+      pairedPhone.close();
       const logText = JSON.stringify((await request(local, port, { urlPath: '/api/logs/live' })).data.lines);
       ok(logText.includes('content not logged') && !/482913|SECRET-BALANCE-77/.test(logText), 'a non-payment notification is logged without its text (A3)');
 

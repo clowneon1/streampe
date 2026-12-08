@@ -15,11 +15,11 @@
 | Section | Status | Started | Completed | Findings Count | Phase 0 Tasks |
 |---------|--------|---------|-----------|----------------|---------------|
 | Dependencies | ✅ DONE | 2026-12-07 | 2026-12-07 | 9 (2 CRITICAL) | 4 |
-| App/Core | ✅ DONE (A5 open) | 2026-12-07 | 2026-12-07 | 12 (3 MEDIUM) | 0 |
-| Networking | ✅ DONE (N4 open until phone pairing) | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
+| App/Core | ✅ DONE | 2026-12-07 | 2026-12-07 | 12 (3 MEDIUM) | 0 |
+| Networking | ✅ DONE | 2026-12-07 | 2026-12-07 | 12 (2 CRITICAL) | 5 |
 | UI/Overlays | ✅ DONE | 2026-12-07 | 2026-12-07 | 10 (3 HIGH) | 3 |
 | Database | ✅ DONE | 2026-12-07 | 2026-12-07 | 13 (4 HIGH) | 4 |
-| Android | ✅ DONE (AN4 open until phone pairing) | 2026-12-07 | 2026-12-07 | 9 (2 HIGH) | 2 |
+| Android | ✅ DONE | 2026-12-07 | 2026-12-07 | 9 (2 HIGH) | 2 |
 | **TOTAL** | - | - | - | **65** | **18** |
 
 ---
@@ -32,11 +32,11 @@
 
 Remaining: 1 moderate in minimatch (dev-only, acceptable)
 
-**Networking:** N1, N3 and N7–N12 fixed. N2/N6 accepted: closed only for users who set the optional dashboard password. N5 accepted: LAN devices can read the overlay feed, which the two-PC setup needs. N4 open: a LAN device can still send fake payments until phone pairing exists.
+**Networking:** N1, N3 and N7–N12 fixed. N2/N6 accepted: closed only for users who set the optional dashboard password. N5 accepted: LAN devices can read the overlay feed, which the two-PC setup needs. N4 fixed by phone pairing: only a paired phone can send payments.
 
 **UI/Overlays:** U1–U10 fixed (U8 by removing custom JS, U9 with a script policy, U10 by shipping the fonts).
 
-**Still open overall:** N4, AN4, A5 (all three close with phone pairing). The list with what closes each is at the top of `FINDINGS.md`.
+**Still open overall:** nothing. N4, AN4 and A5 closed with phone pairing. The list with what closes each is at the top of `FINDINGS.md`.
 
 ---
 

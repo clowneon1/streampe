@@ -15,6 +15,7 @@ const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
 const storageSafety = require('./storage-safety');
+const pairing = require('./pairing');
 const coreSafety = require('./core-safety');
 const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
@@ -142,7 +143,8 @@ app.use([
   '/api/system/pick-folder',
   '/api/system/paths',
   '/api/system/startup',
-  '/api/system/firewall'
+  '/api/system/firewall',
+  '/api/pairing'
 ], requestGuards.desktopOnly);
 // Settings carry embedded images and sounds, and a ledger import carries the
 // whole file, so those routes take large bodies. Everything else is small.
@@ -3216,89 +3218,213 @@ app.post('/api/test', (req, res) => {
 });
 
 // ── WebSocket Handler ───────────────────────────────────────────────────
+// ── Phone pairing ─────────────────────────────────────────────────────
+// Only a paired phone may send payments. See pairing.js for the handshake.
+const phonePairing = pairing.createPairing({
+  file: path.join(SETTINGS_DIR, 'pairing.json'),
+  write: (target, text) => {
+    if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
+    storageSafety.writeFileAtomic(target, text);
+  },
+  serverName: os.hostname() || 'StreamPe PC'
+});
+const waitingPhones = new Set(); // connected, not yet shown to be paired
+const MAX_WAITING_PHONES = 20;
+let outdatedPhoneSeenAt = 0;
+
+function sendJson(ws, message) {
+  try { ws.send(JSON.stringify(message)); } catch (_) { }
+}
+
+function forgetPhoneSocket(ws) {
+  waitingPhones.delete(ws);
+  androidClients.delete(ws);
+}
+
+function admitPhone(ws, phoneId) {
+  // One live socket per phone: a reconnect replaces the old one.
+  for (const existing of androidClients) {
+    if (existing !== ws && (existing.readyState !== 1 || existing.phoneId === phoneId)) {
+      androidClients.delete(existing);
+      try { existing.terminate(); } catch (_) { }
+    }
+  }
+  waitingPhones.delete(ws);
+  ws.phoneId = phoneId;
+  ws.handshake = null;
+  ws.pendingPhoneId = null;
+  androidClients.add(ws);
+  sendJson(ws, { type: 'ready', protocol: pairing.PROTOCOL });
+  log.info('WS', `Phone connected [IP: ${ws.remoteIp || 'unknown'}] (${androidClients.size} active)`);
+}
+
+function handlePhoneHandshake(ws, message) {
+  if (message.type === 'hello') {
+    ws.saidHello = true;
+    const result = phonePairing.hello(message, ws.remoteIp);
+    sendJson(ws, result.reply);
+    if (result.action === 'challenge') {
+      ws.handshake = { phoneId: result.phoneId, clientNonce: result.clientNonce, serverNonce: result.serverNonce };
+    } else if (result.action === 'paired') {
+      log.info('Pairing', 'First phone paired automatically');
+      admitPhone(ws, result.phoneId);
+    } else if (result.action === 'pending') {
+      ws.pendingPhoneId = result.phoneId;
+      log.info('Pairing', 'A new phone is waiting to be allowed in the StreamPe window');
+    }
+    return;
+  }
+
+  if (message.type === 'auth' && ws.handshake) {
+    const { phoneId, clientNonce, serverNonce } = ws.handshake;
+    ws.handshake = null;
+    if (phonePairing.verify(phoneId, clientNonce, serverNonce, message.proof)) return admitPhone(ws, phoneId);
+    sendJson(ws, { type: 'pairing_error', reason: 'bad_proof' });
+    log.warn('Pairing', 'A phone failed the pairing check and was not connected');
+    return;
+  }
+
+  if (ws.saidHello) return;
+  // No hello first: a phone app from before pairing existed. Nothing it sends is used.
+  if (!ws.toldToUpgrade) {
+    ws.toldToUpgrade = true;
+    outdatedPhoneSeenAt = Date.now();
+    sendJson(ws, { type: 'upgrade_required', protocol: pairing.PROTOCOL });
+    log.warn('Pairing', 'Ignored a phone app that does not support pairing. Update the StreamPe phone app.');
+  }
+}
+
+function handlePhonePayment(notification) {
+  try {
+    const appName = notification.appName || notification.packageName || 'Payment App';
+    const title = notification.title || '';
+    const text = notification.text || '';
+
+    if (!title && !text) return;
+
+    const parsed = parsePayment(notification);
+    if (!parsed && notification.source !== 'tester' && !notification.sender) {
+      log.debug('PaymentParser', coreSafety.describeIgnoredNotification(appName, title, text));
+      return;
+    }
+
+    const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
+    const isFromTester = notification.source === 'tester' || notification.simulated === true;
+    const isSimulated = isFromTester ? isIsolated : false;
+    const enriched = {
+      ...notification,
+      simulated: isSimulated,
+      appName,
+      title,
+      text,
+      sender: parsed ? parsed.sender : (notification.sender || ''),
+      amount: parsed ? parsed.amount : (notification.amount || ''),
+      sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
+      message: parsed && parsed.message ? parsed.message : (notification.message || ''),
+    };
+
+    const decorated = decorateWithTemplate(enriched);
+    const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
+
+    log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
+
+    obsClients.forEach(client => {
+      if (client.readyState === 1) {
+        client.send(payload);
+      }
+    });
+
+    // Always process for leaderboard/goal regardless of overlay status
+    processPaymentForGoalAndLeaderboard(decorated);
+  } catch (e) {
+    log.error('WS', 'Parse error: ' + e.message);
+  }
+}
+
+app.get('/api/pairing', (req, res) => {
+  const connected = new Set([...androidClients].filter(ws => ws.readyState === 1).map(ws => ws.phoneId));
+  const { phones, pending } = phonePairing.summary();
+  res.json({
+    ok: true,
+    phones: phones.map(phone => ({ ...phone, connected: connected.has(phone.id) })),
+    pending,
+    outdatedPhoneSeenAt
+  });
+});
+
+app.post('/api/pairing/approve', (req, res) => {
+  const phoneId = String((req.body || {}).phoneId || '');
+  const message = phonePairing.approve(phoneId);
+  if (!message) return res.status(404).json({ ok: false, error: 'That phone is no longer waiting. Connect from the phone again.' });
+  for (const ws of waitingPhones) {
+    if (ws.pendingPhoneId === phoneId && ws.readyState === 1) {
+      sendJson(ws, message);
+      admitPhone(ws, phoneId);
+    }
+  }
+  log.info('Pairing', 'A new phone was allowed');
+  res.json({ ok: true });
+});
+
+app.post('/api/pairing/deny', (req, res) => {
+  const phoneId = String((req.body || {}).phoneId || '');
+  phonePairing.deny(phoneId);
+  for (const ws of waitingPhones) {
+    if (ws.pendingPhoneId === phoneId) {
+      ws.pendingPhoneId = null;
+      sendJson(ws, { type: 'pairing_denied' });
+    }
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/pairing/remove', (req, res) => {
+  const phoneId = String((req.body || {}).phoneId || '');
+  if (!phonePairing.remove(phoneId)) return res.status(404).json({ ok: false, error: 'Phone not found' });
+  for (const ws of androidClients) {
+    if (ws.phoneId === phoneId) {
+      androidClients.delete(ws);
+      sendJson(ws, { type: 'pairing_removed' });
+      try { ws.close(); } catch (_) { }
+    }
+  }
+  log.info('Pairing', 'A paired phone was removed');
+  res.json({ ok: true });
+});
+
 wss.on('connection', (ws, req) => {
   const url = req.url ? req.url.split('?')[0] : '/';
   const clientType = url === '/android' ? 'android' : 'obs';
   const remoteIp = req.socket?.remoteAddress || '';
 
   if (clientType === 'android') {
-    const rawIp = req.socket?.remoteAddress || '';
-    const normIp = rawIp.replace(/^::ffff:/, '');
-
-    // Evict any stale or duplicate android sockets from the same IP address
-    for (const existing of androidClients) {
-      if (existing === ws) continue;
-      const existingNormIp = (existing.remoteIp || '').replace(/^::ffff:/, '');
-      if (existing.readyState !== 1 || (normIp && existingNormIp === normIp)) {
-        androidClients.delete(existing);
-        try { existing.terminate(); } catch (_) { }
-      }
-    }
-    ws.remoteIp = normIp;
-    androidClients.add(ws);
-    log.info('WS', `Android connected [IP: ${normIp || 'unknown'}] (${androidClients.size} active)`);
+    ws.remoteIp = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    ws.phoneId = null; // set once the phone has shown it is paired
+    ws.handshake = null;
+    ws.connectedAt = Date.now();
+    waitingPhones.add(ws);
 
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
     ws.on('message', (data) => {
-      try {
-        const raw = data.toString();
-        const notification = JSON.parse(raw);
-        const appName = notification.appName || notification.packageName || 'Payment App';
-        const title = notification.title || '';
-        const text = notification.text || '';
-
-        if (!title && !text) return;
-
-        const parsed = parsePayment(notification);
-        if (!parsed && notification.source !== 'tester' && !notification.sender) {
-          log.debug('PaymentParser', coreSafety.describeIgnoredNotification(appName, title, text));
-          return;
-        }
-
-        const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
-        const isFromTester = notification.source === 'tester' || notification.simulated === true;
-        const isSimulated = isFromTester ? isIsolated : false;
-        const enriched = {
-          ...notification,
-          simulated: isSimulated,
-          appName,
-          title,
-          text,
-          sender: parsed ? parsed.sender : (notification.sender || ''),
-          amount: parsed ? parsed.amount : (notification.amount || ''),
-          sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
-          message: parsed && parsed.message ? parsed.message : (notification.message || ''),
-        };
-
-        const decorated = decorateWithTemplate(enriched);
-        const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
-
-        log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
-
-        obsClients.forEach(client => {
-          if (client.readyState === 1) {
-            client.send(payload);
-          }
-        });
-
-        // Always process for leaderboard/goal regardless of overlay status
-        processPaymentForGoalAndLeaderboard(decorated);
-
-      } catch (e) {
-        log.error('WS', 'Parse error: ' + e.message);
-      }
+      let message;
+      try { message = JSON.parse(data.toString()); } catch (_) { return; }
+      if (!message || typeof message !== 'object') return;
+      if (!ws.phoneId) return handlePhoneHandshake(ws, message);
+      if (message.type === 'ping' || message.type === 'hello' || message.type === 'auth') return;
+      handlePhonePayment(message);
     });
 
     ws.on('error', (err) => {
-      androidClients.delete(ws);
-      log.warn('WS', `Android socket error: ${err.message}`);
+      forgetPhoneSocket(ws);
+      log.warn('WS', `Phone socket error: ${err.message}`);
     });
 
     ws.on('close', () => {
-      androidClients.delete(ws);
-      log.info('WS', `Android disconnected (${getActiveWsCount(androidClients)} active)`);
+      const wasPaired = !!ws.phoneId;
+      forgetPhoneSocket(ws);
+      if (wasPaired) log.info('WS', `Phone disconnected (${getActiveWsCount(androidClients)} active)`);
     });
 
   } else {
@@ -3329,6 +3455,19 @@ const androidHeartbeat = setInterval(() => {
     try { ws.ping(); } catch (_) {
       androidClients.delete(ws);
     }
+  });
+
+  // Sockets that have not paired: drop dead ones, and the oldest beyond the cap.
+  const waiting = [...waitingPhones].sort((a, b) => a.connectedAt - b.connectedAt);
+  waiting.forEach((ws, index) => {
+    const overCap = waiting.length - index > MAX_WAITING_PHONES;
+    if (ws.isAlive === false || ws.readyState !== 1 || overCap) {
+      waitingPhones.delete(ws);
+      try { ws.terminate(); } catch (_) { }
+      return;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (_) { waitingPhones.delete(ws); }
   });
 }, 5000);
 
@@ -3368,7 +3507,6 @@ app.get('/health', (req, res) => {
 
 // HTTP and WS share the same underlying server — one port covers both.
 const PREFERRED_PORT = parseInt(process.env.PORT || String(DEFAULT_PORT), 10);
-const SESSION_TOKEN = process.env.STREAMPE_SESSION_TOKEN || (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15));
 let activeServerPort = PREFERRED_PORT;
 
 // ── mDNS Auto-Discovery & UDP Direct Broadcast ─────────────────────────
@@ -3429,13 +3567,12 @@ function ensureWindowsFirewallMdnsRule() {
   } catch (_) { }
 }
 
-function saveActiveInstanceMetadata(port, token) {
+function saveActiveInstanceMetadata(port) {
   try {
     const activeFile = path.join(SETTINGS_DIR, 'active-instance.json');
     if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
     const meta = {
       port,
-      sessionToken: token,
       pid: process.pid,
       primaryIp: getPrimaryIp(),
       hostname: os.hostname(),
@@ -3455,7 +3592,7 @@ function startNetworkChangeListener() {
       lastPrimaryIp = currentIp;
       if (activeServerPort) {
         startMdnsDiscovery(activeServerPort);
-        saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+        saveActiveInstanceMetadata(activeServerPort);
         const payload = JSON.stringify({ type: 'network_changed', primaryIp: currentIp });
         androidClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
         obsClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
@@ -3569,13 +3706,13 @@ function startServer(portIdx = 0) {
 
   server.once('listening', () => {
     activeServerPort = server.address().port;
-    console.log(`[INSTANCE_AUTH] PORT=${activeServerPort} TOKEN=${SESSION_TOKEN}`);
+    console.log(`[INSTANCE_AUTH] PORT=${activeServerPort}`);
 
     if (activeServerPort !== PREFERRED_PORT) {
       log.warn('Server', `⚠️  Port ${PREFERRED_PORT} was in use — bound to fallback port ${activeServerPort}`);
     }
 
-    saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+    saveActiveInstanceMetadata(activeServerPort);
     if (IS_TEST_MODE) return;
     ensureWindowsFirewallMdnsRule();
     autoSyncWindowsStartupPath();
