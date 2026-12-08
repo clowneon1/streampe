@@ -9,37 +9,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const galleryItems = [
     {
       src: 'assets/earning-overview-dashboard.png',
-      title: '📊 Earning Overview & Analytics Dashboard',
+      title: 'Earning overview and analytics dashboard',
       desc: 'Interactive revenue dashboard with daily timeline trends, payment app breakdowns (PhonePe, GPay, Amazon Pay), and top supporter rankings.'
     },
     {
       src: 'assets/live-alert-customizer.png',
-      title: '🎛️ Live Alert Customizer & OBS Preview Grid',
+      title: 'Live alert customizer and OBS preview grid',
       desc: 'Real-time alert card designer with transparent OBS canvas preview, dynamic opacity, backdrop blur, sound triggers, and entrance animations.'
     },
     {
       src: 'assets/code-studio.png',
-      title: '💻 Fullscreen Code Studio & Live Sandbox',
+      title: 'Fullscreen code studio and live sandbox',
       desc: 'Professional in-browser code editor with Handlebars HTML, CSS, and JS editor, syntax highlighting, selector pills, Prettier auto-formatting, and instant iframe sandbox.'
     },
     {
       src: 'assets/payment-goal-bar.png',
-      title: '🎯 Stream Goal Bar Widget',
+      title: 'Stream goal bar widget',
       desc: 'Configurable stream donation target bar with animated progress fills, gradient color picker, and overflow calculations beyond 100%.'
     },
     {
       src: 'assets/unified-list-widget.png',
-      title: '🏆 Unified List Widget System',
+      title: 'Unified list widget system',
       desc: 'Modular list system for displaying Top Supporters Leaderboard and Recent Donations feed on your stream with customizable font sizes, row limits, and borders.'
     },
     {
       src: 'assets/auto-cycling-widget.png',
-      title: '🔄 Auto-Cycling Info Widget',
+      title: 'Auto-cycling info widget',
       desc: 'Rotational widget cycling through top supporters, recent donations, and custom promotional cards with configurable in/out transitions.'
     },
     {
       src: 'assets/native-desktop-app.png',
-      title: '⚡ Native Desktop Shell (Tauri v2 + Bun)',
+      title: 'Native desktop shell (Tauri v2 and Bun)',
       desc: 'Ultra-lightweight native Windows desktop shell (< 25 MB RAM) with system tray minimization, start-on-boot, and 1-click URL copy.'
     }
   ];
@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lightboxBackdrop.addEventListener('click', closeLightbox);
   }
 
-  // Keyboard navigation for Lightbox & Carousel
+  // Keyboard navigation for Lightbox and Carousel
   document.addEventListener('keydown', (e) => {
     if (lightbox && lightbox.classList.contains('active')) {
       if (e.key === 'Escape') closeLightbox();
@@ -274,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ── 6. Direct Binary Asset Download Links (ZIP & APK) ───────────────────
+  // ── 6. Direct Binary Asset Download Links (ZIP and APK) ───────────────────
   async function resolveLatestReleaseDownloads() {
     const btnZip = document.getElementById('btn-download-portable');
     const btnApk = document.getElementById('btn-download-apk');
@@ -299,18 +299,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const tag = release.tag_name || 'v2.2.6';
       const cleanTag = tag.startsWith('v') ? tag : `v${tag}`;
 
-      // Dynamically update announcement bar & hero badge to match latest published GitHub release
+      // Dynamically update announcement bar and hero badge to match latest published GitHub release
       const announcementText = document.getElementById('announcement-text');
       const announcementLink = document.getElementById('announcement-link');
       const badgeVersion = document.getElementById('badge-version');
       if (announcementText) {
-        announcementText.textContent = `🎉 StreamPe ${cleanTag} Released with Live Payment Alerts & OBS Overlays!`;
+        announcementText.textContent = `StreamPe ${cleanTag} released with live payment alerts and OBS overlays`;
       }
       if (announcementLink) {
         announcementLink.textContent = `Get ${cleanTag}`;
       }
       if (badgeVersion) {
-        badgeVersion.textContent = `🚀 StreamPe ${cleanTag} Release Out Now`;
+        badgeVersion.textContent = `StreamPe ${cleanTag} release available`;
       }
 
       if (!Array.isArray(release.assets)) return;
@@ -322,13 +322,13 @@ document.addEventListener('DOMContentLoaded', () => {
         btnZip.href = zipAsset.browser_download_url;
         btnZip.setAttribute('download', zipAsset.name);
         const span = btnZip.querySelector('span');
-        if (span) span.textContent = `📦 Download ${zipAsset.name}`;
+        if (span) span.textContent = `Download ${zipAsset.name}`;
       }
       if (apkAsset && btnApk) {
         btnApk.href = apkAsset.browser_download_url;
         btnApk.setAttribute('download', apkAsset.name);
         const span = btnApk.querySelector('span');
-        if (span) span.textContent = `📱 Download ${apkAsset.name}`;
+        if (span) span.textContent = `Download ${apkAsset.name}`;
       }
       if (zipAsset && navDownload) {
         navDownload.href = zipAsset.browser_download_url;
