@@ -38,6 +38,7 @@ const tests = [
   { name: 'Leaderboards Tab Unslop (Config Page) Tests', file: 'tests/test-leaderboards-tab-unslop.js' },
   { name: 'Cycling Tab Unslop (Config Page) Tests', file: 'tests/test-cycling-tab-unslop.js' },
   { name: 'Modals and Select Options Unslop (Config Page) Tests', file: 'tests/test-modals-unslop.js' },
+  { name: 'Utility Pages Unslop (Preview, Desktop Window, TTS Studio) Tests', file: 'tests/test-utility-pages-unslop.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
   { name: 'Single Accent Theme (theme.css) Tests', file: 'tests/test-theme-unslop.js' },

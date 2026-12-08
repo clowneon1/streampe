@@ -54,7 +54,7 @@ ok(accentUses === 5, `Accent is used only on the primary action, the checkbox an
 ok(contrast('#ffffff', '#9146ff') >= 4.5, `White text on the primary button reaches 4.5:1 (${contrast('#ffffff', '#9146ff').toFixed(2)}:1)`);
 
 console.log('\n--- Copy ---');
-ok(body.includes('Mobile &amp; OBS connection URL'), 'Card title is sentence case: "Mobile & OBS connection URL"');
+ok(body.includes('Mobile and OBS connection URL'), 'Card title is sentence case: "Mobile and OBS connection URL"');
 ok(body.includes('>Live status<'), 'Card title is sentence case: "Live status"');
 ok(body.includes('>Open folder<'), 'Card title is sentence case: "Open folder"');
 ok(!/!/.test(body.replace(/<!--[\s\S]*?-->/g, '')), 'No exclamation marks in the Home panel markup');
