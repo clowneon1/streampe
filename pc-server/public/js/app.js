@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start on Boot Enabled' : 'Start on Boot Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start on boot enabled' : 'Start on boot disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update boot setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update boot setting'); }
     });
@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start Minimized Enabled' : 'Start Minimized Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start minimized enabled' : 'Start minimized disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update setting'); }
     });
@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.ok) {
           defaultResolved = data.resolved || defaultResolved;
           if (hint) hint.style.display = 'block';
-          showToast(shouldCopy ? 'Saved & Data Copied' : 'Saved');
+          showToast(shouldCopy ? 'Saved and data copied' : 'Saved');
         } else { showToast('Failed to save path'); }
       } catch (e) { showToast('Error saving path'); }
     }
