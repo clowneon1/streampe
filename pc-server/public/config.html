@@ -2388,7 +2388,7 @@
     </main>
   </div>
 
-  <div id="toast" class="toast">Settings Saved!</div>
+  <div id="toast" class="toast">Settings saved</div>
 
 
 
@@ -2425,7 +2425,7 @@
       </div>
       <div style="padding: 12px 0;">
         <input type="text" id="icon-search-input" class="form-control"
-          placeholder="Search 50+ icons (e.g. trophy, heart, star, game, coffee)..." style="margin-bottom: 12px;" />
+          placeholder="Search 50+ icons (e.g. trophy, heart, star, game, coffee)" style="margin-bottom: 12px;" />
         <div id="icon-grid"
           style="display: grid; grid-template-columns: repeat(auto-fill, minmax(75px, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; padding: 4px;">
           <!-- Icons injected by JS -->
@@ -2440,7 +2440,7 @@
       <div class="modal-header">
         <h3 style="margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px;">
           <i data-lucide="edit-3" id="modal-manual-title-icon" style="color: var(--accent);"></i>
-          <span id="modal-manual-title-text">Record Manual Payment</span>
+          <span id="modal-manual-title-text">Record manual payment</span>
         </h3>
         <button type="button" class="modal-close-btn" id="modal-manual-payment-close"><i data-lucide="x"></i></button>
       </div>
@@ -2451,43 +2451,43 @@
         </p>
         <div class="form-row" style="margin-bottom: 12px;">
           <div class="form-group" style="flex: 1;">
-            <label for="input-manual-donor" style="font-weight: 600;">Original Sender Name</label>
+            <label for="input-manual-donor" style="font-weight: 500;">Original sender name</label>
             <input type="text" id="input-manual-donor" class="form-control" placeholder="e.g. Rahul Sharma"
               value="Anonymous Donor" />
           </div>
           <div class="form-group" style="flex: 1;">
-            <label for="input-manual-alias" style="font-weight: 600;">Display Name (Optional)</label>
-            <input type="text" id="input-manual-alias" class="form-control" placeholder="e.g. Rahul Sharma 👑" />
+            <label for="input-manual-alias" style="font-weight: 500;">Display name (optional)</label>
+            <input type="text" id="input-manual-alias" class="form-control" placeholder="e.g. Rahul Sharma" />
           </div>
           <div class="form-group" style="width: 130px;">
-            <label for="input-manual-amount" style="font-weight: 600;">Amount (&#8377;)</label>
+            <label for="input-manual-amount" style="font-weight: 500;">Amount (&#8377;)</label>
             <input type="number" id="input-manual-amount" class="form-control" placeholder="e.g. 500" min="1" step="any"
               value="500" />
           </div>
         </div>
         <div class="form-group" style="margin-bottom: 12px;">
-          <label for="select-manual-provider" style="font-weight: 600;">Payment Source / App</label>
+          <label for="select-manual-provider" style="font-weight: 500;">Payment source or app</label>
           <select id="select-manual-provider" class="form-control">
-            <option value="Manual Entry">💵 Manual Entry (Cash/Offline)</option>
-            <option value="PhonePe">📱 PhonePe</option>
-            <option value="Google Pay">💳 Google Pay</option>
-            <option value="Paytm">💰 Paytm</option>
-            <option value="Amazon Pay">📦 Amazon Pay</option>
-            <option value="BHIM UPI">🏦 BHIM UPI</option>
+            <option value="Manual Entry">Manual entry (cash or offline)</option>
+            <option value="PhonePe">PhonePe</option>
+            <option value="Google Pay">Google Pay</option>
+            <option value="Paytm">Paytm</option>
+            <option value="Amazon Pay">Amazon Pay</option>
+            <option value="BHIM UPI">BHIM UPI</option>
           </select>
         </div>
         <div class="form-row" style="margin-bottom: 12px;">
           <div class="form-group" style="flex: 1;">
-            <label for="input-manual-date" style="font-weight: 600;">Payment Date</label>
+            <label for="input-manual-date" style="font-weight: 500;">Payment date</label>
             <input type="date" id="input-manual-date" class="form-control" />
           </div>
           <div class="form-group" style="flex: 1;">
-            <label for="input-manual-time" style="font-weight: 600;">Payment Time</label>
+            <label for="input-manual-time" style="font-weight: 500;">Payment time</label>
             <input type="time" id="input-manual-time" class="form-control" step="1" />
           </div>
         </div>
         <div class="form-group" style="margin-bottom: 8px;">
-          <label for="input-manual-note" style="font-weight: 600;">Optional Message / Note</label>
+          <label for="input-manual-note" style="font-weight: 500;">Optional message or note</label>
           <input type="text" id="input-manual-note" class="form-control"
             placeholder="e.g. Offline superchat donation" />
         </div>
@@ -2495,7 +2495,7 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" id="btn-cancel-manual-payment">Cancel</button>
         <button type="button" class="btn btn-primary" id="btn-submit-manual-payment">
-          <i data-lucide="check"></i> <span id="btn-submit-manual-text">Record &amp; Credit Goal</span>
+          <i data-lucide="check"></i> <span id="btn-submit-manual-text">Record and credit goal</span>
         </button>
       </div>
     </div>
@@ -2507,7 +2507,7 @@
       <div class="modal-header">
         <h3 style="margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px;">
           <i data-lucide="file-spreadsheet" style="color: var(--accent);"></i>
-          <span>Export Backup / CSV</span>
+          <span>Export backup or CSV</span>
         </h3>
         <button type="button" class="modal-close-btn" id="modal-export-csv-close"><i data-lucide="x"></i></button>
       </div>
@@ -2516,31 +2516,31 @@
           Select whether to export your entire history, or filter the backup to a specific month and year range.
         </p>
         <div class="form-group" style="margin-bottom: 12px;">
-          <label for="select-export-format" style="font-weight: 600;">Export Format</label>
+          <label for="select-export-format" style="font-weight: 500;">Export format</label>
           <select id="select-export-format" class="form-control">
-            <option value="zip" selected>📦 ZIP Backup Bundle (Ledger + Aliases)</option>
-            <option value="csv">📄 Transactions Ledger Only (.csv)</option>
-            <option value="aliases">🏷️ Donor Aliases Dictionary Only (.csv)</option>
+            <option value="zip" selected>ZIP backup bundle (ledger and aliases)</option>
+            <option value="csv">Transactions ledger only (.csv)</option>
+            <option value="aliases">Donor aliases dictionary only (.csv)</option>
           </select>
         </div>
         <div class="form-group" style="margin-bottom: 12px;">
-          <label for="select-export-scope" style="font-weight: 600;">Export Scope</label>
+          <label for="select-export-scope" style="font-weight: 500;">Export scope</label>
           <select id="select-export-scope" class="form-control">
-            <option value="all">📅 All Time (Full History)</option>
-            <option value="range">📅 Custom Month/Year Range</option>
+            <option value="all">All time (full history)</option>
+            <option value="range">Custom month or year range</option>
           </select>
         </div>
         <div id="export-range-fields" style="display: none;">
           <div class="form-row" style="margin-bottom: 12px;">
             <div class="form-group" style="flex: 1;">
-              <label for="input-export-start" style="font-weight: 600;">From (Month/Year)</label>
+              <label for="input-export-start" style="font-weight: 500;">From (month or year)</label>
               <input type="month" id="input-export-start" class="form-control"
-                style="color-scheme: dark; color: #ffffff;" />
+                style="color-scheme: dark; color: var(--text-main);" />
             </div>
             <div class="form-group" style="flex: 1;">
-              <label for="input-export-end" style="font-weight: 600;">To (Month/Year)</label>
+              <label for="input-export-end" style="font-weight: 500;">To (month or year)</label>
               <input type="month" id="input-export-end" class="form-control"
-                style="color-scheme: dark; color: #ffffff;" />
+                style="color-scheme: dark; color: var(--text-main);" />
             </div>
           </div>
         </div>
@@ -2560,7 +2560,7 @@
       <div class="modal-header">
         <h3 style="margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px;">
           <i data-lucide="upload" style="color: var(--accent);"></i>
-          <span>Import Backup / Data</span>
+          <span>Import backup or data</span>
         </h3>
         <button type="button" class="modal-close-btn" id="modal-import-backup-close"><i data-lucide="x"></i></button>
       </div>
@@ -2602,14 +2602,14 @@
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
           <i data-lucide="bar-chart-2" style="color: var(--cyan);"></i>
-          <span style="font-weight: 700; font-size: 15px; color: #ffffff;">Income Timeline &amp; Trend Analysis</span>
+          <span style="font-weight: 500; font-size: 15px; color: var(--text-main);">Income timeline and trend analysis</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <select id="select-modal-trend-view-mode" class="form-control"
             style="font-size: 12px; padding: 3px 8px; height: 28px; width: auto;" title="Timeline Resolution">
-            <option value="week">📅 Current Week (7 Days)</option>
-            <option value="month" selected>🗓️ Current Month (Weeks)</option>
-            <option value="year">📊 Current Year (12 Months)</option>
+            <option value="week">Current week (7 days)</option>
+            <option value="month" selected>Current month (weeks)</option>
+            <option value="year">Current year (12 months)</option>
           </select>
           <button type="button" class="modal-close-btn" id="modal-timeline-close"><i data-lucide="x"></i></button>
         </div>
@@ -2623,7 +2623,7 @@
         <div
           style="margin-top: 14px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted);">
           <span>Hover over any bar to inspect daily transaction counts and earnings.</span>
-          <span id="modal-trend-total" style="font-weight: 700; color: var(--accent); font-size: 13px;"></span>
+          <span id="modal-trend-total" style="font-weight: 500; color: var(--accent); font-size: 13px;"></span>
         </div>
       </div>
       <div class="modal-footer" style="padding: 10px 18px;">
@@ -2643,20 +2643,20 @@
       </div>
       <div class="modal-body" style="padding: 16px;">
         <div class="form-group" style="margin-bottom: 14px;">
-          <label for="input-new-list-name" style="font-weight: 600;">List Name (Unique)</label>
+          <label for="input-new-list-name" style="font-weight: 500;">List name (must be unique)</label>
           <input type="text" id="input-new-list-name" class="form-control" placeholder="e.g. VIP Donors" />
           <div id="error-new-list-name" style="color: #ff5252; font-size: 11px; margin-top: 4px; display: none;"></div>
         </div>
         <div class="form-group">
-          <label for="select-new-list-preset" style="font-weight: 600;">Starting Preset Template</label>
+          <label for="select-new-list-preset" style="font-weight: 500;">Starting preset template</label>
           <select id="select-new-list-preset" class="form-control">
-            <option value="top-supporters">🏆 Top Supporters Leaderboard (All-Time Aggregated)</option>
-            <option value="recent-donations">🕒 Recent Donations History (Chronological Feed)</option>
-            <option value="vip-donors">⭐ VIP / Big Donors (₹500+ Threshold)</option>
-            <option value="phonepe-supporters">📱 PhonePe Only Supporters</option>
-            <option value="gpay-supporters">⚡ Google Pay (GPay) Only</option>
-            <option value="amazon-pay-supporters">📦 Amazon Pay Only</option>
-            <option value="blank-custom">🛠️ Blank / Custom List</option>
+            <option value="top-supporters">Top supporters leaderboard (all-time total)</option>
+            <option value="recent-donations">Recent donations history (chronological feed)</option>
+            <option value="vip-donors">VIP or big donors (₹500 and above)</option>
+            <option value="phonepe-supporters">PhonePe only supporters</option>
+            <option value="gpay-supporters">Google Pay only</option>
+            <option value="amazon-pay-supporters">Amazon Pay only</option>
+            <option value="blank-custom">Blank or custom list</option>
           </select>
         </div>
       </div>
