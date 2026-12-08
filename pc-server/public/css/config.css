@@ -736,8 +736,8 @@ details.collapsible-advanced,
 
 .collapsible-summary {
   padding: 14px 18px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: var(--text-main);
   background: var(--surface-2);
   cursor: pointer;
@@ -755,6 +755,22 @@ details.collapsible-advanced,
 
 .collapsible-summary::-webkit-details-marker {
   display: none;
+}
+
+.collapsible-summary > span:first-child > .lucide {
+  width: 15px;
+  height: 15px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  color: var(--text-muted);
+}
+
+.collapsible-summary > span:last-child > .lucide {
+  color: var(--text-muted);
+}
+
+details[open] > .collapsible-summary > span:last-child > .lucide {
+  transform: rotate(180deg);
 }
 
 .collapsible-content {
@@ -834,11 +850,9 @@ details.collapsible-advanced,
 }
 
 .form-group label {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1114,16 +1128,15 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .drop-zone {
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   padding: 4px;
 }
 
 .drop-zone.drag-over {
-  background: rgba(145, 70, 255, 0.08);
+  background: rgba(224, 168, 67, 0.06);
   border: 1px dashed var(--accent);
-  box-shadow: 0 0 12px var(--accent-glow);
 }
 
 .input-unit-group {
@@ -1190,7 +1203,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .pills-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -1203,20 +1216,18 @@ input[type="color"]::-webkit-color-swatch {
 .var-pill {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  color: var(--accent-light);
+  color: var(--text-main);
   padding: 3px 8px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-family: 'Fira Code', 'Consolas', monospace;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .var-pill:hover {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
-  transform: translateY(-1px);
+  background: var(--surface-3);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 /* Form Row Grid */
