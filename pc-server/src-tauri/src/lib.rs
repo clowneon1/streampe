@@ -229,19 +229,11 @@ pub fn run() {
 
             // Spawn Node sidecar + wait for it to be ready, then open window
             tauri::async_runtime::spawn(async move {
-                let session_token = format!(
-                    "{:x}{:x}",
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_nanos(),
-                    std::process::id()
-                );
-                let (auth_tx, mut auth_rx) = tokio::sync::mpsc::channel::<(u16, String)>(1);
+                let (port_tx, mut port_rx) = tokio::sync::mpsc::channel::<u16>(1);
 
-                // Launch the bun-compiled server sidecar passing session token env
+                // Launch the bun-compiled server sidecar
                 let mut sidecar_cmd = match app_handle.shell().sidecar("server") {
-                    Ok(cmd) => cmd.env("STREAMPE_SESSION_TOKEN", &session_token),
+                    Ok(cmd) => cmd,
                     Err(e) => {
                         fail_startup(&app_handle, &format!("The StreamPe server file (server.exe) is missing: {e}"));
                         return;
@@ -265,7 +257,7 @@ pub fn run() {
                 // Store child process handle so it terminates when the app exits
                 state_clone.lock().unwrap().child_process = Some(child);
 
-                // Forward sidecar stdout/stderr to Tauri logs & parse auth handshake
+                // Forward sidecar stdout/stderr to Tauri logs & read the port it started on
                 let ah2 = app_handle.clone();
                 let state_for_events = state_clone.clone();
                 tauri::async_runtime::spawn(async move {
@@ -277,8 +269,7 @@ pub fn run() {
                                 if s.contains("[INSTANCE_AUTH]") {
                                     if let Some(port_str) = s.split("PORT=").nth(1).and_then(|p| p.split_whitespace().next()) {
                                         if let Ok(port) = port_str.parse::<u16>() {
-                                            let token = s.split("TOKEN=").nth(1).map(|t| t.trim().to_string()).unwrap_or_default();
-                                            let _ = auth_tx.send((port, token)).await;
+                                            let _ = port_tx.send(port).await;
                                         }
                                     }
                                 }
@@ -305,11 +296,11 @@ pub fn run() {
 
                 // Wait for the server's own startup line. Only if it never arrives,
                 // look for a StreamPe server on the default port.
-                let (port, token) = tokio::select! {
-                    Some(auth) = auth_rx.recv() => auth,
+                let port = tokio::select! {
+                    Some(port) = port_rx.recv() => port,
                     _ = tokio::time::sleep(Duration::from_secs(15)) => {
                         match find_running_server(2907).await {
-                            Some(fallback_port) => (fallback_port, session_token),
+                            Some(fallback_port) => fallback_port,
                             None => {
                                 fail_startup(&app_handle, "The StreamPe server did not start. Close StreamPe from the tray and open it again.");
                                 return;
@@ -325,7 +316,7 @@ pub fn run() {
                 build_tray(&app_handle, port).expect("Failed to build tray");
 
                 let should_start_minimized = check_start_minimized(port).await;
-                let target_url = format!("http://127.0.0.1:{port}/app?token={token}");
+                let target_url = format!("http://127.0.0.1:{port}/app");
 
                 // Create or navigate the main window
                 let _win = if let Some(existing_win) = app_handle.get_webview_window("main") {

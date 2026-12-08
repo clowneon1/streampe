@@ -6,13 +6,7 @@ This document tracks security findings by section as audits are completed.
 ---
 
 ## Still open
-Everything not listed here is fixed, or accepted on purpose (marked ⚪ Accepted in its section).
-
-| ID | Severity | What is open | Closes with |
-|----|----------|--------------|-------------|
-| N4 | 🟠 HIGH | A device on the LAN can send fake payments to the phone socket | Phone pairing |
-| AN4 | 🟡 MEDIUM | The phone cannot tell the user's own server from another device answering as StreamPe | Phone pairing |
-| A5 | 🟢 LOW | The session token is generated and passed around but checked by nothing | Phone pairing (token removed) |
+Nothing. Every finding is fixed, or accepted on purpose (marked ⚪ Accepted in its section). Limits that remain inside a fix are written next to that fix.
 
 ---
 
@@ -60,7 +54,7 @@ Scope: update checker (`update-manager.js`), desktop shell (`src-tauri/`), speec
 | A2 | 🟡 MEDIUM | Edge speech route puts the `voice` query value into the SSML unescaped, with no limits on rate or pitch. The route is public even with a dashboard password, and every call opens a connection to Microsoft with no limit on how many run at once | `server.js` `synthesizeEdgeSpeech`, `/api/tts/edge` | NO | ✅ Fixed |
 | A3 | 🟡 MEDIUM | Notifications that are not payments are logged with their full title and text. Logs are kept 7 days and are readable at `/api/logs` from the LAN | `server.js` `parsePayment`, `/android` socket | NO | ✅ Fixed |
 | A4 | 🟢 LOW | The desktop shell grants pages permissions nothing uses (run programs, open URLs, read and write the clipboard, autostart) and exposes the global Tauri API | `src-tauri/capabilities/default.json`, `tauri.conf.json` | NO | ✅ Fixed |
-| A5 | 🟢 LOW | The "session token" is built from the clock and process id, sent in the window URL, saved to disk and returned by `/health` to any LAN device. Nothing checks it | `server.js` `/health`, `lib.rs` | NO | 🟡 Partly fixed |
+| A5 | 🟢 LOW | The "session token" is built from the clock and process id, sent in the window URL, saved to disk and returned by `/health` to any LAN device. Nothing checks it | `server.js` `/health`, `lib.rs` | NO | ✅ Fixed |
 | A6 | 🟢 LOW | Update check follows a redirect to any address with no size or time limit; a non-https redirect throws inside the callback and the request never ends. `?force=true` lets any LAN device use up GitHub's hourly limit. Download links from the response are not checked | `update-manager.js` | NO | ✅ Fixed |
 | A7 | 🟢 LOW | If the server's startup line is not seen within 3 seconds, the shell shows whatever answers on port 2907. A missing or crashed server closes the app with no message | `src-tauri/src/lib.rs` | NO | ✅ Fixed |
 | A8 | 🟢 LOW | Uncaught errors and rejected promises go only to the console, which is hidden in release builds | `server.js` | NO | ✅ Fixed |
@@ -69,7 +63,7 @@ Scope: update checker (`update-manager.js`), desktop shell (`src-tauri/`), speec
 | A11 | 🟢 LOW (build) | `download-bun.ps1` fetches the latest Bun with no pinned version or hash check; Bun compiles the server that ships to users. The release zip has no published checksum | `scripts/download-bun.ps1`, `scripts/package-release.js` | NO | ✅ Fixed |
 | A12 | 🟢 LOW | The live log view reads the whole day's log file on every poll. The daily file has no size cap and debug logging is always on | `server.js` `/api/logs/live` | NO | ✅ Fixed |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 0 &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 9 (8 fixed, 1 partly fixed)
+**Critical Issues Found:** 0 &nbsp; **High:** 0 &nbsp; **Medium:** 3 (fixed) &nbsp; **Low:** 9 (fixed)
 
 #### How each was established
 All twelve come from reading the code. None was exploited or reproduced before fixing.
@@ -90,7 +84,7 @@ New module `core-safety.js` holds the server-side helpers.
 | A2 | The voice must look like `en-IN-NeerjaNeural` (letters, digits and dashes, 3 to 5 parts) or the default voice is used. Rate is clamped to 0.5–2 and pitch to ±50 Hz. At most 4 syntheses run at once; further requests get 429. A short binary frame from the speech service is ignored instead of throwing. |
 | A3 | An ignored notification is logged as app name and character count only. |
 | A4 | Pages hold only `core:default`. `withGlobalTauri` is off and the unused `plugins.shell.open` setting is removed. Tray, clipboard, notifications and the sidecar are driven from Rust and need no page permission. |
-| A5 | `/health` no longer returns the token. The token is still generated, passed in the window URL and saved to `active-instance.json`, and still protects nothing. |
+| A5 | The token is removed. The server no longer creates, prints or saves one, and the desktop shell no longer passes one in the window URL. Phone pairing (see N4) is what now decides who may send payments. |
 | A6 | Requests and redirects go only to `api.github.com` / `github.com` over https, with at most 2 redirects, a 10 s timeout and a 1 MB limit. Release and download links are passed on only if they are `https://github.com/…`. GitHub is contacted at most once a minute, forced or not. Pre-release numbers compare as numbers (`beta.10` > `beta.2`). |
 | A7 | The shell waits 15 seconds for the server's own startup line. Only then does it ask port 2907, and it accepts the answer only if `/health` identifies itself as StreamPe. A missing, unstartable or crashed server shows a notification before the app closes. |
 | A8 | Both handlers write to the log file with the stack trace. The process still keeps running, so an error does not end a stream. |
@@ -113,7 +107,7 @@ Verification: new `tests/test-core-safety.js` (39 assertions; the update checker
 | N1 | 🔴 CRITICAL | Command injection: request body `url` / `folderPath` is interpolated into a shell string passed to `exec()` | `server.js:2908-2926` (`/api/system/open-browser`, `/api/system/open-explorer`) | YES | ✅ Fixed |
 | N2 | 🔴 CRITICAL | No authentication on any HTTP route while the server listens on `0.0.0.0`. `SESSION_TOKEN` is generated but never checked, and `/health` hands it to anyone | `server.js:3501`, `3032`, `3285-3302` | YES | ⚪ Accepted |
 | N3 | 🟠 HIGH | Cross-site requests are accepted: no `Origin`/`Host` validation, and `express.urlencoded` lets a plain HTML form reach every POST route without a CORS preflight | `server.js:120-121` | YES | ✅ Fixed |
-| N4 | 🟠 HIGH | `/android` WebSocket accepts any client with no token or origin check; messages become on-stream alerts and ledger entries | `server.js:3146-3219` | YES | 🟡 Partly fixed |
+| N4 | 🟠 HIGH | `/android` WebSocket accepts any client with no token or origin check; messages become on-stream alerts and ledger entries | `server.js:3146-3219` | YES | ✅ Fixed |
 | N5 | 🟠 HIGH | OBS WebSocket (any path other than `/android`) sends full settings and every live payment to any client, including a web page | `server.js:3231-3243` | YES | ⚪ Accepted |
 | N6 | 🟡 MEDIUM | Unauthenticated destructive and system routes: clear/replace ledgers, change storage root (copies data to any directory), restart/stop server, edit startup registry entry, raise UAC firewall prompt | `server.js:2352, 2586, 2746, 2776, 2878, 3013, 3044` | YES (closed by N2 fix) | ⚪ Accepted |
 | N7 | 🟡 MEDIUM | Memory DoS: 50 MB JSON/urlencoded body limit and no `maxPayload` on the WebSocket server (ws default is 100 MiB) | `server.js:116, 120-121` | NO | ✅ Fixed |
@@ -123,14 +117,14 @@ Verification: new `tests/test-core-safety.js` (39 assertions; the update checker
 | N11 | 🟢 LOW | `/api/system/pick-folder` writes a fixed-name `.ps1` to the temp dir and runs it with `-ExecutionPolicy Bypass` (local race) | `server.js:2928-3005` | NO | ✅ Fixed |
 | N12 | 🟢 LOW | Dead/incorrect code: second `/api/tts/google` handler is shadowed; `/api/system/server-start` rebinds to `PORT`/2907 instead of the active fallback port | `server.js:1999, 3028` | NO | ✅ Fixed (App/Core A1, A10) |
 
-**Critical Issues Found:** 2 (1 fixed, 1 accepted) &nbsp; **High:** 3 (1 fixed, 1 partly fixed, 1 accepted) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
+**Critical Issues Found:** 2 (1 fixed, 1 accepted) &nbsp; **High:** 3 (2 fixed, 1 accepted) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
 
 #### Fix status (2026-12-07, branch `audit/networking`)
 | ID | Status | What changed |
 |----|--------|--------------|
 | N1 | ✅ Fixed | `open-browser` and `open-explorer` no longer use a shell. They launch `explorer.exe` with an argument array, accept only this server's own page URLs and StreamPe storage folders, and are loopback-only. |
 | N3 | ✅ Fixed | `originGuard` rejects requests whose `Origin` differs from `Host`, cross-site `/api/*` fetches, and unrecognised `Host` names (DNS rebinding). `express.urlencoded` removed. LAN devices using an IP address or the machine name are unaffected. |
-| N4 | 🟡 Partly fixed | Web pages can no longer connect (WebSocket `Origin` check). A device on the LAN can still send fake payments until pairing exists. |
+| N4 | ✅ Fixed | Web pages cannot connect (WebSocket `Origin` check), and only a paired phone can send payments (`pairing.js`). The first phone to connect is paired automatically and given a key. Any later phone has to be allowed in the StreamPe window on the PC. On every connection the phone and the PC each prove they hold the key before a payment is accepted. A phone app from before pairing is ignored and the window shows an update notice. Only the server PC can allow, deny or remove phones. **Limits:** the key crosses the LAN once, unencrypted, when a phone is paired, so someone recording the network at that moment could copy it; and on a PC where no phone is paired yet, the first device to ask is the one that gets paired. |
 | N5 | ⚪ Accepted | Web pages can no longer connect (WebSocket `Origin` check). Devices on the LAN can still read the overlay feed. This is kept on purpose: overlays must load from any device on the network (second streaming PC, server on a Raspberry Pi). |
 | N2, N6 | ⚪ Accepted (opt-in fix) | Dashboard and API stay open on the LAN by default for zero-friction setup (Decision 5). An optional dashboard password (`admin-auth.js`) now closes this for users who set one: other devices must sign in for the dashboard and every `/api/*` route except overlay reads; the server PC is never prompted. Desktop actions (open browser/explorer, folder picker, startup entry, firewall, speech settings) are loopback-only regardless. |
 | N7 | ✅ Fixed | WebSocket `maxPayload` is 1 MiB. Request bodies are limited to 1 MB, except on the five routes that carry settings (which embed images and sounds) or a ledger import, which keep 50 MB: `/api/settings`, `/api/config`, `/api/profiles/save`, `/api/donations/import`, `/api/test`. |
@@ -293,14 +287,14 @@ Scope: the companion app in `android-app/`: manifest and exported components, no
 | AN1 | 🟠 HIGH | With WhatsApp ticked as the test app, every WhatsApp notification (contact name and message text) is forwarded in full and shown as a test alert. Leaving it ticked puts private chats on stream | `NotificationService.kt`, `PaymentAccessibilityService.kt` | YES | ✅ Fixed |
 | AN2 | 🟠 HIGH | The accessibility reader reacts to notification-shade changes but then reads every open window. Text in any app that names a payment app and reads like a payment can fire an alert | `PaymentAccessibilityService.kt` `handleShadeEvent` | YES | ✅ Fixed |
 | AN3 | 🟡 MEDIUM | Likely double counting with accessibility on: the listener and the reader each send the same payment under a different id, and the reader re-sends a row still in the shade after 2 seconds. The server only de-duplicates by id | both services | NO | ✅ Fixed |
-| AN4 | 🟡 MEDIUM | The phone trusts any server: discovery lists anything that answers `/health` with success, a UDP reply can name any address, and a `network_changed` message makes the phone switch to and save any address | `HealthCheck.kt`, `ServerDiscoveryManager.kt`, `WebSocketManager.kt` | NO | 🟡 Partly fixed |
+| AN4 | 🟡 MEDIUM | The phone trusts any server: discovery lists anything that answers `/health` with success, a UDP reply can name any address, and a `network_changed` message makes the phone switch to and save any address | `HealthCheck.kt`, `ServerDiscoveryManager.kt`, `WebSocketManager.kt` | NO | ✅ Fixed |
 | AN5 | 🟡 MEDIUM | The Gradle release build type is signed with the debug key | `app/build.gradle` | NO | ⚪ Accepted |
 | AN6 | 🟢 LOW | Each payment is sent with far more than the server uses (all text lines, ticker text, action labels, notification keys), unencrypted on the LAN and passed on to overlays | `NotificationService.kt` | NO | ✅ Fixed |
 | AN7 | 🟢 LOW | Filtered, non-payment notifications are written to the system log with their title and text | both services | NO | ✅ Fixed |
 | AN8 | 🟢 LOW | The update link from GitHub is opened without checking where it points | `UpdateChecker.kt` | NO | ✅ Fixed |
 | AN9 | 🟢 LOW | The alert history keeps the full raw payload of the last 200 notifications | `AlertLog.kt` | NO | ✅ Fixed (by AN6) |
 
-**Critical Issues Found:** 0 &nbsp; **High:** 2 (fixed) &nbsp; **Medium:** 3 (1 fixed, 1 partly fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
+**Critical Issues Found:** 0 &nbsp; **High:** 2 (fixed) &nbsp; **Medium:** 3 (2 fixed, 1 accepted) &nbsp; **Low:** 4 (fixed)
 
 #### How each was established
 All from reading the code. Nothing was run on a device. AN3 in particular is a reading of two code paths, not an observed double count.
@@ -321,7 +315,7 @@ New file `ForwardingSafety.kt` holds the rules, free of Android classes so they 
 | AN1 | A notification is forwarded only when it parses as a payment, for every app. WhatsApp stays available as a test app: a message worded like a payment sends an alert, always marked simulated so it can never be recorded as income. |
 | AN2 | Each window's package is checked and only the system notification shade is read. |
 | AN3 | Before sending, each path claims the payment (app, payer, amount). The second path within 15 seconds is dropped, and the shade reader does not send a payment that either path already sent in the last 5 minutes. Two notifications from the listener are always two payments. |
-| AN4 | `/health` must answer as StreamPe (a reply with no app name is still accepted, for older servers). A UDP discovery reply and a `network_changed` message may only name a private LAN address, and the phone checks `/health` there before switching. **Still open:** nothing proves a server is the user's own; a device on the LAN can still pose as one. That needs pairing (see Networking). |
+| AN4 | The phone sends payments only after the PC has proved it holds the pairing key. A new PC can be paired only when the user taps Connect for it; a PC met through discovery, a reconnect or a `network_changed` message must be one the phone is already paired with. The earlier checks stay: `/health` must answer as StreamPe, and a discovery reply or `network_changed` may only name a private LAN address. |
 | AN5 | Accepted, not changed. Releases are signed in Android Studio with the maintainer's own keystore; the Gradle setting only affects command-line release builds. |
 | AN6 | The payload is limited to id, source, simulated flag, package, app name, payer, amount, message, time, title, big title, text, big text and sub text. |
 | AN7 | Log lines carry the app's package name only. |
@@ -340,10 +334,10 @@ Verification: new `ForwardingSafetyTest.kt` (13 tests); the whole Android unit s
 | Priority | Count |
 |----------|-------|
 | 🔴 Critical | 2 fixed (deps); 1 fixed, 1 accepted (networking) |
-| 🟠 High | 3 fixed (deps); 1 fixed, 1 partly fixed, 1 accepted (networking); 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
-| 🟡 Medium | 2 fixed, 1 accepted (deps); 2 fixed, 1 accepted (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 1 fixed, 1 partly fixed, 1 accepted (android) |
-| 🟢 Low | 4 fixed (networking); 4 fixed (UI); 4 fixed (database); 8 fixed, 1 partly fixed (app/core); 4 fixed (android) |
-| **TOTAL** | **65** (3 still open or partly fixed: see "Still open" at the top) |
+| 🟠 High | 3 fixed (deps); 2 fixed, 1 accepted (networking); 3 fixed (UI); 4 fixed (database); 2 fixed (android) |
+| 🟡 Medium | 2 fixed, 1 accepted (deps); 2 fixed, 1 accepted (networking); 3 fixed (UI); 5 fixed (database); 3 fixed (app/core); 2 fixed, 1 accepted (android) |
+| 🟢 Low | 4 fixed (networking); 4 fixed (UI); 4 fixed (database); 9 fixed (app/core); 4 fixed (android) |
+| **TOTAL** | **65** (none open; 5 accepted on purpose) |
 
 ---
 

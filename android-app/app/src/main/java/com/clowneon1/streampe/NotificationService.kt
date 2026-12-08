@@ -18,6 +18,7 @@ class NotificationService : NotificationListenerService() {
         super.onListenerConnected()
         allowedPackages = AppPrefs(applicationContext).selectedPackages
         AlertLog.init(applicationContext)
+        WebSocketManager.init(applicationContext)
         Log.d(TAG, "Listener connected — allowedPackages loaded: ${allowedPackages?.size} entries")
     }
 

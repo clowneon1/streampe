@@ -38,6 +38,7 @@ class NotificationForwarderService : Service() {
         acquireWakeLock()
         keepAliveHandler.postDelayed(keepAliveRunnable, keepAliveInterval)
 
+        WebSocketManager.init(this)
         WebSocketManager.onServerUrlChanged = { newUrl ->
             try {
                 AppPrefs(this).serverUrl = newUrl

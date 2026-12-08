@@ -193,6 +193,7 @@ class HomeActivity : AppCompatActivity() {
             .replace("https://", "wss://")
             .trimEnd('/') + "/android"
 
+        WebSocketManager.init(this)
         WebSocketManager.connectIfNeeded(wsUrl)
 
         val serviceIntent = Intent(this, NotificationForwarderService::class.java)

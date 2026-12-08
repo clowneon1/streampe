@@ -264,6 +264,10 @@ class ConnectFragment : Fragment() {
                         tvConnectError.text = ""
                         btnConnect.isEnabled = true
                         (activity as? HomeActivity)?.onConnectedToServer()
+                    } else if (Pairing.isStatus(message)) {
+                        tvConnectError.text = message
+                        tvConnectError.setTextColor(Color.parseColor(if (message == Pairing.MSG_WAITING || message == Pairing.MSG_CHECKING) "#f59e0b" else "#ef4444"))
+                        btnConnect.isEnabled = true
                     } else if (message.contains("failure", ignoreCase = true) || message.contains("Offline", ignoreCase = true) || message.contains("Closed", ignoreCase = true)) {
                         tvConnectError.text = "Could not connect: $message"
                         tvConnectError.setTextColor(Color.parseColor("#ef4444"))
@@ -275,6 +279,7 @@ class ConnectFragment : Fragment() {
 
         activeConnectListener = listener
         WebSocketManager.addListener(listener)
+        WebSocketManager.init(requireContext())
         WebSocketManager.connect(wsUrl)
     }
 }

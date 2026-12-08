@@ -235,6 +235,64 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
     }
 
+    .section-card[hidden],
+    .phone-note[hidden] {
+      display: none;
+    }
+
+    .pairing-request-card {
+      border-color: #b98a2f;
+    }
+
+    .phone-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .phone-list:empty {
+      display: none;
+    }
+
+    .phone-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-btn);
+    }
+
+    .phone-row-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .phone-row-name {
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .phone-row-detail,
+    .phone-note {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .phone-row button {
+      height: 26px;
+      padding: 0 10px;
+      font-size: 11px;
+    }
+
     .card-title {
       font-size: 10.5px;
       font-weight: 700;
@@ -464,6 +522,19 @@
       </div>
     </div>
 
+    <!-- New phone asking to connect (shown only when one is waiting) -->
+    <div class="section-card pairing-request-card" id="pairing-requests-card" hidden>
+      <span class="card-title">New phone wants to connect</span>
+      <div class="phone-list" id="pairing-requests-list"></div>
+      <span class="phone-note">Allow it only if this is your phone. Payments from a phone you have not allowed are ignored.</span>
+    </div>
+
+    <!-- Old phone app notice (shown only after one tried to connect) -->
+    <div class="section-card pairing-request-card" id="outdated-phone-card" hidden>
+      <span class="card-title">Phone app needs an update</span>
+      <span class="phone-note">A phone with an older StreamPe app tried to connect. Update the phone app to this version, then connect again.</span>
+    </div>
+
     <!-- Main action -->
     <button type="button" id="btn-open-control-panel" class="btn-primary">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -515,6 +586,13 @@
         </div>
         <input type="checkbox" id="chk-start-minimized" class="custom-checkbox" />
       </label>
+    </div>
+
+    <!-- Paired Phones Card -->
+    <div class="section-card" id="paired-phones-card">
+      <span class="card-title">Paired Phones</span>
+      <div class="phone-list" id="paired-phones-list"></div>
+      <span class="phone-note" id="paired-phones-empty">No phone is paired yet. The first phone that connects is paired automatically.</span>
     </div>
 
     <!-- Dashboard Password Card -->
