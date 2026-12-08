@@ -35,6 +35,7 @@ const tests = [
   { name: 'Ochre Accent Across Web UI Chrome Tests', file: 'tests/test-accent-unslop.js' },
   { name: 'Alert Styling Tab Unslop (Config Page) Tests', file: 'tests/test-alert-styling-unslop.js' },
   { name: 'Stream Goal Tab Unslop (Config Page) Tests', file: 'tests/test-goal-tab-unslop.js' },
+  { name: 'Leaderboards Tab Unslop (Config Page) Tests', file: 'tests/test-leaderboards-tab-unslop.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
   { name: 'Single Accent Theme (theme.css) Tests', file: 'tests/test-theme-unslop.js' },
