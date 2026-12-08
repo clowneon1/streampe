@@ -63,16 +63,16 @@
     style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99999; background: #131315; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.4s ease, visibility 0.4s ease;">
     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;">
       <div
-        style="width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, rgba(145, 70, 255, 0.15), rgba(0, 244, 254, 0.15)); border: 1px solid rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);">
+        style="width: 56px; height: 56px; border-radius: 14px; background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);">
         <img src="/icon.png" alt="StreamPe Logo"
           style="width: 38px; height: 38px; object-fit: contain; border-radius: 8px;" />
       </div>
       <div style="font-size: 18px; font-weight: 700; color: #ffffff; letter-spacing: -0.02em;">StreamPe Dashboard</div>
       <div style="display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 12px;">
         <div class="rotation-spinner spinner-sm"
-          style="width: 14px; height: 14px; border: 2px solid rgba(145, 70, 255, 0.2); border-top-color: #9146ff; border-radius: 50%; animation: spin 0.8s linear infinite;">
+          style="width: 14px; height: 14px; border: 2px solid rgba(224, 168, 67, 0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;">
         </div>
-        <span>Initializing configuration &amp; analytics...</span>
+        <span>Loading settings</span>
       </div>
     </div>
   </div>
@@ -118,14 +118,14 @@
           <span class="icon"><i data-lucide="sparkles" style="color: var(--accent);"></i></span>
           <span>Updates</span>
           <span id="nav-update-pill"
-            style="display: none; margin-left: auto; background: var(--accent); color: #050811; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.5px;">NEW</span>
+            style="display: none; margin-left: auto; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px;">NEW</span>
         </button>
       </nav>
 
       <!-- Profile Switcher Card -->
       <div class="profile-switcher-card">
         <label for="select-profile" class="profile-label"><i data-lucide="user"
-            style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> Active Profile</label>
+            style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> Active profile</label>
         <select id="select-profile" class="form-control select-profile-dropdown"></select>
         <div class="profile-actions-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 6px;">
           <button class="btn btn-secondary profile-icon-btn" type="button" id="btn-profile-new" title="New Profile"><i
