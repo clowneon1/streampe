@@ -1822,9 +1822,8 @@
         <!-- Tab 8: Event Dispatcher & Testing Panel -->
         <div class="tab-content" id="tab-test-panel">
           <div class="panel-header">
-            <h2 class="panel-title"><i data-lucide="send"></i> Custom Event Dispatcher &amp; Tester</h2>
-            <p class="panel-desc">Dispatch realistic mobile payment notifications to OBS overlays. Select a payment
-              provider, enter sender &amp; amount, and test regex parsing &amp; visual alerts.</p>
+            <h2 class="panel-title"><i data-lucide="send"></i> Custom event tester</h2>
+            <p class="panel-desc">Send test payment notifications to OBS overlays. Pick a provider, then enter a sender and an amount to check parsing and the alert.</p>
           </div>
 
           <!-- Presets toolbar -->
@@ -1832,7 +1831,7 @@
             style="background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
             <label style="font-weight: 600; font-size: 13px;"><i data-lucide="zap"
                 style="width: 14px; height: 14px; color: var(--accent); vertical-align: middle; margin-right: 4px;"></i>
-              Quick Presets:</label>
+              Quick presets</label>
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
               <button type="button" class="btn btn-outline btn-sim-preset" data-preset="phonepe"
                 style="font-size: 12px;"><i data-lucide="smartphone"></i> PhonePe (&#8377;500)</button>
@@ -1843,25 +1842,25 @@
               <button type="button" class="btn btn-outline btn-sim-preset" data-preset="cash"
                 style="font-size: 12px;"><i data-lucide="banknote"></i> Cash (&#8377;250)</button>
               <button type="button" class="btn btn-outline btn-sim-preset" data-preset="highval"
-                style="font-size: 12px;"><i data-lucide="crown"></i> High Value (&#8377;5,000)</button>
+                style="font-size: 12px;"><i data-lucide="crown"></i> High value (&#8377;5,000)</button>
               <button type="button" class="btn btn-secondary" id="btn-sim-random"
-                style="font-size: 12px; margin-left: auto;"><i data-lucide="dices"></i> Random Event</button>
+                style="font-size: 12px; margin-left: auto;"><i data-lucide="dices"></i> Random event</button>
             </div>
           </div>
 
           <!-- Simulator Form -->
           <div class="form-row">
             <div class="form-group">
-              <label for="sim-app-provider">Payment App Provider</label>
+              <label for="sim-app-provider">Payment app</label>
               <select id="sim-app-provider" class="form-control">
-                <option value="phonepe">📱 PhonePe (com.phonepe.app)</option>
-                <option value="gpay">💳 Google Pay (com.google.android.apps.nbu.paisa.user)</option>
-                <option value="amazon">🛒 Amazon Pay (in.amazon.mShop.android.shopping)</option>
-                <option value="cash">💵 Cash / Manual Entry (Cash)</option>
+                <option value="phonepe">PhonePe (com.phonepe.app)</option>
+                <option value="gpay">Google Pay (com.google.android.apps.nbu.paisa.user)</option>
+                <option value="amazon">Amazon Pay (in.amazon.mShop.android.shopping)</option>
+                <option value="cash">Cash or manual entry</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="sim-sender">Sender Name</label>
+              <label for="sim-sender">Sender name</label>
               <input type="text" id="sim-sender" class="form-control" placeholder="e.g. Rahul Kumar"
                 value="Rahul Kumar" />
             </div>
@@ -1873,25 +1872,24 @@
               <input type="text" id="sim-amount" class="form-control" placeholder="e.g. 500" value="500" />
             </div>
             <div class="form-group">
-              <label for="sim-message">Optional Message / Note</label>
-              <input type="text" id="sim-message" class="form-control" placeholder="e.g. Great stream!"
-                value="Awesome stream!" />
+              <label for="sim-message">Note (optional)</label>
+              <input type="text" id="sim-message" class="form-control" placeholder="e.g. Great stream"
+                value="Awesome stream" />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label for="sim-template-override">Template Selection Override</label>
+              <label for="sim-template-override">Template override</label>
               <select id="sim-template-override" class="form-control">
-                <option value="">Auto-Match by Amount (Default)</option>
+                <option value="">Match by amount (default)</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="sim-alert-id">Custom Event / Alert ID</label>
+              <label for="sim-alert-id">Alert ID</label>
               <div class="input-with-button">
                 <input type="text" id="sim-alert-id" class="form-control" placeholder="Auto-generated if empty" />
-                <button type="button" class="btn btn-outline" id="btn-sim-gen-id" style="font-size: 11px;">Generate
-                  ID</button>
+                <button type="button" class="btn btn-outline" id="btn-sim-gen-id" style="font-size: 11px;">Generate id</button>
               </div>
             </div>
           </div>
@@ -1899,20 +1897,18 @@
           <!-- Dispatch & Test Buttons -->
           <div class="form-group" style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;">
             <button type="button" class="btn btn-primary" id="btn-sim-dispatch"
-              style="padding: 10px 20px; font-size: 14px;"><i data-lucide="send"></i> Dispatch Custom Event</button>
-            <button type="button" class="btn btn-secondary" id="btn-sim-inspect"><i data-lucide="search"></i> Inspect
-              Match &amp; Parser</button>
-            <button type="button" class="btn btn-outline" id="btn-sim-clear-console"><i data-lucide="eraser"></i> Clear
-              Console Log</button>
+              style="padding: 10px 20px; font-size: 14px;"><i data-lucide="send"></i> Send test event</button>
+            <button type="button" class="btn btn-secondary" id="btn-sim-inspect"><i data-lucide="search"></i> Inspect match and parser</button>
+            <button type="button" class="btn btn-outline" id="btn-sim-clear-console"><i data-lucide="eraser"></i> Clear log</button>
           </div>
 
           <!-- Simulated Event Console -->
           <div class="form-group" style="margin-top: 16px;">
             <div class="label-with-switch">
-              <label>Event Inspector &amp; Dispatch Console Log</label>
+              <label>Event log</label>
             </div>
             <pre id="sim-console" class="box-expandable"
-              style="background: var(--bg-dark, #06080d); color: #00e5ff; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; padding: 14px; border-radius: 8px; border: 1px solid var(--border); overflow-y: auto; white-space: pre-wrap; margin-top: 4px;">Press "Inspect Match &amp; Parser" or "Dispatch Custom Event" to simulate an event.</pre>
+              style="background: var(--bg-dark, #06080d); color: var(--text-main); font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; padding: 14px; border-radius: 8px; border: 1px solid var(--border); overflow-y: auto; white-space: pre-wrap; margin-top: 4px;">Press "Inspect match and parser" or "Send test event" to simulate an event.</pre>
           </div>
         </div>
 

@@ -29,6 +29,7 @@ const tests = [
   { name: 'Config Shell Unslop (Ochre Accent, Flat Buttons) Tests', file: 'tests/test-config-shell-unslop.js' },
   { name: 'Config Shared Components Unslop (Sections, Labels, Chips) Tests', file: 'tests/test-config-components-unslop.js' },
   { name: 'Alert Templates Tab Unslop (Config Page) Tests', file: 'tests/test-alert-templates-unslop.js' },
+  { name: 'Test Alerts Tab Unslop (Config Page) Tests', file: 'tests/test-test-alerts-unslop.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },

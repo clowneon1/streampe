@@ -2948,7 +2948,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const simSelect = el('sim-template-override');
     if (!simSelect) return;
     const current = simSelect.value;
-    simSelect.innerHTML = '<option value="">Auto-Match by Amount (Default)</option>' +
+    simSelect.innerHTML = '<option value="">Match by amount (default)</option>' +
       config.alertTemplates.map(t =>
         `<option value="${TemplateEngine.escapeHtml(t.id)}"${t.id === current ? ' selected' : ''}>${TemplateEngine.escapeHtml(t.name)} (ID: ${t.id})</option>`
       ).join('');
