@@ -31,6 +31,7 @@ ok(!/#f1f5f9/i.test(tab), 'Headings use the main text token, not a hard-coded co
 ok(!/var\(--text\)/.test(tab), 'No reference to an undefined --text colour token');
 ok(!/font-weight:\s*700/.test(tab), 'No heading uses weight 700');
 ok(!/rgba\(0,\s*229,\s*255/.test(tab), 'No cyan tints; the surfaces are neutral');
+ok(/id="tab-update-release-title">What's new in this release</.test(tab), 'Release notes heading is sentence case');
 const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'config.css'), 'utf8');
 ok(/\.btn \{[^}]*text-decoration:\s*none/.test(css), 'Button links drop the underline');
 
