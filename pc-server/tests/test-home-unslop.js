@@ -51,7 +51,7 @@ ok(!/rgba\(145, 70, 255/.test(style.replace(/--accent-glow:[^;]+;/, '')), 'No ha
 const accentUses = (style.match(/var\(--accent\)/g) || []).length;
 ok(accentUses === 5, `Accent is used only on the primary action, the checkbox and two focus rings (${accentUses} uses)`);
 
-ok(contrast('#ffffff', '#9146ff') >= 4.5, `White text on the primary button reaches 4.5:1 (${contrast('#ffffff', '#9146ff').toFixed(2)}:1)`);
+ok(contrast('#18181b', '#e0a843') >= 4.5, `Dark text on the ochre primary button reaches 4.5:1 (${contrast('#18181b', '#e0a843').toFixed(2)}:1)`);
 
 console.log('\n--- Copy ---');
 ok(body.includes('Mobile &amp; OBS connection URL'), 'Card title is sentence case: "Mobile & OBS connection URL"');
