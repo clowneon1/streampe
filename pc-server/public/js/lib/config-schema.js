@@ -328,7 +328,7 @@
       isDefault: true,
       isBuiltin: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#e0a843',
+      accentColor: '#9146ff',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     },
     'recent-donations': {
@@ -341,7 +341,7 @@
       isDefault: true,
       isBuiltin: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#e0a843',
+      accentColor: '#9146ff',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     },
     'vip-donors': {
@@ -363,8 +363,8 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'phonepe', minAmount: 0, timeRange: 'all' },
-      accentColor: '#e0a843',
-      borderColor: 'rgba(224, 168, 67, 0.3)'
+      accentColor: '#9146ff',
+      borderColor: 'rgba(145, 70, 255, 0.3)'
     },
     'gpay-supporters': {
       presetKey: 'gpay-supporters',
@@ -374,7 +374,7 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'gpay', minAmount: 0, timeRange: 'all' },
-      accentColor: '#f2c56e',
+      accentColor: '#d5baff',
       borderColor: 'rgba(213, 186, 255, 0.3)'
     },
     'amazon-pay-supporters': {
@@ -396,7 +396,7 @@
       maxEntries: 5,
       showAmounts: true,
       filter: { provider: 'all', minAmount: 0, timeRange: 'all' },
-      accentColor: '#e0a843',
+      accentColor: '#9146ff',
       borderColor: 'rgba(255, 255, 255, 0.12)'
     }
   };
@@ -423,7 +423,7 @@
     },
     style: {
       backgroundColor: '#131315', backgroundOpacity: 88,
-      accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)', padding: 16,
+      accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)', padding: 16,
       rowBgColor: '#18181b'
     },
     animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -444,7 +444,7 @@
       style: {
         // Transparent, no side accent: text sits directly on the stream.
         backgroundColor: '#131315', backgroundOpacity: 0,
-        accentColor: '#e0a843', borderRadius: 8, borderWidth: 0, padding: 20
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },
@@ -466,9 +466,9 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
-        barHeight: 34, barColor: '#18181b', fillColor: '#e0a843',
-        barRoundness: 6, barOpacity: 100, useGradient: true, fillColor2: '#f2c56e',
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
+        barHeight: 34, barColor: '#18181b', fillColor: '#9146ff',
+        barRoundness: 6, barOpacity: 100, useGradient: true, fillColor2: '#d5baff',
         effect: 'none'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -490,7 +490,7 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
         rowBgColor: '#18181b'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -512,7 +512,7 @@
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 88,
-        accentColor: '#e0a843', borderRadius: 8, borderWidth: 1, padding: 16,
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 1, padding: 16,
         rowBgColor: '#18181b'
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
@@ -536,12 +536,12 @@
         titleTemplate: '', subtitleTemplate: '',
         fontFamily: 'Inter', fontSize: 18, fontSizeUnit: 'px', fontWeight: 700, fontStyle: 'normal',
         color: '#ffffff', textAlign: 'left', textTransform: 'none', letterSpacing: 0, letterSpacingUnit: 'px', lineHeight: 1.3,
-        labelFontSize: 11, labelFontSizeUnit: 'px', labelFontWeight: 800, labelColor: '#f2c56e', labelTransform: 'uppercase'
+        labelFontSize: 11, labelFontSizeUnit: 'px', labelFontWeight: 800, labelColor: '#d5baff', labelTransform: 'uppercase'
       },
       style: {
         backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#e0a843', borderColor: '#ffffff22', borderRadius: 8, borderWidth: 1, padding: 14,
-        mediaSize: 30, mediaBgColor: 'rgba(224, 168, 67, 0.15)', mediaRadius: 6
+        accentColor: '#9146ff', borderColor: '#ffffff22', borderRadius: 8, borderWidth: 1, padding: 14,
+        mediaSize: 30, mediaBgColor: 'rgba(145, 70, 255, 0.15)', mediaRadius: 6
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 350 },

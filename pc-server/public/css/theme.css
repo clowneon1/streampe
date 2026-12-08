@@ -8,15 +8,15 @@
    rgba(var(--accent-rgb), 0.15).
 
    --on-accent is the text colour for anything filled with the accent. It must
-   reach 4.5:1 against the accent, so it is dark on the ochre accent. */
+   reach 4.5:1 against the accent, so it is white on the purple accent (4.6:1). */
 :root {
-  --accent: #e0a843;
-  --accent-rgb: 224, 168, 67;
-  --accent-hover: #c98f2e;
-  --accent-light: #f2c56e;
+  --accent: #9146ff;
+  --accent-rgb: 145, 70, 255;
+  --accent-hover: #7a26e7;
+  --accent-light: #d5baff;
   --accent-glow: rgba(var(--accent-rgb), 0.3);
   --border-accent: rgba(var(--accent-rgb), 0.4);
-  --on-accent: #18181b;
+  --on-accent: #ffffff;
 }
 
 /* Title icons in the overlays and the UI draw in the accent colour. */

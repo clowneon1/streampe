@@ -77,11 +77,11 @@ ok(!/transform:\s*translateY/.test(tabCss), 'No hover lift on the tab cards');
 console.log('\n--- Accent (one source: css/theme.css) ---');
 const theme = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'theme.css'), 'utf8');
 const scoped = between(css, '#tab-earnings {', '}');
-ok(/--accent:\s*#e0a843/i.test(theme), 'theme.css defines the ochre accent #e0a843');
+ok(/--accent:\s*#9146ff/i.test(theme), 'theme.css defines the accent #9146ff');
 ok(!/--accent:/.test(scoped), 'Earnings tab does not redefine the accent, so it follows theme.css');
 ok(!/--accent:\s*#/i.test(css), 'config.css does not hard-code an accent colour');
-ok(contrast('#e0a843', '#18181b') >= 4.5, `Ochre button text on the button reaches 4.5:1 (${contrast('#e0a843', '#18181b').toFixed(2)}:1)`);
-ok(contrast('#e0a843', '#18181b') >= 4.5, `Ochre accent on the panel surface reaches 4.5:1`);
+ok(contrast('#ffffff', '#9146ff') >= 4.5, `White text on the accent button reaches 4.5:1 (${contrast('#ffffff', '#9146ff').toFixed(2)}:1)`);
+ok(contrast('#d5baff', '#18181b') >= 4.5, `Accent-light text on the panel surface reaches 4.5:1 (${contrast('#d5baff', '#18181b').toFixed(2)}:1)`);
 
 console.log('\n--- Scripts ---');
 ok(!/📅|🗓|📊/u.test(js), 'No emoji left in config.js analytics options');

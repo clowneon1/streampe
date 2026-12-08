@@ -323,16 +323,17 @@
   }
 
   /**
-   * Profiles saved with the old purple accent move to the project accent (theme.css).
+   * Profiles saved with a hard-coded accent follow the project accent (theme.css).
    * Colour fields keep hex values, because colour pickers need hex. Stored CSS and HTML
    * use the theme tokens, so overlays follow the theme after this migration.
+   * Purple profiles and profiles saved during the short yellow-accent period both
+   * resolve to the current accent.
    */
   const PURPLE_TO_ACCENT_HEX = [
-    [/#9146ff/gi, '#e0a843'],
-    [/#7a26e7/gi, '#c98f2e'],
-    [/#d5baff/gi, '#f2c56e'],
-    [/#c499ff/gi, '#f2c56e'],
-    [/rgba\(145,\s*70,\s*255,/gi, 'rgba(224, 168, 67,']
+    [/#e0a843/gi, '#9146ff'],
+    [/#c98f2e/gi, '#7a26e7'],
+    [/#f2c56e/gi, '#d5baff'],
+    [/rgba\(224,\s*168,\s*67,/gi, 'rgba(145, 70, 255,']
   ];
   const PURPLE_TO_ACCENT_TOKEN = [
     [/#9146ff/gi, 'var(--accent)'],

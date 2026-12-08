@@ -23,7 +23,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const HEX_ACCENT = /#e0a843|#c98f2e|#f2c56e/i;
+const HEX_ACCENT = /#9146ff|#7a26e7|#d5baff/i;
 const PURPLE = /#9146ff|#7a26e7|#7026e7|#d5baff|#9e5aff|#8937f5|#c499ff|145,\s*70,\s*255/i;
 // Stored profile defaults and migrations are data, checked by their own tests.
 const DATA_FILES = new Set(['js/lib/config-schema.js', 'js/lib/config-migration.js']);
@@ -33,9 +33,9 @@ console.log('\n--- One accent source ---');
 const theme = fs.readFileSync(THEME, 'utf8');
 const hex = (theme.match(/--accent:\s*(#[0-9a-f]{6})/i) || [])[1];
 const rgb = (theme.match(/--accent-rgb:\s*(\d+),\s*(\d+),\s*(\d+)/) || []).slice(1).map(Number);
-ok(hex === '#e0a843', 'theme.css defines the accent once as #e0a843');
+ok(hex === '#9146ff', 'theme.css defines the accent once as #9146ff');
 ok(rgb.length === 3 && rgb.every((v, i) => v === parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)), 'The --accent-rgb triplet matches the hex accent');
-ok(/--on-accent:\s*#18181b/i.test(theme), 'Text on accent is defined in the theme');
+ok(/--on-accent:\s*#ffffff/i.test(theme), 'Text on accent is white in the theme');
 
 const files = walk(PUBLIC).map(p => ({ p, rel: rel(p), text: fs.readFileSync(p, 'utf8') }));
 

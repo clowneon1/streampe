@@ -34,7 +34,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 0,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 0,
         "padding": 20
@@ -109,7 +109,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 0,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 0,
         "padding": 0
@@ -181,7 +181,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 0,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 0,
         "padding": 20
@@ -235,17 +235,17 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 88,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 1,
         "padding": 16,
         "barHeight": 34,
         "barColor": "#18181b",
-        "fillColor": "#e0a843",
+        "fillColor": "#9146ff",
         "barRoundness": 6,
         "barOpacity": 100,
         "useGradient": true,
-        "fillColor2": "#f2c56e",
+        "fillColor2": "#d5baff",
         "effect": "none"
       },
       "animation": {
@@ -295,7 +295,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 88,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 1,
         "padding": 16,
@@ -348,7 +348,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 88,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 1,
         "padding": 16,
@@ -419,19 +419,19 @@
         "labelFontSize": 11,
         "labelFontSizeUnit": "px",
         "labelFontWeight": 800,
-        "labelColor": "#f2c56e",
+        "labelColor": "#d5baff",
         "labelTransform": "uppercase"
       },
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 85,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderColor": "#ffffff22",
         "borderRadius": 8,
         "borderWidth": 1,
         "padding": 14,
         "mediaSize": 30,
-        "mediaBgColor": "rgba(224, 168, 67, 0.15)",
+        "mediaBgColor": "rgba(145, 70, 255, 0.15)",
         "mediaRadius": 6
       },
       "animation": {
@@ -492,7 +492,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 88,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 1,
         "borderColor": "rgba(255, 255, 255, 0.12)",
@@ -555,7 +555,7 @@
       "style": {
         "backgroundColor": "#131315",
         "backgroundOpacity": 88,
-        "accentColor": "#e0a843",
+        "accentColor": "#9146ff",
         "borderRadius": 8,
         "borderWidth": 1,
         "borderColor": "rgba(255, 255, 255, 0.12)",

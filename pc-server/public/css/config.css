@@ -1656,7 +1656,7 @@ input[type="color"]::-webkit-color-swatch {
 #tab-earnings .btn-record-payment {
   background: var(--accent) !important;
   border: 1px solid var(--accent) !important;
-  color: #18181b !important;
+  color: #ffffff !important;
   font-weight: 500 !important;
   box-shadow: none !important;
   transform: none !important;
@@ -1666,7 +1666,7 @@ input[type="color"]::-webkit-color-swatch {
 #tab-earnings .btn-record-payment:hover {
   background: var(--accent-light) !important;
   border-color: var(--accent-light) !important;
-  color: #18181b !important;
+  color: #ffffff !important;
   box-shadow: none !important;
   transform: none !important;
 }

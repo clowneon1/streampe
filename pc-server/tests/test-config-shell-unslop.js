@@ -28,14 +28,14 @@ console.log('\n--- Tokens (config.css) ---');
 // The accent is defined once, in css/theme.css; config.css only sets page-level tokens.
 const theme = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'theme.css'), 'utf8');
 const root = theme.slice(theme.indexOf(':root {'), theme.indexOf('}', theme.indexOf(':root {')));
-ok(/--accent:\s*#e0a843/i.test(root), 'Accent is the ochre used by the Earnings overview');
+ok(/--accent:\s*#9146ff/i.test(root), 'Accent is the purple defined in the theme');
 const configRoot = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
 ok(/--accent-glow:\s*transparent/.test(configRoot), 'Accent glow is removed on the config page (no glows in the chrome)');
-ok(/--on-accent:\s*#18181b/i.test(root), 'Text on accent fills is the dark ramp colour');
+ok(/--on-accent:\s*#ffffff/i.test(root), 'Text on accent fills is white');
 
 console.log('\n--- Buttons ---');
 const primary = rule('.btn-primary');
-ok(/color:\s*var\(--on-accent\)/.test(primary) && !/color:\s*#ffffff/.test(primary), 'Primary button uses dark text on the ochre accent');
+ok(/color:\s*var\(--on-accent\)/.test(primary), 'Primary button uses the on-accent text token');
 ok(!/box-shadow/.test(rule('.btn-primary:hover')), 'Primary button hover has no glow');
 const record = rule('.btn-record-payment');
 ok(!/gradient/.test(record), 'Record payment button is flat, not a gradient');

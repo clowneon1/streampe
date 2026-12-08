@@ -766,8 +766,8 @@
         <div class="tab-content" id="tab-goal">
           <div class="panel-header-with-switch">
             <div>
-              <h2 class="panel-title">Payment Goal Widget</h2>
-              <p class="panel-desc">Customize donation/payment goal bar for OBS overlay</p>
+              <h2 class="panel-title">Payment goal widget</h2>
+              <p class="panel-desc">Customize the payment goal bar for your OBS overlay.</p>
             </div>
             <div style="display: flex; gap: 8px; align-items: center;">
               <button class="btn btn-secondary btn-copy-icon" type="button" id="btn-copy-goal-url"
@@ -775,7 +775,7 @@
               <label class="switch-container">
                 <input type="checkbox" id="chk-enable-goal" checked />
                 <span class="switch-slider"></span>
-                <span class="switch-label">Enable Goal Widget</span>
+                <span class="switch-label">Enable goal widget</span>
               </label>
             </div>
           </div>
@@ -783,14 +783,13 @@
           <!-- Collapsible Section: Goal Setup -->
           <details class="collapsible-advanced" open>
             <summary class="collapsible-summary">
-              <span><i data-lucide="target"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Goal Setup &amp;
-                Target Amounts</span>
+              <span><i data-lucide="target"></i> Goal setup and
+                target amounts</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group">
-                <label for="input-goal-title">Goal Title Template</label>
+                <label for="input-goal-title">Goal title template</label>
                 <input type="text" id="input-goal-title" class="form-control" placeholder="Payment Goal" />
               </div>
 
@@ -809,17 +808,17 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-goal-target">Target Amount (&#8377;)</label>
+                  <label for="input-goal-target">Target amount (&#8377;)</label>
                   <input type="number" id="input-goal-target" class="form-control" value="5000" />
                 </div>
 
                 <div class="form-group">
-                  <label for="input-goal-current">Current Amount (&#8377;)</label>
+                  <label for="input-goal-current">Current amount (&#8377;)</label>
                   <input type="number" id="input-goal-current" class="form-control" value="0" />
                 </div>
 
                 <div class="form-group">
-                  <label for="input-goal-end-date">Target End Date</label>
+                  <label for="input-goal-end-date">Target end date</label>
                   <input type="date" id="input-goal-end-date" class="form-control" />
                 </div>
               </div>
@@ -831,8 +830,7 @@
                   <input type="checkbox" id="chk-goal-allow-overflow"
                     style="margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer;" />
                   <div>
-                    <span style="font-weight: 600; font-size: 13px; color: var(--text-main); display: block;">Allow
-                      Percentage Overflow (Exceed 100%)</span>
+                    <span style="font-weight: 500; font-size: 13px; color: var(--text-main); display: block;">Allow percentage overflow (exceed 100%)</span>
                     <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 2px;">When
                       checked, the progress bar and {{percent}} can exceed 100% (e.g. 140%) when donations surpass the
                       goal target.</span>
@@ -845,22 +843,21 @@
           <!-- Collapsible Section: Goal Colors & Bar -->
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="palette"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Goal Colors,
-                Progress Bar &amp; Track</span>
+              <span><i data-lucide="palette"></i> Goal colors,
+                progress bar and track</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-goal-fill-color">Fill Bar Color</label>
+                  <label for="input-goal-fill-color">Fill bar color</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-goal-fill-color" class="color-picker" value="#00e5ff" />
                     <input type="text" id="input-goal-fill-color-hex" class="form-control" value="#00e5ff" />
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="input-goal-bar-color">Bar Track Color</label>
+                  <label for="input-goal-bar-color">Bar track color</label>
                   <div class="color-picker-row">
                     <input type="color" id="input-goal-bar-color" class="color-picker" value="#1e2433" />
                     <input type="text" id="input-goal-bar-color-hex" class="form-control" value="#1e2433" />
@@ -869,7 +866,7 @@
               </div>
 
               <div class="form-group">
-                <label>Background Color</label>
+                <label>Background color</label>
                 <div class="color-picker-row">
                   <input type="color" id="input-goal-bg-color" class="color-picker" value="#0a0e17" />
                   <input type="text" id="input-goal-bg-color-hex" class="form-control" value="#0a0e17" />
@@ -878,7 +875,7 @@
 
               <div class="form-group">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                  <label for="input-goal-fill-color2" style="margin-bottom: 0;">Secondary Gradient Color</label>
+                  <label for="input-goal-fill-color2" style="margin-bottom: 0;">Secondary gradient color</label>
                   <label class="checkbox-row"
                     style="margin-bottom: 0; font-size: 11.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text-muted);">
                     <input type="checkbox" id="chk-goal-use-gradient" checked
@@ -894,45 +891,45 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-goal-bar-height">Bar Height (px)</label>
+                  <label for="input-goal-bar-height">Bar height (px)</label>
                   <input type="number" id="input-goal-bar-height" class="form-control" min="1" max="500" value="36" />
                 </div>
                 <div class="form-group">
-                  <label for="select-goal-effect">Bar Fill Effect</label>
+                  <label for="select-goal-effect">Bar fill effect</label>
                   <select id="select-goal-effect" class="form-control">
                     <option value="none">None</option>
-                    <option value="glow">Animated Glow</option>
-                    <option value="shimmer">Shimmer Streak</option>
+                    <option value="glow">Animated glow</option>
+                    <option value="shimmer">Shimmer streak</option>
                   </select>
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-goal-bar-roundness">Bar Roundness (px)</label>
+                  <label for="input-goal-bar-roundness">Bar roundness (px)</label>
                   <input type="number" id="input-goal-bar-roundness" class="form-control" min="0" max="200"
                     value="40" />
                 </div>
                 <div class="form-group">
-                  <label for="input-goal-bar-opacity">Bar Opacity (%)</label>
+                  <label for="input-goal-bar-opacity">Bar opacity (%)</label>
                   <input type="number" id="input-goal-bar-opacity" class="form-control" min="0" max="100" value="100" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="input-goal-border-radius">Border Roundness (px)</label>
+                  <label for="input-goal-border-radius">Border roundness (px)</label>
                   <input type="number" id="input-goal-border-radius" class="form-control" min="0" max="200"
                     value="14" />
                 </div>
                 <div class="form-group">
-                  <label for="input-goal-border-width">Border Width (px)</label>
+                  <label for="input-goal-border-width">Border width (px)</label>
                   <input type="number" id="input-goal-border-width" class="form-control" min="0" max="50" value="1" />
                 </div>
               </div>
 
               <div class="form-group">
-                <label for="input-goal-bg-opacity">Background Opacity (%)</label>
+                <label for="input-goal-bg-opacity">Background opacity (%)</label>
                 <input type="number" id="input-goal-bg-opacity" class="form-control" min="0" max="100" value="100" />
               </div>
             </div>
@@ -941,15 +938,14 @@
           <!-- Collapsible Section: Goal Typography -->
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="type"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Goal Typography
-                &amp; Text Style</span>
+              <span><i data-lucide="type"></i> Goal typography
+                and text style</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-row">
                 <div class="form-group">
-                  <label for="goal-font-family">Font Family</label>
+                  <label for="goal-font-family">Font family</label>
                   <select id="goal-font-family" class="form-control">
                     <option value="Inter" selected>Inter</option>
                     <option value="Outfit">Outfit</option>
@@ -961,7 +957,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="goal-font-size">Font Size</label>
+                  <label for="goal-font-size">Font size</label>
                   <div class="input-unit-group">
                     <input type="number" id="goal-font-size" class="form-control" step="0.1" value="18" />
                     <select id="goal-font-size-unit" class="form-control unit-select">
@@ -978,7 +974,7 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="goal-font-weight">Font Weight</label>
+                  <label for="goal-font-weight">Font weight</label>
                   <select id="goal-font-weight" class="form-control">
                     <option value="100">100</option>
                     <option value="200">200</option>
@@ -992,7 +988,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label for="goal-font-style">Font Style</label>
+                  <label for="goal-font-style">Font style</label>
                   <select id="goal-font-style" class="form-control">
                     <option value="normal">Normal</option>
                     <option value="italic">Italic</option>
@@ -1003,7 +999,7 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="goal-text-align">Text Alignment</label>
+                  <label for="goal-text-align">Text alignment</label>
                   <select id="goal-text-align" class="form-control">
                     <option value="left" selected>Left</option>
                     <option value="center">Center</option>
@@ -1015,16 +1011,16 @@
                   <label for="goal-text-transform">Capitalization</label>
                   <select id="goal-text-transform" class="form-control">
                     <option value="none">Normal Text</option>
-                    <option value="uppercase">UPPERCASE</option>
+                    <option value="uppercase">Uppercase</option>
                     <option value="lowercase">lowercase</option>
-                    <option value="capitalize">Capitalize Words</option>
+                    <option value="capitalize">Capitalize words</option>
                   </select>
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="goal-letter-spacing">Letter Spacing</label>
+                  <label for="goal-letter-spacing">Letter spacing</label>
                   <div class="input-unit-group">
                     <input type="number" id="goal-letter-spacing" class="form-control" step="0.1" value="0" />
                     <select id="goal-letter-spacing-unit" class="form-control unit-select">
@@ -1035,14 +1031,14 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="goal-line-height">Line Height</label>
+                  <label for="goal-line-height">Line height</label>
                   <input type="number" id="goal-line-height" class="form-control" min="0.1" max="10" step="0.05"
                     value="1.3" />
                 </div>
               </div>
 
               <div class="form-group">
-                <label>Text Color</label>
+                <label>Text color</label>
                 <div class="color-picker-row">
                   <input type="color" id="goal-text-color" class="color-picker" value="#ffffff" />
                   <input type="text" id="goal-text-color-hex" class="form-control" value="#ffffff" />
@@ -1054,14 +1050,13 @@
           <!-- Collapsible Section: Goal Canvas & Actions -->
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="maximize"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Goal Canvas &amp;
-                Controls</span>
+              <span><i data-lucide="maximize"></i> Goal canvas and
+                controls</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="form-group">
-                <label for="goal-canvas-preset">Canvas Preset</label>
+                <label for="goal-canvas-preset">Canvas preset</label>
                 <select id="goal-canvas-preset" class="form-control" data-canvas-preset="goal">
                   <option value="1080p">1080p — 1920 × 1080</option>
                   <option value="720p">720p — 1280 × 720</option>
@@ -1071,11 +1066,11 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label for="goal-canvas-width">Canvas Width (px)</label>
+                  <label for="goal-canvas-width">Canvas width (px)</label>
                   <input type="number" id="goal-canvas-width" class="form-control" min="100" max="7680" value="1920" />
                 </div>
                 <div class="form-group">
-                  <label for="goal-canvas-height">Canvas Height (px)</label>
+                  <label for="goal-canvas-height">Canvas height (px)</label>
                   <input type="number" id="goal-canvas-height" class="form-control" min="100" max="4320" value="1080" />
                 </div>
               </div>
@@ -1084,16 +1079,15 @@
 
           <details class="collapsible-advanced" style="margin-top: 16px;">
             <summary class="collapsible-summary">
-              <span><i data-lucide="code"
-                  style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Advanced Custom
-                Code</span>
+              <span><i data-lucide="code"></i> Advanced custom
+                code</span>
               <span><i data-lucide="chevron-down"></i></span>
             </summary>
             <div class="collapsible-content">
               <div class="warning-callout" style="margin-top: 0;">
                 <span class="warning-icon"><i data-lucide="alert-triangle"></i></span>
                 <div>
-                  <strong>Security Warning:</strong> Custom HTML and CSS are applied directly in
+                  <strong>Security warning:</strong> Custom HTML and CSS are applied directly in
                   OBS / browser sources.
                 </div>
               </div>
@@ -1102,9 +1096,8 @@
                 style="display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 8px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                   <div>
-                    <div style="font-weight: 600; font-size: 13.5px; color: #ffffff;">Enable Custom Goal Code</div>
-                    <div style="font-size: 12px; color: var(--text-dim);">Override goal bar styling with custom HTML
-                      &amp; CSS</div>
+                    <div style="font-weight: 500; font-size: 13.5px; color: var(--text-main);">Enable custom goal code</div>
+                    <div style="font-size: 12px; color: var(--text-dim);">Override the goal bar styling with custom HTML and CSS</div>
                   </div>
                   <label class="switch-container">
                     <input type="checkbox" id="chk-enable-goal-custom-code" />
@@ -1113,7 +1106,7 @@
                 </div>
 
                 <button class="btn btn-primary btn-popout-code" type="button" data-popout-widget="goal"
-                  style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; padding: 9px 16px; font-size: 13px;">
+                  style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; padding: 9px 16px; font-size: 13px;">
                   <i data-lucide="code-2"></i> Open Code Studio
                 </button>
               </div>
