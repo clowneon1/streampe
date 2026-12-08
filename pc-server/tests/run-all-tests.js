@@ -31,6 +31,7 @@ const tests = [
   { name: 'Alert Templates Tab Unslop (Config Page) Tests', file: 'tests/test-alert-templates-unslop.js' },
   { name: 'Test Alerts Tab Unslop (Config Page) Tests', file: 'tests/test-test-alerts-unslop.js' },
   { name: 'Logs Tab Unslop (Config Page) Tests', file: 'tests/test-logs-unslop.js' },
+  { name: 'Updates Tab Unslop (Config Page) Tests', file: 'tests/test-updates-unslop.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },

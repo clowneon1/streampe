@@ -2250,17 +2250,15 @@
             style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
             <div>
               <h2
-                style="margin: 0; font-size: 20px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; gap: 10px;">
-                <i data-lucide="sparkles" style="color: var(--accent); width: 22px; height: 22px;"></i> Software Updates
-              </h2>
+                style="margin: 0; font-size: 20px; font-weight: 500; color: var(--text-main); display: flex; align-items: center; gap: 10px;">
+                <i data-lucide="sparkles" style="color: var(--accent); width: 22px; height: 22px;"></i> Software updates</h2>
               <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--text-muted);">
                 Stay up to date with the latest features, improvements, and fixes for StreamPe.
               </p>
             </div>
             <button type="button" class="btn btn-outline" id="btn-tab-check-updates"
               style="font-size: 13px; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
-              <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Check for Updates
-            </button>
+              <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i> Check for updates</button>
           </div>
 
           <!-- Version Comparison & Status Hero Card -->
@@ -2270,13 +2268,12 @@
               style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
               <div style="display: flex; align-items: center; gap: 16px;">
                 <div
-                  style="width: 52px; height: 52px; border-radius: 12px; background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3); display: flex; align-items: center; justify-content: center;">
+                  style="width: 52px; height: 52px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;">
                   <i data-lucide="shield-check" id="updates-status-icon"
                     style="width: 26px; height: 26px; color: var(--accent);"></i>
                 </div>
                 <div>
-                  <div id="updates-status-headline" style="font-size: 17px; font-weight: 700; color: #f1f5f9;">Checking
-                    for updates...</div>
+                  <div id="updates-status-headline" style="font-size: 17px; font-weight: 500; color: var(--text-main);">Checking for updates</div>
                   <div id="updates-status-subtext" style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
                     Comparing current version with GitHub releases</div>
                 </div>
@@ -2286,7 +2283,7 @@
               <div
                 style="display: flex; align-items: center; gap: 12px; background: rgba(0, 0, 0, 0.3); padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border);">
                 <div style="font-size: 13px; color: var(--text-muted);">Current: <strong id="tab-update-current-ver"
-                    style="color: var(--text);">v2.1.0</strong></div>
+                    style="color: var(--text-main);">v2.1.0</strong></div>
                 <i data-lucide="arrow-right" style="width: 14px; height: 14px; color: var(--accent);"></i>
                 <div style="font-size: 13px; color: var(--accent);">Latest: <strong
                     id="tab-update-latest-ver">v2.2.0</strong></div>
@@ -2299,9 +2296,8 @@
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <a id="btn-tab-download-zip" href="https://github.com/clowneon1/streampe/releases/latest"
                   target="_blank" class="btn btn-primary"
-                  style="font-size: 13px; padding: 10px 20px; display: flex; align-items: center; gap: 8px; font-weight: 700;">
-                  <i data-lucide="download" style="width: 16px; height: 16px;"></i> Download Latest Release (.zip)
-                </a>
+                  style="font-size: 13px; padding: 10px 20px; display: flex; align-items: center; gap: 8px; font-weight: 500;">
+                  <i data-lucide="download" style="width: 16px; height: 16px;"></i> Download latest release (.zip)</a>
               </div>
               <a id="btn-tab-view-github" href="https://github.com/clowneon1/streampe/releases/latest" target="_blank"
                 class="btn btn-outline"
@@ -2313,33 +2309,32 @@
 
           <!-- Step-by-Step Update Guide -->
           <div
-            style="background: rgba(0, 229, 255, 0.03); border: 1px solid rgba(0, 229, 255, 0.15); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px;">
+            style="background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px;">
             <div
-              style="font-size: 13.5px; font-weight: 700; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-              <i data-lucide="help-circle" style="width: 16px; height: 16px;"></i> How to update your StreamPe
-              installation:
+              style="font-size: 13.5px; font-weight: 500; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+              <i data-lucide="help-circle" style="width: 16px; height: 16px;"></i> How to update StreamPe:
             </div>
             <div
               style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; font-size: 12.5px; color: var(--text-muted); line-height: 1.5;">
               <div style="display: flex; gap: 10px;">
                 <span
-                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); flex-shrink: 0;">1</span>
+                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--accent); flex-shrink: 0;">1</span>
                 <span>Click <strong>Download Latest Release (.zip)</strong> above.</span>
               </div>
               <div style="display: flex; gap: 10px;">
                 <span
-                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); flex-shrink: 0;">2</span>
+                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--accent); flex-shrink: 0;">2</span>
                 <span>Close StreamPe on your PC.</span>
               </div>
               <div style="display: flex; gap: 10px;">
                 <span
-                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); flex-shrink: 0;">3</span>
+                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--accent); flex-shrink: 0;">3</span>
                 <span>Extract &amp; replace all files in your StreamPe folder.</span>
               </div>
               <div style="display: flex; gap: 10px;">
                 <span
-                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); flex-shrink: 0;">4</span>
-                <span>Launch <strong>StreamPe.exe</strong>. All your settings &amp; history remain safe!</span>
+                  style="width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 500; color: var(--accent); flex-shrink: 0;">4</span>
+                <span>Launch <strong>StreamPe.exe</strong>. Your settings and history stay as they are.</span>
               </div>
             </div>
           </div>
@@ -2350,7 +2345,7 @@
             <div
               style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
               <div
-                style="font-size: 15px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; gap: 8px;">
+                style="font-size: 15px; font-weight: 500; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
                 <i data-lucide="file-text" style="width: 16px; height: 16px; color: var(--accent);"></i>
                 <span id="tab-update-release-title">What's New in this Release</span>
               </div>

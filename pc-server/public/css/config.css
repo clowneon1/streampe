@@ -1240,6 +1240,7 @@ input[type="color"]::-webkit-color-swatch {
 /* ── Buttons ── */
 .btn {
   padding: 8px 16px;
+  text-decoration: none;
   border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
