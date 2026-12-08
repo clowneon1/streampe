@@ -58,9 +58,28 @@ function originGuard(req, res, next) {
 
 // Only StreamPe's own pages may embed StreamPe pages in a frame. OBS browser
 // sources and the desktop window load pages directly, so they are unaffected.
+// Scripts run only from this server: no inline script, no inline handler, no
+// other host. Styles, images, sounds and fonts stay open because overlay
+// templates written by the user may point anywhere.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  // 'unsafe-eval' is needed by Handlebars, which compiles templates at run time.
+  "script-src 'self' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https:",
+  "img-src * data: blob:",
+  "media-src * data: blob:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' ws: wss:",
+  "frame-src 'self'",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'"
+].join('; ');
+
 function securityHeaders(req, res, next) {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   next();
 }
@@ -97,6 +116,7 @@ function resolveLocalPageUrl(rawUrl, port, localAddresses = []) {
 }
 
 module.exports = {
+  CONTENT_SECURITY_POLICY,
   isAllowedHostHeader,
   isSameOriginRequest,
   isRequestAllowed,
