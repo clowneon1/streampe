@@ -3019,8 +3019,8 @@ input[type="color"]::-webkit-color-swatch {
   animation: spinOnce 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-/* ── Pairing tab and request dialog ── */
-.pairing-card {
+/* ── Phones tab ── */
+.phones-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -3030,8 +3030,8 @@ input[type="color"]::-webkit-color-swatch {
   gap: 12px;
   margin-bottom: 14px;
 }
-.pairing-card[hidden] { display: none; }
-.pairing-card-title { font-size: 14px; font-weight: 500; color: var(--text-main); }
+.phones-card[hidden] { display: none; }
+.phones-card-title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .phone-note { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
 .phone-note[hidden] { display: none; }
 .phone-list { display: flex; flex-direction: column; gap: 8px; }

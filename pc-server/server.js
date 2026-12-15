@@ -15,7 +15,7 @@ const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
 const storageSafety = require('./storage-safety');
-const pairing = require('./pairing');
+const phoneAccess = require('./phone-access');
 const coreSafety = require('./core-safety');
 const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
@@ -143,8 +143,7 @@ app.use([
   '/api/system/pick-folder',
   '/api/system/paths',
   '/api/system/startup',
-  '/api/system/firewall',
-  '/api/pairing'
+  '/api/system/firewall'
 ], requestGuards.desktopOnly);
 // Settings carry embedded images and sounds, and a ledger import carries the
 // whole file, so those routes take large bodies. Everything else is small.
@@ -3124,11 +3123,13 @@ app.post('/api/auth/password', (req, res) => {
   try {
     if (!password) {
       adminAuth.removePassword();
+      recheckPhones();
       res.setHeader('Set-Cookie', adminAuth.clearCookieHeader());
       log.info('Auth', 'Dashboard password turned off');
       return res.json({ ok: true, passwordEnabled: false });
     }
     adminAuth.setPassword(password);
+    recheckPhones();
     res.setHeader('Set-Cookie', adminAuth.sessionCookieHeader());
     log.info('Auth', 'Dashboard password set');
     res.json({ ok: true, passwordEnabled: true });
@@ -3218,17 +3219,17 @@ app.post('/api/test', (req, res) => {
 });
 
 // ── WebSocket Handler ───────────────────────────────────────────────────
-// ── Phone pairing ─────────────────────────────────────────────────────
-// Only a paired phone may send payments. See pairing.js for the handshake.
-const phonePairing = pairing.createPairing({
-  file: path.join(SETTINGS_DIR, 'pairing.json'),
+// ── Phone connections ─────────────────────────────────────────────────
+// No password: any phone may send payments. Password set: a phone signs in with
+// it once and keeps a token. See phone-access.js for the messages.
+const phones = phoneAccess.createPhoneAccess({
+  file: path.join(SETTINGS_DIR, 'phones.json'),
   write: (target, text) => {
     if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
     storageSafety.writeFileAtomic(target, text);
-  },
-  serverName: os.hostname() || 'StreamPe PC'
+  }
 });
-const waitingPhones = new Set(); // connected, not yet shown to be paired
+const waitingPhones = new Set(); // connected, not yet allowed to send payments
 const MAX_WAITING_PHONES = 20;
 let outdatedPhoneSeenAt = 0;
 
@@ -3241,56 +3242,81 @@ function forgetPhoneSocket(ws) {
   androidClients.delete(ws);
 }
 
-function admitPhone(ws, phoneId) {
+function admitPhone(ws, { id, name, outdated = false }, token) {
   // One live socket per phone: a reconnect replaces the old one.
   for (const existing of androidClients) {
-    if (existing !== ws && (existing.readyState !== 1 || existing.phoneId === phoneId)) {
+    if (existing !== ws && (existing.readyState !== 1 || existing.phoneId === id)) {
       androidClients.delete(existing);
       try { existing.terminate(); } catch (_) { }
     }
   }
   waitingPhones.delete(ws);
-  ws.phoneId = phoneId;
-  ws.handshake = null;
-  ws.pendingPhoneId = null;
+  ws.phoneId = id;
+  ws.phoneName = name;
+  ws.outdatedApp = outdated;
   androidClients.add(ws);
-  sendJson(ws, { type: 'ready', protocol: pairing.PROTOCOL });
+  if (!outdated) sendJson(ws, { type: 'ready', protocol: phoneAccess.PROTOCOL, serverId: phones.serverId, ...(token ? { token } : {}) });
   log.info('WS', `Phone connected [IP: ${ws.remoteIp || 'unknown'}] (${androidClients.size} active)`);
 }
 
+function askForPassword(ws, error) {
+  sendJson(ws, { type: 'password_required', protocol: phoneAccess.PROTOCOL, serverId: phones.serverId, ...(error ? { error } : {}) });
+}
+
+// Messages from a phone that may not send payments yet.
 function handlePhoneHandshake(ws, message) {
   if (message.type === 'hello') {
-    ws.saidHello = true;
-    const result = phonePairing.hello(message, ws.remoteIp);
-    sendJson(ws, result.reply);
-    if (result.action === 'challenge') {
-      ws.handshake = { phoneId: result.phoneId, clientNonce: result.clientNonce, serverNonce: result.serverNonce };
-    } else if (result.action === 'paired') {
-      log.info('Pairing', 'First phone paired automatically');
-      admitPhone(ws, result.phoneId);
-    } else if (result.action === 'pending') {
-      ws.pendingPhoneId = result.phoneId;
-      log.info('Pairing', 'A new phone is waiting to be allowed in the StreamPe window');
+    if (!phoneAccess.isHello(message)) return ws.close(1008, 'Bad hello');
+    ws.hello = { id: String(message.phoneId), name: phoneAccess.cleanName(message.phoneName) };
+    return adminAuth.isEnabled() ? askForPassword(ws) : admitPhone(ws, ws.hello);
+  }
+
+  if (!ws.hello) {
+    // Phone apps up to 2.4.1 send payments without a hello and cannot ask for a password.
+    if (!adminAuth.isEnabled()) {
+      admitPhone(ws, { id: `old-app-${ws.remoteIp.replace(/[^A-Za-z0-9]/g, '-')}`, name: 'Phone', outdated: true });
+      return handlePhoneMessage(message);
     }
-    return;
-  }
-
-  if (message.type === 'auth' && ws.handshake) {
-    const { phoneId, clientNonce, serverNonce } = ws.handshake;
-    ws.handshake = null;
-    if (phonePairing.verify(phoneId, clientNonce, serverNonce, message.proof)) return admitPhone(ws, phoneId);
-    sendJson(ws, { type: 'pairing_error', reason: 'bad_proof' });
-    log.warn('Pairing', 'A phone failed the pairing check and was not connected');
-    return;
-  }
-
-  if (ws.saidHello) return;
-  // No hello first: a phone app from before pairing existed. Nothing it sends is used.
-  if (!ws.toldToUpgrade) {
-    ws.toldToUpgrade = true;
+    if (!ws.reportedOutdated) log.warn('WS', 'Ignored a phone app that cannot sign in with a password. Update the StreamPe phone app.');
+    ws.reportedOutdated = true;
     outdatedPhoneSeenAt = Date.now();
-    sendJson(ws, { type: 'upgrade_required', protocol: pairing.PROTOCOL });
-    log.warn('Pairing', 'Ignored a phone app that does not support pairing. Update the StreamPe phone app.');
+    return;
+  }
+
+  if (message.type !== 'auth') return;
+  if (!adminAuth.isEnabled()) return admitPhone(ws, ws.hello);
+  if (typeof message.token === 'string') {
+    return phones.checkToken(ws.hello.id, message.token) ? admitPhone(ws, ws.hello) : askForPassword(ws, 'expired');
+  }
+  // The address is written the way the dashboard sign-in writes it, so both share one lockout.
+  if (adminAuth.isLockedOut(ws.lockoutIp)) return askForPassword(ws, 'locked');
+  if (!adminAuth.verifyPassword(message.password)) {
+    adminAuth.recordFailure(ws.lockoutIp);
+    log.warn('Auth', `Failed phone sign-in from ${ws.remoteIp || 'unknown'}`);
+    return askForPassword(ws, adminAuth.isLockedOut(ws.lockoutIp) ? 'locked' : 'incorrect');
+  }
+  adminAuth.clearFailures(ws.lockoutIp);
+  admitPhone(ws, ws.hello, phones.signIn(ws.hello.id));
+}
+
+function handlePhoneMessage(message) {
+  if (message.type === 'ping' || message.type === 'hello' || message.type === 'auth') return;
+  handlePhonePayment(message);
+}
+
+// The password was set, changed or turned off: every phone signs in again, or
+// the waiting ones are let in.
+function recheckPhones() {
+  phones.clear();
+  if (!adminAuth.isEnabled()) {
+    for (const ws of [...waitingPhones]) if (ws.hello && ws.readyState === 1) admitPhone(ws, ws.hello);
+    return;
+  }
+  for (const ws of [...androidClients]) {
+    androidClients.delete(ws);
+    ws.phoneId = null;
+    waitingPhones.add(ws);
+    if (ws.hello) askForPassword(ws, 'expired');
   }
 }
 
@@ -3341,54 +3367,29 @@ function handlePhonePayment(notification) {
   }
 }
 
-app.get('/api/pairing', (req, res) => {
-  const connected = new Set([...androidClients].filter(ws => ws.readyState === 1).map(ws => ws.phoneId));
-  const { phones, pending } = phonePairing.summary();
+app.get('/api/phones', (req, res) => {
   res.json({
     ok: true,
-    phones: phones.map(phone => ({ ...phone, connected: connected.has(phone.id) })),
-    pending,
+    passwordEnabled: adminAuth.isEnabled(),
+    phones: [...androidClients].filter(ws => ws.readyState === 1)
+      .map(ws => ({ id: ws.phoneId, name: ws.phoneName, ip: ws.remoteIp, outdated: !!ws.outdatedApp })),
     outdatedPhoneSeenAt
   });
 });
 
-app.post('/api/pairing/approve', (req, res) => {
+app.post('/api/phones/remove', (req, res) => {
   const phoneId = String((req.body || {}).phoneId || '');
-  const message = phonePairing.approve(phoneId);
-  if (!message) return res.status(404).json({ ok: false, error: 'That phone is no longer waiting. Connect from the phone again.' });
-  for (const ws of waitingPhones) {
-    if (ws.pendingPhoneId === phoneId && ws.readyState === 1) {
-      sendJson(ws, message);
-      admitPhone(ws, phoneId);
-    }
+  let found = phones.remove(phoneId);
+  for (const ws of [...androidClients]) {
+    if (ws.phoneId !== phoneId) continue;
+    found = true;
+    androidClients.delete(ws);
+    ws.removed = true; // nothing it still sends is used
+    sendJson(ws, { type: 'removed' });
+    try { ws.close(); } catch (_) { }
   }
-  log.info('Pairing', 'A new phone was allowed');
-  res.json({ ok: true });
-});
-
-app.post('/api/pairing/deny', (req, res) => {
-  const phoneId = String((req.body || {}).phoneId || '');
-  phonePairing.deny(phoneId);
-  for (const ws of waitingPhones) {
-    if (ws.pendingPhoneId === phoneId) {
-      ws.pendingPhoneId = null;
-      sendJson(ws, { type: 'pairing_denied' });
-    }
-  }
-  res.json({ ok: true });
-});
-
-app.post('/api/pairing/remove', (req, res) => {
-  const phoneId = String((req.body || {}).phoneId || '');
-  if (!phonePairing.remove(phoneId)) return res.status(404).json({ ok: false, error: 'Phone not found' });
-  for (const ws of androidClients) {
-    if (ws.phoneId === phoneId) {
-      androidClients.delete(ws);
-      sendJson(ws, { type: 'pairing_removed' });
-      try { ws.close(); } catch (_) { }
-    }
-  }
-  log.info('Pairing', 'A paired phone was removed');
+  if (!found) return res.status(404).json({ ok: false, error: 'Phone not found' });
+  log.info('WS', 'A phone was removed');
   res.json({ ok: true });
 });
 
@@ -3398,9 +3399,9 @@ wss.on('connection', (ws, req) => {
   const remoteIp = req.socket?.remoteAddress || '';
 
   if (clientType === 'android') {
+    ws.lockoutIp = req.socket?.remoteAddress || 'unknown';
     ws.remoteIp = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
-    ws.phoneId = null; // set once the phone has shown it is paired
-    ws.handshake = null;
+    ws.phoneId = null; // set once the phone may send payments
     ws.connectedAt = Date.now();
     waitingPhones.add(ws);
 
@@ -3410,10 +3411,9 @@ wss.on('connection', (ws, req) => {
     ws.on('message', (data) => {
       let message;
       try { message = JSON.parse(data.toString()); } catch (_) { return; }
-      if (!message || typeof message !== 'object') return;
+      if (!message || typeof message !== 'object' || ws.removed) return;
       if (!ws.phoneId) return handlePhoneHandshake(ws, message);
-      if (message.type === 'ping' || message.type === 'hello' || message.type === 'auth') return;
-      handlePhonePayment(message);
+      handlePhoneMessage(message);
     });
 
     ws.on('error', (err) => {
@@ -3422,9 +3422,9 @@ wss.on('connection', (ws, req) => {
     });
 
     ws.on('close', () => {
-      const wasPaired = !!ws.phoneId;
+      const wasConnected = !!ws.phoneId;
       forgetPhoneSocket(ws);
-      if (wasPaired) log.info('WS', `Phone disconnected (${getActiveWsCount(androidClients)} active)`);
+      if (wasConnected) log.info('WS', `Phone disconnected (${getActiveWsCount(androidClients)} active)`);
     });
 
   } else {
@@ -3457,7 +3457,7 @@ const androidHeartbeat = setInterval(() => {
     }
   });
 
-  // Sockets that have not paired: drop dead ones, and the oldest beyond the cap.
+  // Sockets that are not signed in: drop dead ones, and the oldest beyond the cap.
   const waiting = [...waitingPhones].sort((a, b) => a.connectedAt - b.connectedAt);
   waiting.forEach((ws, index) => {
     const overCap = waiting.length - index > MAX_WAITING_PHONES;

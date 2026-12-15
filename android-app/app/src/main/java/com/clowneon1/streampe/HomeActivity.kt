@@ -7,12 +7,17 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 
 class HomeActivity : AppCompatActivity() {
 
@@ -32,10 +37,17 @@ class HomeActivity : AppCompatActivity() {
 
     private var activeStreamTab = 0 // 0 = Retrigger (Logs), 1 = Apps, 2 = Test
 
+    /** What was asked for last. The fragment manager answers late, as it commits in the background. */
+    private var isConnectScreen = false
+
+    private var passwordDialog: AlertDialog? = null
+    private var shownPrompt: WebSocketManager.PasswordPrompt? = null
+
     private val wsListener = object : WebSocketManager.ConnectionStateListener {
         override fun onConnectionStateChanged(isConnected: Boolean, message: String) {
             runOnUiThread {
                 syncConnectionUI(isConnected)
+                syncPasswordPrompt()
             }
         }
     }
@@ -74,6 +86,47 @@ class HomeActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         WebSocketManager.removeListener(wsListener)
+    }
+
+    override fun onDestroy() {
+        passwordDialog?.dismiss()
+        passwordDialog = null
+        super.onDestroy()
+    }
+
+    /** Shows or closes the password prompt so it matches what the PC is waiting for. */
+    private fun syncPasswordPrompt() {
+        val prompt = WebSocketManager.passwordPrompt()
+        if (prompt === shownPrompt) return
+        passwordDialog?.dismiss()
+        passwordDialog = null
+        shownPrompt = prompt
+        if (prompt == null || isFinishing) return
+
+        val view = layoutInflater.inflate(R.layout.dialog_password, null)
+        val input = view.findViewById<TextInputEditText>(R.id.etPassword)
+        view.findViewById<TextInputLayout>(R.id.layoutPassword).error = prompt.problem
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Enter the StreamPe password")
+            .setMessage("The PC at ${prompt.address} asks for a password. It is the one set in the StreamPe window on the PC.")
+            .setView(view)
+            .setPositiveButton("Connect", null)
+            .setNegativeButton("Cancel") { _, _ -> WebSocketManager.cancelPassword() }
+            .setOnCancelListener { WebSocketManager.cancelPassword() }
+            .create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        val submit = {
+            val password = input.text?.toString().orEmpty()
+            if (password.isNotEmpty()) WebSocketManager.submitPassword(password)
+        }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submit() }
+            input.requestFocus()
+        }
+        input.setOnEditorActionListener { _, _, _ -> submit(); true }
+        dialog.show()
+        passwordDialog = dialog
     }
 
     private fun requestPostNotificationsPermission() {
@@ -124,8 +177,7 @@ class HomeActivity : AppCompatActivity() {
             btnHeaderDisconnect.visibility = View.VISIBLE
             layoutBottomNav.visibility = View.VISIBLE
 
-            val currentFrag = supportFragmentManager.findFragmentById(R.id.containerContent)
-            if (currentFrag is ConnectFragment || currentFrag == null) {
+            if (isConnectScreen) {
                 switchStreamTab(activeStreamTab)
             }
         } else {
@@ -135,14 +187,14 @@ class HomeActivity : AppCompatActivity() {
             btnHeaderDisconnect.visibility = View.GONE
             layoutBottomNav.visibility = View.GONE
 
-            val currentFrag = supportFragmentManager.findFragmentById(R.id.containerContent)
-            if (currentFrag !is ConnectFragment) {
+            if (!isConnectScreen) {
                 showConnectScreen()
             }
         }
     }
 
     private fun showConnectScreen() {
+        isConnectScreen = true
         supportFragmentManager.beginTransaction()
             .replace(R.id.containerContent, ConnectFragment())
             .commitAllowingStateLoss()
@@ -150,6 +202,7 @@ class HomeActivity : AppCompatActivity() {
 
     private fun switchStreamTab(index: Int) {
         activeStreamTab = index
+        isConnectScreen = false
         val targetFragment: Fragment = when (index) {
             0 -> RecentAlertsFragment()
             1 -> AppSelectorFragment()

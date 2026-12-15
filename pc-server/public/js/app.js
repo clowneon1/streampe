@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 7. Optional Dashboard Password
+  // 7. Optional password for the dashboard and phones
   function initDashboardPassword() {
     const status    = document.getElementById('password-status');
     const input     = document.getElementById('input-admin-password');
@@ -264,10 +264,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const removeBtn = document.getElementById('btn-remove-password');
     if (!status || !input || !setBtn || !removeBtn) return;
 
+    let confirmedWarning = false;
+
     function render(enabled) {
+      confirmedWarning = false;
       status.textContent = enabled
-        ? 'On. Other devices must sign in to open the dashboard'
-        : 'Off. Any device on your network can open the dashboard';
+        ? 'On. Other devices must sign in to open the dashboard, and phones must sign in to connect'
+        : 'Off. Any device on your network can open the dashboard and any phone can connect';
       setBtn.textContent = enabled ? 'Change' : 'Set';
       removeBtn.style.display = enabled ? '' : 'none';
     }
@@ -282,12 +285,26 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!data.ok) { showToast(data.error || 'Failed to update password'); return; }
         input.value = '';
         render(data.passwordEnabled);
-        showToast(data.passwordEnabled ? 'Dashboard password set' : 'Dashboard password turned off');
+        showToast(data.passwordEnabled ? 'Password set' : 'Password turned off');
       } catch (err) { showToast('Failed to update password'); }
     }
 
-    setBtn.addEventListener('click', () => {
+    // A new password signs phones out, so the first click only warns while any are connected.
+    async function phoneWarning() {
+      try {
+        const res = await fetch('/api/phones');
+        return window.PhonesView.passwordWarning((await res.json()).phones);
+      } catch (_) { return ''; }
+    }
+
+    setBtn.addEventListener('click', async () => {
       if (input.value.length < 8) { showToast('Use at least 8 characters'); return; }
+      const warning = confirmedWarning ? '' : await phoneWarning();
+      if (warning) {
+        confirmedWarning = true;
+        status.textContent = warning;
+        return;
+      }
       save(input.value);
     });
     removeBtn.addEventListener('click', () => save(''));

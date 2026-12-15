@@ -10,7 +10,6 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
-const pairing = require('../pairing');
 
 const SERVER_START_TIMEOUT_MS = 30000;
 const PASSWORD = 'integration-test-password';
@@ -97,24 +96,17 @@ function wsOpen(host, port, urlPath, headers = {}) {
   });
 }
 
-// Connects as the test phone and completes pairing: the first time the server
-// pairs it automatically, later connections answer the server's challenge.
-const TEST_PHONE = { id: 'security-test-phone-0001', key: null, serverId: null };
-async function openPairedPhone(host, port) {
+// Connects as the phone app does, and signs in when a password is set.
+async function openPhone(host, port, password) {
   const ws = await wsOpen(host, port, '/android');
   if (!ws) return null;
-  const clientNonce = `security-test-nonce-${Date.now()}`;
-  const first = waitForMessage(ws, m => m.type === 'paired' || m.type === 'challenge');
-  const ready = waitForMessage(ws, m => m.type === 'ready');
-  ws.send(JSON.stringify({ type: 'hello', protocol: 1, phoneId: TEST_PHONE.id, phoneName: 'Test phone', clientNonce }));
+  const first = waitForMessage(ws, m => m.type === 'ready' || m.type === 'password_required');
+  ws.send(JSON.stringify({ type: 'hello', protocol: 2, phoneId: 'security-test-phone-0001', phoneName: 'Test phone' }));
   const reply = await first;
   if (!reply) return null;
-  if (reply.type === 'paired') {
-    TEST_PHONE.key = reply.key;
-    TEST_PHONE.serverId = reply.serverId;
-  } else {
-    ws.send(JSON.stringify({ type: 'auth', proof: pairing.proof(TEST_PHONE.key, 'phone', TEST_PHONE.serverId, TEST_PHONE.id, clientNonce, reply.serverNonce) }));
-  }
+  if (reply.type === 'ready') return ws;
+  const ready = waitForMessage(ws, m => m.type === 'ready');
+  ws.send(JSON.stringify({ type: 'auth', password }));
   return (await ready) ? ws : null;
 }
 
@@ -288,14 +280,8 @@ function waitForClose(ws, timeoutMs = 5000) {
     ok(await wsOpen(local, port, '/', evil) === null, 'web page on another site cannot read the overlay feed');
     const obs = await wsOpen(local, port, '/', { Origin: localOrigin });
     ok(obs !== null, 'overlay page connects');
-    const stranger = await wsOpen(local, port, '/android');
-    ok(stranger !== null, 'phone app (no Origin header) can open the socket');
-    const noAlert = waitForMessage(obs, m => m.type === 'payment_notification', 800);
-    stranger.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe', text: 'FAKE has sent Rs. 999.00 to your bank account', timestamp: Date.now() }));
-    ok(await noAlert === null, 'a device that has not paired cannot send a payment (N4)');
-    stranger.close();
-    const phone = await openPairedPhone(local, port);
-    ok(phone !== null, 'the phone app pairs and is ready');
+    const phone = await openPhone(local, port);
+    ok(phone !== null, 'the phone app (no Origin header) connects when no password is set');
     const alertPromise = waitForMessage(obs, m => m.type === 'payment_notification');
     phone.send(JSON.stringify({
       packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe',
@@ -341,10 +327,10 @@ function waitForClose(ws, timeoutMs = 5000) {
       const netInfo = await request(local, port, { urlPath: '/api/network-info' });
       ok(netInfo.data.mobileWsUrl && netInfo.data.interfaces === undefined, 'network info no longer lists every network adapter (N10)');
 
-      const pairedPhone = await openPairedPhone(local, port);
-      pairedPhone.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'Your OTP is 482913', text: 'Available balance SECRET-BALANCE-77' }));
+      const otherPhone = await openPhone(local, port);
+      otherPhone.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'Your OTP is 482913', text: 'Available balance SECRET-BALANCE-77' }));
       await new Promise(resolve => setTimeout(resolve, 700));
-      pairedPhone.close();
+      otherPhone.close();
       const logText = JSON.stringify((await request(local, port, { urlPath: '/api/logs/live' })).data.lines);
       ok(logText.includes('content not logged') && !/482913|SECRET-BALANCE-77/.test(logText), 'a non-payment notification is logged without its text (A3)');
 
@@ -353,6 +339,20 @@ function waitForClose(ws, timeoutMs = 5000) {
       const setPw = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: PASSWORD } });
       ok(setPw.status === 200 && setPw.data.passwordEnabled === true, 'password can be set from the server PC');
       ok(!fs.readFileSync(path.join(paths.resolved.configDir, 'admin-auth.json'), 'utf8').includes(PASSWORD), 'password is not stored in plain text');
+
+      const unsigned = await wsOpen(local, port, '/android');
+      const overlay = await wsOpen(local, port, '/', { Origin: localOrigin });
+      const noAlert = waitForMessage(overlay, m => m.type === 'payment_notification', 800);
+      unsigned.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe', text: 'FAKE has sent Rs. 999.00 to your bank account', timestamp: Date.now() }));
+      ok(await noAlert === null, 'a phone that has not signed in cannot send a payment (N4)');
+      unsigned.close();
+      const signedIn = await openPhone(local, port, PASSWORD);
+      ok(signedIn !== null, 'a phone connects with the password');
+      const signedInAlert = waitForMessage(overlay, m => m.type === 'payment_notification');
+      signedIn.send(JSON.stringify({ packageName: 'com.phonepe.app', appName: 'PhonePe', title: 'PhonePe', text: 'REAL has sent Rs. 10.00 to your bank account', timestamp: Date.now() }));
+      ok(await signedInAlert !== null, 'and its payment reaches the overlay');
+      signedIn.close();
+      overlay.close();
 
       ok((await request(local, port, { urlPath: '/api/donations' })).status === 200, 'server PC is not asked to sign in');
       const lanApi = await request(lan, port, { urlPath: '/api/donations' });
@@ -364,13 +364,13 @@ function waitForClose(ws, timeoutMs = 5000) {
       ok(lanPage.status === 302 && String(lanPage.headers.location).startsWith('/login'), 'LAN device is sent to the sign-in page');
       ok((await request(lan, port, { urlPath: '/login' })).status === 200, 'sign-in page loads');
 
-      console.log('Overlays and the phone are unaffected by the password');
+      console.log('Overlays and the phone connection stay reachable');
       ok((await request(lan, port, { urlPath: '/overlay/alerts' })).status === 200, 'overlay page still loads');
       ok((await request(lan, port, { urlPath: '/js/overlay.js' })).status === 200, 'overlay script still loads');
       ok((await request(lan, port, { urlPath: '/api/settings' })).status === 200, 'overlay can still read settings');
       ok((await request(lan, port, { urlPath: '/health' })).status === 200, 'phone health check still works');
       const lanPhone = await wsOpen(lan, port, '/android');
-      ok(lanPhone !== null, 'phone still connects');
+      ok(lanPhone !== null, 'the phone can still open its connection');
       const lanObs = await wsOpen(lan, port, '/', { Origin: `http://${lan}:${port}` });
       ok(lanObs !== null, 'overlay feed still connects');
       if (lanPhone) lanPhone.close();

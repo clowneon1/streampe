@@ -16,6 +16,9 @@ object WebSocketManager {
     private const val MAX_QUEUE    = 100
     private const val RECONNECT_MS = 3_000L
 
+    /** The PC wants its password. [problem] says what was wrong with the last attempt. */
+    data class PasswordPrompt(val address: String, val problem: String?)
+
     interface ConnectionStateListener {
         fun onConnectionStateChanged(isConnected: Boolean, message: String)
     }
@@ -35,17 +38,13 @@ object WebSocketManager {
     private val isConnecting          = AtomicBoolean(false)
     private val isReconnecting        = AtomicBoolean(false)
 
-    // Pairing. "Connected" means the socket is open AND the PC has passed the
-    // pairing check; payments are only ever sent in that state.
-    private var pairingStore: Pairing.Store? = null
+    // "Connected" means the socket is open AND the PC has said it accepts this
+    // phone; payments are only ever sent in that state.
+    private var store: PhoneAccess.Store? = null
     private val isSocketOpen          = AtomicBoolean(false)
-    private var clientNonce           = ""
-    private var serverProved          = false
     private var handshakeAttempt      = 0
-    private var consentUrl            = ""   // the PC the user last tapped Connect for
-    private var consentAt             = 0L
-    private var blockedUrl            = ""   // pairing was refused here; wait for the user
-    private var statusOverride: String? = null
+    @Volatile private var statusOverride: String? = null
+    @Volatile private var passwordPrompt: PasswordPrompt? = null
     private val messageQueue          = ArrayDeque<String>(MAX_QUEUE)
     private val handler               = Handler(Looper.getMainLooper())
 
@@ -53,16 +52,19 @@ object WebSocketManager {
 
     fun isConnected(): Boolean = isConnected.get()
 
-    /** Gives the manager access to the saved pairing keys. Safe to call often. */
+    /** Set while the user has to enter the PC's password, otherwise null. */
+    fun passwordPrompt(): PasswordPrompt? = passwordPrompt
+
+    /** Gives the manager access to the saved tokens. Safe to call often. */
     fun init(context: Context) {
-        if (pairingStore == null) pairingStore = AppPrefs(context.applicationContext).pairingStore()
+        if (store == null) store = AppPrefs(context.applicationContext).phoneAccessStore()
     }
 
     fun addListener(listener: ConnectionStateListener) {
         listeners.add(listener)
         listener.onConnectionStateChanged(
             isConnected.get(),
-            if (isConnected.get()) "Connected" else "Disconnected"
+            if (isConnected.get()) "Connected" else statusOverride ?: "Disconnected"
         )
     }
 
@@ -78,23 +80,20 @@ object WebSocketManager {
         }
     }
 
-    /** The user asked to connect to this PC: the only time a new PC may be paired. */
+    /** The user asked to connect to this PC: the only time the phone may move to another PC. */
     fun connect(url: String) {
-        consentUrl = url
-        consentAt = System.currentTimeMillis()
-        blockedUrl = ""
         shouldAutoReconnect = true
         if (serverUrl == url && (isConnected.get() || isConnecting.get()) && webSocket != null) {
             Log.d(TAG, "Already connected or connecting to $url — skipping duplicate connection")
             return
         }
+        store?.currentPc = ""
         serverUrl = url
         openSocket()
     }
 
+    /** Reconnects to the last PC, also in a fresh process. Callers check `prefs.isConnected` first. */
     fun connectIfNeeded(url: String) {
-        if (!shouldAutoReconnect && serverUrl.isBlank()) return
-        if (blockedUrl == url) return
         shouldAutoReconnect = true
         if (serverUrl == url && (isConnected.get() || isConnecting.get()) && webSocket != null) return
         serverUrl = url
@@ -140,9 +139,8 @@ object WebSocketManager {
     fun disconnect() {
         shouldAutoReconnect = false
         serverUrl = ""
-        consentUrl = ""
-        blockedUrl = ""
         statusOverride = null
+        passwordPrompt = null
         isSocketOpen.set(false)
         handler.removeCallbacksAndMessages(null)
         val oldWs = webSocket
@@ -172,44 +170,47 @@ object WebSocketManager {
 
         isSocketOpen.set(false)
         isConnected.set(false)
-        serverProved = false
         statusOverride = null
+        passwordPrompt = null
         val attempt = ++handshakeAttempt
 
         val request = Request.Builder().url(serverUrl).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
 
             override fun onOpen(ws: WebSocket, response: Response) {
-                Log.d(TAG, "Socket open to $serverUrl, starting the pairing check")
+                Log.d(TAG, "Socket open to $serverUrl, greeting the PC")
                 isConnecting.set(false)
                 isReconnecting.set(false)
                 isSocketOpen.set(true)
 
-                val store = pairingStore
+                val store = store
                 if (store == null) {
-                    failPairing(ws, Pairing.Step.Fail(Pairing.MSG_ERROR, retry = false))
+                    stopConnecting(ws, PhoneAccess.MSG_NO_PASSWORD)
                     return
                 }
-                clientNonce = Pairing.newNonce()
-                ws.send(Pairing.hello(store.phoneId, store.phoneName, clientNonce).toString())
-                notifyState(false, Pairing.MSG_CHECKING)
+                ws.send(PhoneAccess.hello(store.phoneId, store.phoneName).toString())
+                notifyState(false, PhoneAccess.MSG_CHECKING)
 
-                // A PC from before pairing never answers the hello.
+                // A PC on an older version never answers the hello.
                 handler.postDelayed({
                     if (attempt == handshakeAttempt && webSocket == ws && isSocketOpen.get() && !isConnected.get() && statusOverride == null) {
-                        failPairing(ws, Pairing.Step.Fail(Pairing.MSG_OLD_PC, retry = true))
+                        // Keep trying: the PC may be updated while payments wait here.
+                        statusOverride = PhoneAccess.MSG_OLD_PC
+                        notifyState(false, PhoneAccess.MSG_OLD_PC)
+                        try { ws.close(1000, "No answer") } catch (_: Exception) {}
                     }
-                }, Pairing.HANDSHAKE_TIMEOUT_MS)
+                }, PhoneAccess.HANDSHAKE_TIMEOUT_MS)
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
                 try {
                     val json = org.json.JSONObject(text)
-                    if (!isConnected.get() || json.optString("type") == "pairing_removed") {
-                        handlePairingMessage(ws, json)
+                    if (webSocket != ws) return
+                    if (json.optString("type") != "network_changed") {
+                        handleAccessMessage(ws, json)
                         return
                     }
-                    if (json.optString("type") == "network_changed") {
+                    if (isConnected.get()) {
                         val newIp = json.optString("primaryIp")
                         // Follow the PC to a new address only if it is on the local
                         // network and a StreamPe server really answers there.
@@ -241,6 +242,7 @@ object WebSocketManager {
                 isConnecting.set(false)
                 isConnected.set(false)
                 isSocketOpen.set(false)
+                passwordPrompt = null
                 notifyState(false, statusOverride ?: "Server Offline")
                 if (shouldAutoReconnect) scheduleReconnect()
             }
@@ -251,6 +253,7 @@ object WebSocketManager {
                 isConnecting.set(false)
                 isConnected.set(false)
                 isSocketOpen.set(false)
+                passwordPrompt = null
                 notifyState(false, statusOverride ?: "Server Closed Connection")
                 if (shouldAutoReconnect && webSocket == ws) scheduleReconnect()
             }
@@ -260,29 +263,27 @@ object WebSocketManager {
                 isConnecting.set(false)
                 isConnected.set(false)
                 isSocketOpen.set(false)
+                passwordPrompt = null
                 notifyState(false, statusOverride ?: "Disconnected")
                 if (shouldAutoReconnect && webSocket == ws) scheduleReconnect()
             }
         })
     }
 
-    private fun handlePairingMessage(ws: WebSocket, json: org.json.JSONObject) {
-        val store = pairingStore ?: return
-        val consent = Pairing.hasConsent(consentUrl, consentAt, serverUrl, System.currentTimeMillis())
-        when (val step = Pairing.onServerMessage(json, store, clientNonce, serverProved, consent)) {
-            is Pairing.Step.SendAuth -> {
-                serverProved = true
-                ws.send(org.json.JSONObject().put("type", "auth").put("proof", step.proof).toString())
+    private fun handleAccessMessage(ws: WebSocket, json: org.json.JSONObject) {
+        val store = store ?: return
+        when (val step = PhoneAccess.onServerMessage(json, store)) {
+            is PhoneAccess.Step.SendToken -> ws.send(PhoneAccess.auth("token", step.token).toString())
+            is PhoneAccess.Step.AskPassword -> {
+                isConnected.set(false)
+                passwordPrompt = PasswordPrompt(serverUrl.substringAfter("://").substringBefore("/"), step.problem)
+                statusOverride = PhoneAccess.MSG_PASSWORD_NEEDED
+                notifyState(false, PhoneAccess.MSG_PASSWORD_NEEDED)
             }
-            is Pairing.Step.SaveKey -> {
-                store.save(step.serverId, step.key)
-                serverProved = true
-                consentUrl = ""
-                Log.d(TAG, "Paired with a new PC")
-            }
-            is Pairing.Step.Ready -> {
+            is PhoneAccess.Step.Ready -> {
                 isConnected.set(true)
                 statusOverride = null
+                passwordPrompt = null
                 notifyState(true, "Connected to PC Server")
                 synchronized(messageQueue) {
                     while (messageQueue.isNotEmpty()) {
@@ -290,26 +291,36 @@ object WebSocketManager {
                     }
                 }
             }
-            is Pairing.Step.Waiting -> {
-                statusOverride = Pairing.MSG_WAITING
-                notifyState(false, Pairing.MSG_WAITING)
-            }
-            is Pairing.Step.Fail -> failPairing(ws, step)
-            is Pairing.Step.NotPairing -> {}
+            is PhoneAccess.Step.Stop -> stopConnecting(ws, step.message)
+            is PhoneAccess.Step.Ignore -> {}
         }
     }
 
-    /** Pairing did not succeed: nothing is sent to this PC. */
-    private fun failPairing(ws: WebSocket, step: Pairing.Step.Fail) {
-        Log.w(TAG, "Pairing check failed: ${step.message}")
+    /** Sends the password the user typed. The PC answers with ready or asks again. */
+    fun submitPassword(password: String) {
+        if (passwordPrompt == null) return
+        passwordPrompt = null
+        statusOverride = PhoneAccess.MSG_CHECKING_PASSWORD
+        webSocket?.send(PhoneAccess.auth("password", password).toString())
+        notifyState(false, PhoneAccess.MSG_CHECKING_PASSWORD)
+    }
+
+    /** The user closed the prompt: stay disconnected until they tap Connect. */
+    fun cancelPassword() {
+        if (passwordPrompt == null) return
+        webSocket?.let { stopConnecting(it, PhoneAccess.MSG_NO_PASSWORD) }
+    }
+
+    /** Nothing more is sent to this PC until the user taps Connect. Payments stay queued. */
+    private fun stopConnecting(ws: WebSocket, message: String) {
+        Log.w(TAG, "Not connected: $message")
         isConnected.set(false)
-        statusOverride = step.message
-        if (!step.retry) {
-            shouldAutoReconnect = false
-            blockedUrl = serverUrl
-        }
-        notifyState(false, step.message)
-        try { ws.close(1000, "Pairing check failed") } catch (_: Exception) {}
+        shouldAutoReconnect = false
+        passwordPrompt = null
+        statusOverride = message
+        store?.stopReconnecting()
+        notifyState(false, message)
+        try { ws.close(1000, "Stopped") } catch (_: Exception) {}
     }
 
     private fun scheduleReconnect() {

@@ -32,11 +32,11 @@
 
 Remaining: 1 moderate in minimatch (dev-only, acceptable)
 
-**Networking:** N1, N3 and N7–N12 fixed. N2/N6 accepted: closed only for users who set the optional dashboard password. N5 accepted: LAN devices can read the overlay feed, which the two-PC setup needs. N4 fixed by phone pairing: only a paired phone can send payments.
+**Networking:** N1, N3 and N7–N12 fixed. N2/N6 accepted: closed only for users who set the optional dashboard password. N5 accepted: LAN devices can read the overlay feed, which the two-PC setup needs. N4 accepted: closed only for users who set the password, which phones must then enter (Decision 8).
 
 **UI/Overlays:** U1–U10 fixed (U8 by removing custom JS, U9 with a script policy, U10 by shipping the fonts).
 
-**Still open overall:** nothing. N4, AN4 and A5 closed with phone pairing. The list with what closes each is at the top of `FINDINGS.md`.
+**Still open overall:** nothing. A5 is fixed; N4 and AN4 are accepted (Decision 8). The list with what closes each is at the top of `FINDINGS.md`.
 
 ---
 
