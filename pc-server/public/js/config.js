@@ -1853,42 +1853,61 @@ document.addEventListener('DOMContentLoaded', () => {
   let latestUpdateInfo = null;
   let updatePollTimer = null;
 
+  // Turns the release notes into HTML. The text is escaped first, so only tags
+  // written here can reach the page. Styled by .release-notes in config.css.
   function formatReleaseNotesMarkdown(md) {
-    if (!md) return '<span style="color: var(--text-muted);">No changelog or release notes provided.</span>';
+    if (!md) return '<p>No release notes provided.</p>';
 
-    let html = md
+    const escaped = md
+      .replace(/\r\n?/g, '\n')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    // Headers ###, ##, #
-    html = html.replace(/^### (.*$)/gim, '<h5 style="color: var(--accent); margin: 14px 0 6px 0; font-size: 13.5px; font-weight: 700;">$1</h5>');
-    html = html.replace(/^## (.*$)/gim, '<h4 style="color: #f1f5f9; margin: 16px 0 8px 0; font-size: 14.5px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">$1</h4>');
-    html = html.replace(/^# (.*$)/gim, '<h3 style="color: var(--accent); margin: 18px 0 10px 0; font-size: 15.5px; font-weight: 800;">$1</h3>');
+    const inline = text => text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank">$1</a>')
+      .replace(/(^|[^">])(https?:\/\/[^\s<"']+)/g, '$1<a href="$2" target="_blank">$2</a>');
 
-    // Bold & Italic
-    html = html.replace(/\*\*(.*?)\*\*/gim, '<strong style="color: #f8fafc;">$1</strong>');
-    html = html.replace(/\*(.*?)\*/gim, '<em style="color: #cbd5e1;">$1</em>');
+    const html = [];
+    let openTag = '';
+    const open = tag => {
+      if (openTag === tag) return;
+      if (openTag) html.push(`</${openTag}>`);
+      if (tag) html.push(`<${tag}>`);
+      openTag = tag;
+    };
 
-    // Inline code `code`
-    html = html.replace(/`([^`]+)`/gim, '<code style="background: rgba(var(--accent-rgb), 0.12); color: var(--accent-light); padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: monospace; border: 1px solid rgba(var(--accent-rgb), 0.25);">$1</code>');
+    for (const line of escaped.split('\n')) {
+      const heading = line.match(/^(#{1,6}) (.*)$/);
+      const bullet = line.match(/^\s*[*-] (.*)$/);
+      const step = line.match(/^\s*\d+\. (.*)$/);
+      const quote = line.match(/^&gt; ?(.*)$/);
 
-    // Markdown links [text](url)
-    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gim, '<a href="$2" target="_blank" style="color: var(--accent-light); text-decoration: underline;">$1</a>');
-
-    // Bullet points
-    html = html.replace(/^\* (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-    html = html.replace(/^- (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-
-    // Raw URLs
-    html = html.replace(/(^|[^">])(https?:\/\/[^\s<"']+)/gim, '$1<a href="$2" target="_blank" style="color: var(--accent); text-decoration: underline;">$2</a>');
-
-    // Double newlines
-    html = html.replace(/\n\n/g, '<div style="height: 8px;"></div>');
-
-    return html;
+      if (heading) {
+        const tag = heading[1].length === 1 ? 'h3' : heading[1].length === 2 ? 'h4' : 'h5';
+        open('');
+        html.push(`<${tag}>${inline(heading[2])}</${tag}>`);
+      } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+        open('');
+        html.push('<hr>');
+      } else if (bullet || step) {
+        open(bullet ? 'ul' : 'ol');
+        html.push(`<li>${inline((bullet || step)[1])}</li>`);
+      } else if (quote) {
+        open('blockquote');
+        if (quote[1].trim()) html.push(`<p>${inline(quote[1])}</p>`);
+      } else if (line.trim()) {
+        open('');
+        html.push(`<p>${inline(line)}</p>`);
+      }
+    }
+    open('');
+    return html.join('');
   }
 
   async function checkAppUpdates(silent = true, force = false) {
@@ -1946,7 +1965,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (currentVer) currentVer.textContent = `v${data.currentVersion || '2.1.0'}`;
     if (latestVer) latestVer.textContent = `v${data.latestVersion || '2.2.0'}`;
-    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s New in this Release';
+    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s new in this release';
     if (releaseNotes) {
       releaseNotes.innerHTML = formatReleaseNotesMarkdown(data.releaseNotes);
     }
@@ -1967,14 +1986,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (data.updateAvailable) {
       if (headline) {
-        headline.innerHTML = `⚡ StreamPe <span style="color: var(--accent);">v${data.latestVersion}</span> is Available!`;
+        headline.textContent = `StreamPe v${data.latestVersion} is available`;
       }
       if (subtext) {
-        subtext.textContent = 'A new release is available with performance improvements, fixes, and new features.';
+        subtext.textContent = `You are running v${data.currentVersion}. See the release notes below for what changed.`;
       }
     } else {
       if (headline) {
-        headline.innerHTML = `✅ StreamPe is Up to Date`;
+        headline.textContent = 'StreamPe is up to date';
       }
       if (subtext) {
         subtext.textContent = `You are running the latest version of StreamPe (v${data.currentVersion}).`;
