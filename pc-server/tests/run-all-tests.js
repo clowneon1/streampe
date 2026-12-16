@@ -46,6 +46,8 @@ const tests = [
   { name: 'Phones Tab and Password Card Tests', file: 'tests/test-phones-panel.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
+  { name: 'Dashboard Leftovers Unslop Tests', file: 'tests/test-dashboard-leftovers-unslop.js' },
+  { name: 'Sign-in Page Unslop Tests', file: 'tests/test-login-unslop.js' },
   { name: 'Single Accent Theme (theme.css) Tests', file: 'tests/test-theme-unslop.js' },
   { name: 'Saved Profiles Follow The Accent Theme Tests', file: 'tests/test-profile-accent-unslop.js' },
   { name: 'Release Packaging Manifest & Runtime Path Tests', file: 'tests/test-packaging-manifest.js' },
