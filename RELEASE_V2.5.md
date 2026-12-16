@@ -15,6 +15,7 @@
 - The new Phones tab in the control panel lists connected phones and lets you remove one. A removed phone must enter the password again.
 - If you set a password, update the phone app too. The phone app from StreamPe 2.4.1 or earlier cannot ask for one and will not connect.
 - The phone app now reconnects by itself after it is restarted.
+- Google Pay is switched off in the phone app for now, because its payments were not detected reliably. Support is coming soon. PhonePe and Amazon Pay work as before.
 
 ## Voices
 

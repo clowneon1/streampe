@@ -80,7 +80,7 @@ class NotificationTesterActivity : AppCompatActivity() {
             pkg     = "",
             appName = "Custom"
         )
-    )
+    ).filter { SupportedApps.isEnabled(it.pkg) }
 
     private var lastSelectedPos = -1
 

@@ -1,16 +1,13 @@
 name: Deploy GitHub Pages
 
+# Manual only: Actions > Deploy GitHub Pages > Run workflow, then pick the branch.
 on:
-  pull_request:
-    types: [closed]
-    branches: ["main", "release-2.5", "release/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
-  pull-requests: read
 
 concurrency:
   group: "pages"
@@ -20,47 +17,15 @@ env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
 
 jobs:
-  check-merge:
-    name: Check if PR merged
-    runs-on: ubuntu-latest
-    outputs:
-      is_merged: ${{ steps.check.outputs.merged }}
-    steps:
-      - name: Check PR merge status
-        id: check
-        run: |
-          if [ "${{ github.event.pull_request.merged }}" = "true" ]; then
-            echo "merged=true" >> $GITHUB_OUTPUT
-          else
-            echo "merged=false" >> $GITHUB_OUTPUT
-          fi
-
-  approval:
-    name: Awaiting Deployment Approval
-    needs: check-merge
-    if: |
-      (github.event_name == 'workflow_dispatch') ||
-      (github.event_name == 'pull_request' &&
-       needs.check-merge.outputs.is_merged == 'true' &&
-       (github.event.pull_request.base.ref == 'main' ||
-        startsWith(github.event.pull_request.base.ref, 'release')))
+  deploy:
+    name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-    steps:
-      - name: Deployment approved
-        run: echo "✅ Deployment approved. Proceeding with website deployment..."
-
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: approval
-    if: needs.approval.result == 'success'
-    runs-on: ubuntu-latest
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
