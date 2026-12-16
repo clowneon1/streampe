@@ -44,6 +44,8 @@ const tests = [
   { name: 'Browser Settings Backup Tests', file: 'tests/test-settings-backup.js' },
   { name: 'Hindi Speech Conversion Tests', file: 'tests/test-hindi-speech.js' },
   { name: 'Sign Out Button Tests', file: 'tests/test-sign-out.js' },
+  { name: 'Website Deploy Workflow Tests', file: 'tests/test-deploy-workflow.js' },
+  { name: 'Google Pay Switched Off (Phone App) Tests', file: 'tests/test-google-pay-disabled.js' },
   { name: 'Version Sync Tests', file: 'tests/test-version-sync.js' },
   { name: 'Phones Tab and Password Card Tests', file: 'tests/test-phones-panel.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },

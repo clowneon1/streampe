@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       src: 'assets/earning-overview-dashboard.png',
       title: 'Earning overview and analytics dashboard',
-      desc: 'Interactive revenue dashboard with daily timeline trends, payment app breakdowns (PhonePe, GPay, Amazon Pay), and top supporter rankings.'
+      desc: 'Interactive revenue dashboard with daily timeline trends, payment app breakdowns (PhonePe, Amazon Pay), and top supporter rankings.'
     },
     {
       src: 'assets/live-alert-customizer.png',
@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       src: 'assets/code-studio.png',
       title: 'Fullscreen code studio and live sandbox',
-      desc: 'Professional in-browser code editor with Handlebars HTML, CSS, and JS editor, syntax highlighting, selector pills, Prettier auto-formatting, and instant iframe sandbox.'
+      desc: 'Professional in-browser code editor with Handlebars HTML and CSS editor, syntax highlighting, selector pills, Prettier auto-formatting, and instant iframe sandbox.'
     },
     {
       src: 'assets/payment-goal-bar.png',

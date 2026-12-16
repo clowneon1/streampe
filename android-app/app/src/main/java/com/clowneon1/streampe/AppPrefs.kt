@@ -20,7 +20,7 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean("onboarding_complete", value).apply()
 
     var selectedPackages: Set<String>
-        get() = prefs.getStringSet("selected_packages", emptySet()) ?: emptySet()
+        get() = SupportedApps.enabledOnly(prefs.getStringSet("selected_packages", emptySet()) ?: emptySet())
         set(value) = prefs.edit().putStringSet("selected_packages", value).apply()
 
     var savedServers: List<String>

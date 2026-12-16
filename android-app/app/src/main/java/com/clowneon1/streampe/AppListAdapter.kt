@@ -41,7 +41,14 @@ class AppListAdapter(
         holder.tvName.text = item.appName
         holder.tvPkg.text  = item.packageName
 
-        if (item.packageName == "com.phonepe.app") {
+        val enabled = SupportedApps.isEnabled(item.packageName)
+        holder.itemView.alpha = if (enabled) 1f else 0.5f
+
+        if (!enabled) {
+            holder.tvWarning.visibility = View.VISIBLE
+            holder.tvWarning.text = "Coming soon"
+            holder.tvWarning.setTextColor(android.graphics.Color.parseColor("#8890AA"))
+        } else if (item.packageName == "com.phonepe.app") {
             holder.tvWarning.visibility = View.VISIBLE
             holder.tvWarning.text = "⚡ Fast Alert (Amount only • PhonePe doesn't support messages)"
             holder.tvWarning.setTextColor(android.graphics.Color.parseColor("#A78BFA"))
@@ -68,13 +75,14 @@ class AppListAdapter(
         }
 
         holder.checkbox.setOnCheckedChangeListener(null)
-        holder.checkbox.isChecked = item.packageName in selected
+        holder.checkbox.isEnabled = enabled
+        holder.checkbox.isChecked = enabled && item.packageName in selected
         holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) selected.add(item.packageName)
             else selected.remove(item.packageName)
         }
         holder.itemView.setOnClickListener {
-            holder.checkbox.isChecked = !holder.checkbox.isChecked
+            if (enabled) holder.checkbox.isChecked = !holder.checkbox.isChecked
         }
     }
 

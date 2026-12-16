@@ -164,7 +164,7 @@
       <div class="category-header">
         <div>
           <h2 class="category-title">Supported payment apps and UPI features</h2>
-          <p class="category-desc">Information on Google Pay, PhonePe, Amazon Pay, and custom donor notes.</p>
+          <p class="category-desc">Information on PhonePe, Amazon Pay, Google Pay (coming soon), and custom donor notes.</p>
         </div>
       </div>
 
@@ -187,12 +187,6 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>Google Pay (GPay)</strong></td>
-                  <td><span class="badge-success">Highly Recommended</span></td>
-                  <td>Notification Access Only</td>
-                  <td><strong>Amount and custom donor messages or notes</strong> supported live on stream.</td>
-                </tr>
-                <tr>
                   <td><strong>PhonePe</strong></td>
                   <td><span class="badge-success">Highly Recommended</span></td>
                   <td>Notification Access Only</td>
@@ -203,6 +197,12 @@
                   <td><span class="badge-neutral">Supported</span></td>
                   <td>Notification Access</td>
                   <td>UPI payments parsed from notification payload.</td>
+                </tr>
+                <tr>
+                  <td><strong>Google Pay (GPay)</strong></td>
+                  <td><span class="badge-neutral">Coming soon</span></td>
+                  <td>-</td>
+                  <td>Switched off in the phone app for now.</td>
                 </tr>
                 <tr>
                   <td><strong>Cash or offline</strong></td>
@@ -224,10 +224,10 @@
         </button>
         <div class="faq-answer">
           <p>
-            When a fan pays using <strong>Google Pay</strong> and types a note (for example <em>"Awesome clutch in game 2"</em>), Google Pay includes this message directly in the Android notification payload.
+            A donor message needs a payment app that puts the note in its notification. PhonePe does not. Google Pay does, and support for it is coming soon.
           </p>
           <p>
-            StreamPe's parser extracts the note and passes it into your custom alert template as the <code>{{message}}</code> tag so it displays animated on your OBS stream.
+            When a note is available, your alert template shows it with the <code>{{message}}</code> tag.
           </p>
         </div>
       </div>

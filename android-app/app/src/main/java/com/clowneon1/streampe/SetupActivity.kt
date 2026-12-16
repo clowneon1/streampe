@@ -179,7 +179,7 @@ class SetupActivity : AppCompatActivity() {
 
         tvStepBadgeNumber.text = "03"
         tvTitle.text = "Amazon Pay Support"
-        tvSubtitle.text = "Only needed for Amazon Pay notifications. PhonePe & Google Pay work without this."
+        tvSubtitle.text = "Only needed for Amazon Pay notifications. PhonePe works without this."
         layoutRestrictedCard.visibility = View.GONE
         btnNavBack.visibility = View.VISIBLE
 

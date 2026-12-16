@@ -16,7 +16,7 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 | 💻 Fullscreen Code Studio & Live Sandbox | 🎯 Payment Goal Bar Widget |
 | :---: | :---: |
 | <img src="readme-assets/code-studio.png" width="420" alt="Fullscreen Code Studio" /> | <img src="readme-assets/payment-goal-bar.png" width="420" alt="Payment Goal Bar" /> |
-| *Monaco/CodeMirror code editor with real-time HTML/CSS/JS preview sandbox* | *Configurable donation goal track, fill colors, and progress overflow* |
+| *Monaco/CodeMirror code editor with real-time HTML/CSS preview sandbox* | *Configurable donation goal track, fill colors, and progress overflow* |
 
 | 🏆 Unified List Widget System | 🔄 Auto-Cycling Info Widget |
 | :---: | :---: |
@@ -33,12 +33,12 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 | 📡 Server Auto-Discovery (mDNS) | 📋 3-Slide Permission Setup | 🎯 App Selector |
 | :---: | :---: | :---: |
 | <img src="readme-assets/mobile-server-discovery.png" width="240" alt="Server Auto Discovery" /> | <img src="readme-assets/mobile-permission-setup.png" width="240" alt="Permission Setup" /> | <img src="readme-assets/mobile-app-selector.png" width="240" alt="App Selector" /> |
-| *Native mDNS local scanning & IP history chips* | *Concise 3-slide onboarding setup* | *Select payment apps (PhonePe, GPay, Amazon)* |
+| *Native mDNS local scanning & IP history chips* | *Concise 3-slide onboarding setup* | *Select payment apps (PhonePe, Amazon Pay)* |
 
 | 🔔 Notification Tester & Presets | 📜 Alert History & Retrigger Log |
 | :---: | :---: |
 | <img src="readme-assets/mobile-notification-tester.png" width="240" alt="Notification Tester" /> | <img src="readme-assets/mobile-alert-history.png" width="240" alt="Alert History Log" /> |
-| *Test payment alerts for GPay, PhonePe, and Amazon Pay* | *Permanent local log of received alerts with 1-click retriggering* |
+| *Test payment alerts for PhonePe and Amazon Pay* | *Permanent local log of received alerts with 1-click retriggering* |
 
 ---
 
@@ -46,7 +46,7 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 
 ### ⚡ Ultra-Lightweight Desktop Client (Tauri v2 + Bun)
 - **Minimal Resource Footprint**: Built with **Tauri v2** and **Bun** — uses < 25 MB RAM with instant startup and zero UI rendering lag.
-- **Dual Release Distribution**: Available as both a standard **Windows Setup Installer (`.exe`)** and a **Zero-Install Portable ZIP (`.zip`)**.
+- **Zero-Install Portable ZIP (`.zip`)**: Extract it to any folder and run it. Nothing to install.
 - **System Tray Integration**: Minimizes cleanly to the taskbar system tray so your server stays running invisibly in the background.
 - **Start Minimized & Start on Boot**: Option to launch silently into the system tray or on Windows startup automatically.
 - **One-Click Control Panel**: Launch the full web control panel in your default web browser at `http://127.0.0.1:2907/config`.
@@ -57,7 +57,7 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 - **Customizable Borders**: Adjustable border width (px) and border color for all widgets (set border width to `0` to turn off borders completely).
 - **Lucide Icon Picker**: Access 60+ vector icons for Cycling Widgets and custom overlay templates.
 - **Cycling Widget**: Automatically cycles between Recent Donation & Top Supporter with configurable In/Out animation effects and duration timings.
-- **Fullscreen Code Studio**: Live HTML/CSS/JS sandbox with Handlebars templating and real-time preview (see **[Overlay Template Variables Guide](VARIABLES.md)**).
+- **Fullscreen Code Studio**: Live HTML/CSS sandbox with Handlebars templating and real-time preview (see **[Overlay Template Variables Guide](VARIABLES.md)**).
 
 ### 🔒 100% Private & Safe (Local Network Only)
 - **Runs Completely Local**: Operates entirely within your local network (`http://<YOUR-PC-IP>:2907`).
@@ -66,21 +66,19 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 
 ---
 
-## 📱 Recommended Payment Apps: Google Pay & PhonePe
+## 📱 Supported Payment Apps
 
 > [!TIP]
-> **Google Pay & PhonePe are Highly Recommended** ⚡
-> - **Google Pay (GPay)** & **PhonePe** work best because they **ONLY require Notification Listener Access** on Android.
-> - **💬 Google Pay supports Donor Messages**: Google Pay notifications include both the donation amount and the donor's custom message/note (e.g. `Rahul paid you ₹500` + `"Keep up the great stream! 🔥"`).
-> - **⚡ PhonePe supports Amount**: PhonePe notifications include the donor name and amount (PhonePe does not include custom donor messages in its notification banner).
-> - **Zero Accessibility Permissions Required**: Both Google Pay and PhonePe work 100% without Accessibility Services. (Payment apps like Amazon Pay may require Accessibility Service Fallbacks if amounts are masked by Android).
+> - **PhonePe (recommended)**: Needs only Notification Access. Shows the donor name and amount. PhonePe notifications do not include the donor's message.
+> - **Amazon Pay**: Supported. May also need the Accessibility permission if Android hides the amount.
+> - **Google Pay**: Coming soon. It is switched off in the phone app for now.
 
 ### 🔒 Android Permissions & Security Explained
 
 | Permission | Required For | Security & Privacy Note |
 | :--- | :--- | :--- |
 | **`android.permission.INTERNET`** | **Local Network Communication** | Required by Android OS to open WebSocket TCP connections to your PC (`ws://<YOUR-PC-IP>:2907`). **Zero data is sent to external internet/cloud servers.** |
-| **`BIND_NOTIFICATION_LISTENER_SERVICE`** | **Payment Notification Reader** | Allows the companion app to detect incoming payment notifications (Google Pay, PhonePe, Amazon Pay). |
+| **`BIND_NOTIFICATION_LISTENER_SERVICE`** | **Payment Notification Reader** | Allows the companion app to detect incoming payment notifications (PhonePe, Amazon Pay). |
 | **`FOREGROUND_SERVICE`** | **Background Stream Connection** | Keeps the local WebSocket connection active in the background while streaming. |
 | **`RECEIVE_BOOT_COMPLETED`** | **Auto Start on Boot** | Automatically restarts the local background service when your Android phone reboots. |
 | **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** | **Uninterrupted Alert Service** | Prevents Android OS battery saver from putting the background connection to sleep during long streams. |
@@ -91,7 +89,7 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 
 ### 1. Download Pre-Built Release
 - Visit the official [GitHub Releases Page](https://github.com/clowneon1/streampe/releases).
-- Download **`StreamPe-v2.0.0-Portable.zip`** (Zero-install portable archive).
+- Download the latest **`StreamPe-v<version>-Portable.zip`** (Zero-install portable archive).
 - Extract the ZIP file to any folder on your PC.
 
 ### 2. Launch the Application
@@ -154,7 +152,7 @@ npm run app:dev
 ```bash
 npm run app:dist
 ```
-*Outputs `StreamPe-v2.0.0-Portable.zip` into `dist/`.*
+*Outputs `StreamPe-v<version>-Portable.zip` into `dist/`.*
 
 ---
 
