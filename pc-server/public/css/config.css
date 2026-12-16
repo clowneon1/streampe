@@ -1631,6 +1631,26 @@ input[type="color"]::-webkit-color-swatch {
   font-size: 12px;
 }
 
+.sidebar-sign-out {
+  margin-left: auto;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar-sign-out:hover {
+  background: var(--surface-2);
+  color: var(--text-main);
+}
+
+.sidebar-sign-out:focus-visible {
+  outline: 2px solid var(--accent-light);
+}
+
 .sidebar-credits {
   display: flex;
   gap: 12px;

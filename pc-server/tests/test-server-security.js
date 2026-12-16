@@ -386,6 +386,12 @@ function waitForClose(ws, timeoutMs = 5000) {
       ok((await request(lan, port, { urlPath: '/config', headers: { Cookie: cookie } })).status === 200, 'signed-in LAN device opens the dashboard');
       ok((await request(lan, port, { urlPath: '/api/donations', headers: { Cookie: 'streampe_admin=9999999999999.deadbeef' } })).status === 401, 'forged session cookie is refused');
 
+      console.log('Signing out');
+      const loggedOut = await request(lan, port, { method: 'POST', urlPath: '/api/auth/logout', headers: { Cookie: cookie } });
+      ok(loggedOut.status === 200 && /^streampe_admin=;.*Max-Age=0/.test(String(loggedOut.headers['set-cookie'])), 'signing out clears the session cookie');
+      ok((await request(lan, port, { urlPath: '/config' })).status === 302, 'the dashboard then asks for the password again');
+      ok((await request(lan, port, { urlPath: '/api/donations', headers: { Cookie: cookie } })).status === 200, 'other signed-in browsers stay signed in');
+
       console.log('Changing the password and lockout');
       ok((await request(lan, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'another-password-1' } })).status === 401, 'LAN device without a session cannot change the password');
       const changed = await request(local, port, { method: 'POST', urlPath: '/api/auth/password', json: { password: 'another-password-1' } });

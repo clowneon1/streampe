@@ -43,6 +43,8 @@ const tests = [
   { name: 'Offline Voices (Download, Voice Process, Routes) Tests', file: 'tests/test-offline-voice.js' },
   { name: 'Browser Settings Backup Tests', file: 'tests/test-settings-backup.js' },
   { name: 'Hindi Speech Conversion Tests', file: 'tests/test-hindi-speech.js' },
+  { name: 'Sign Out Button Tests', file: 'tests/test-sign-out.js' },
+  { name: 'Version Sync Tests', file: 'tests/test-version-sync.js' },
   { name: 'Phones Tab and Password Card Tests', file: 'tests/test-phones-panel.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
