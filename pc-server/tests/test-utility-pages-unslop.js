@@ -30,6 +30,10 @@ const tts = read('tts-preview.html');
 ok(!/&amp;/.test(tts), 'TTS studio copy has no ampersands');
 ok(/<title>StreamPe voice lab and TTS studio<\/title>/.test(tts), 'TTS studio title is sentence case');
 ok(!/font-weight:\s*(600|700|800|900)/.test(tts), 'TTS studio has no emphasis above weight 500');
+const ttsCss = tts.slice(0, tts.indexOf('</style>'));
+ok(!/text-transform:\s*uppercase/.test(ttsCss), 'TTS studio labels are sentence case');
+ok(!/--accent-glow|--accent-gradient/.test(ttsCss), 'TTS studio has no glows or accent gradient');
+ok((ttsCss.match(/box-shadow: 0 0 0 1px var\(--accent\)/g) || []).length === 3, 'TTS studio fields keep a solid focus ring');
 ok(!EMOJI.test(tts.replace(/\{\{[^}]*\}\}|data-arg="[^"]*"|<textarea[\s\S]*?<\/textarea>/g, '')), 'TTS studio controls have no emoji');
 
 console.log(`\n${passed} passed, ${failed} failed`);

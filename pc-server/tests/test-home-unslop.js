@@ -1,6 +1,6 @@
 // Checks the desktop Home panel (public/app.html) after the unslop pass:
 // one accent on the primary action, no glows or tracked caps, the type scale,
-// weights 400 to 600, named transitions and sentence-case titles.
+// weights 400 and 500, named transitions and sentence-case titles.
 
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +39,7 @@ const shadows = values(/box-shadow:\s*([^;]+);/g);
 ok(shadows.every(v => v === 'none' || v.startsWith('inset ') || v.startsWith('0 8px 24px rgba(0, 0, 0,')), 'No glow or coloured shadows (hairline insets and one neutral black shadow on the floating toast)');
 
 const weights = values(/font-weight:\s*([^;]+);/g);
-ok(weights.every(w => ['400', '500', '600'].includes(w)), `Weights are 400, 500 or 600 only (${[...new Set(weights)].join(', ')})`);
+ok(weights.every(w => ['400', '500'].includes(w)), `Weights are 400 or 500 only (${[...new Set(weights)].join(', ')})`);
 
 const sizes = values(/font-size:\s*([^;]+);/g).filter(v => v.endsWith('px')).map(v => parseFloat(v));
 const allowedSizes = [11, 12, 13, 14, 16];

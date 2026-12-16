@@ -293,22 +293,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     widgetTargetMap: {
       alerts: {
-        badge: 'ALERTS',
+        badge: 'Alerts',
         previewUrl: '/overlay/alert',
         codeKind: 'alert'
       },
       goal: {
-        badge: 'GOAL WIDGET',
+        badge: 'Goal widget',
         previewUrl: '/overlay/goal',
         codeKind: 'goal'
       },
       list: {
-        badge: 'LIST WIDGET',
+        badge: 'List widget',
         previewUrl: '/overlay/list',
         codeKind: 'leaderboard'
       },
       cycling: {
-        badge: 'CYCLING WIDGET',
+        badge: 'Cycling widget',
         previewUrl: '/overlay/cycling-widget',
         codeKind: 'cycling'
       }
@@ -478,7 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (badgeEl) {
         if (widget === 'list') {
           const activeList = currentListConfig();
-          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'RECENT DONATIONS' : 'TOP SUPPORTERS';
+          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'Recent donations' : 'Top supporters';
         } else {
           badgeEl.textContent = meta.badge;
         }
@@ -1686,7 +1686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.onload = (ev) => {
           imgUrlInput.value = ev.target.result;
           syncLivePreview();
-          showToast(`📁 Loaded image for item: ${file.name}`);
+          showToast(`Loaded image for item: ${file.name}`);
         };
         reader.readAsDataURL(file);
       });
@@ -1853,42 +1853,61 @@ document.addEventListener('DOMContentLoaded', () => {
   let latestUpdateInfo = null;
   let updatePollTimer = null;
 
+  // Turns the release notes into HTML. The text is escaped first, so only tags
+  // written here can reach the page. Styled by .release-notes in config.css.
   function formatReleaseNotesMarkdown(md) {
-    if (!md) return '<span style="color: var(--text-muted);">No changelog or release notes provided.</span>';
+    if (!md) return '<p>No release notes provided.</p>';
 
-    let html = md
+    const escaped = md
+      .replace(/\r\n?/g, '\n')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    // Headers ###, ##, #
-    html = html.replace(/^### (.*$)/gim, '<h5 style="color: var(--accent); margin: 14px 0 6px 0; font-size: 13.5px; font-weight: 700;">$1</h5>');
-    html = html.replace(/^## (.*$)/gim, '<h4 style="color: #f1f5f9; margin: 16px 0 8px 0; font-size: 14.5px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">$1</h4>');
-    html = html.replace(/^# (.*$)/gim, '<h3 style="color: var(--accent); margin: 18px 0 10px 0; font-size: 15.5px; font-weight: 800;">$1</h3>');
+    const inline = text => text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank">$1</a>')
+      .replace(/(^|[^">])(https?:\/\/[^\s<"']+)/g, '$1<a href="$2" target="_blank">$2</a>');
 
-    // Bold & Italic
-    html = html.replace(/\*\*(.*?)\*\*/gim, '<strong style="color: #f8fafc;">$1</strong>');
-    html = html.replace(/\*(.*?)\*/gim, '<em style="color: #cbd5e1;">$1</em>');
+    const html = [];
+    let openTag = '';
+    const open = tag => {
+      if (openTag === tag) return;
+      if (openTag) html.push(`</${openTag}>`);
+      if (tag) html.push(`<${tag}>`);
+      openTag = tag;
+    };
 
-    // Inline code `code`
-    html = html.replace(/`([^`]+)`/gim, '<code style="background: rgba(var(--accent-rgb), 0.12); color: var(--accent-light); padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: monospace; border: 1px solid rgba(var(--accent-rgb), 0.25);">$1</code>');
+    for (const line of escaped.split('\n')) {
+      const heading = line.match(/^(#{1,6}) (.*)$/);
+      const bullet = line.match(/^\s*[*-] (.*)$/);
+      const step = line.match(/^\s*\d+\. (.*)$/);
+      const quote = line.match(/^&gt; ?(.*)$/);
 
-    // Markdown links [text](url)
-    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gim, '<a href="$2" target="_blank" style="color: var(--accent-light); text-decoration: underline;">$1</a>');
-
-    // Bullet points
-    html = html.replace(/^\* (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-    html = html.replace(/^- (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-
-    // Raw URLs
-    html = html.replace(/(^|[^">])(https?:\/\/[^\s<"']+)/gim, '$1<a href="$2" target="_blank" style="color: var(--accent); text-decoration: underline;">$2</a>');
-
-    // Double newlines
-    html = html.replace(/\n\n/g, '<div style="height: 8px;"></div>');
-
-    return html;
+      if (heading) {
+        const tag = heading[1].length === 1 ? 'h3' : heading[1].length === 2 ? 'h4' : 'h5';
+        open('');
+        html.push(`<${tag}>${inline(heading[2])}</${tag}>`);
+      } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+        open('');
+        html.push('<hr>');
+      } else if (bullet || step) {
+        open(bullet ? 'ul' : 'ol');
+        html.push(`<li>${inline((bullet || step)[1])}</li>`);
+      } else if (quote) {
+        open('blockquote');
+        if (quote[1].trim()) html.push(`<p>${inline(quote[1])}</p>`);
+      } else if (line.trim()) {
+        open('');
+        html.push(`<p>${inline(line)}</p>`);
+      }
+    }
+    open('');
+    return html.join('');
   }
 
   async function checkAppUpdates(silent = true, force = false) {
@@ -1946,7 +1965,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (currentVer) currentVer.textContent = `v${data.currentVersion || '2.1.0'}`;
     if (latestVer) latestVer.textContent = `v${data.latestVersion || '2.2.0'}`;
-    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s New in this Release';
+    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s new in this release';
     if (releaseNotes) {
       releaseNotes.innerHTML = formatReleaseNotesMarkdown(data.releaseNotes);
     }
@@ -1967,14 +1986,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (data.updateAvailable) {
       if (headline) {
-        headline.innerHTML = `⚡ StreamPe <span style="color: var(--accent);">v${data.latestVersion}</span> is Available!`;
+        headline.textContent = `StreamPe v${data.latestVersion} is available`;
       }
       if (subtext) {
-        subtext.textContent = 'A new release is available with performance improvements, fixes, and new features.';
+        subtext.textContent = `You are running v${data.currentVersion}. See the release notes below for what changed.`;
       }
     } else {
       if (headline) {
-        headline.innerHTML = `✅ StreamPe is Up to Date`;
+        headline.textContent = 'StreamPe is up to date';
       }
       if (subtext) {
         subtext.textContent = `You are running the latest version of StreamPe (v${data.currentVersion}).`;
@@ -2375,7 +2394,7 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.onload = (event) => {
         setVal(urlInputId, event.target.result);
         syncLivePreview();
-        showToast(`📁 Loaded local file: ${file.name}`);
+        showToast(`Loaded local file: ${file.name}`);
       };
       reader.readAsDataURL(file);
     }
@@ -3032,8 +3051,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await saveToServer();
       if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
       showToast(e.target.checked
-        ? '<i data-lucide="shield-check"></i> Isolated Simulation Mode active (Live stats safe)'
-        : '<i data-lucide="alert-triangle"></i> Isolated Simulation Mode OFF (Tests will update Goal/Leaderboard)',
+        ? '<i data-lucide="shield-check"></i> Simulation mode is on. Live stats stay unchanged.'
+        : '<i data-lucide="alert-triangle"></i> Simulation mode is off. Tests will update the goal and leaderboard.',
         e.target.checked ? 'info' : 'warning');
     });
 
@@ -3073,7 +3092,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const logData = {
         inspectTime: new Date().toLocaleTimeString(),
-        simulationMode: isIsolated ? '🛡️ Isolated (Goal & Leaderboard untouched)' : '⚡ Live Mutation (Will update Goal & Leaderboard)',
+        simulationMode: isIsolated ? 'On (goal and leaderboard stay unchanged)' : 'Off (goal and leaderboard will be updated)',
         simulatedRawMobileNotification: rawNotif,
         parsedDetails: {
           extractedSender: sender,
@@ -3112,7 +3131,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (forcedId) rawNotif.alertTemplateId = forcedId;
 
       const c = el('sim-console');
-      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? '🛡️ ISOLATED' : '⚡ LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
+      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? 'SIMULATION' : 'LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
 
       try {
         const res = await fetch('/api/test', {
@@ -3123,7 +3142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = await res.json();
         if (c) {
           c.textContent = `[DISPATCH SUCCESS - ${new Date().toLocaleTimeString()}]\n` +
-            `Simulation Mode: ${isIsolated ? '🛡️ ISOLATED (Live stats protected)' : '⚡ LIVE MUTATION (Goal & Leaderboard updated)'}\n` +
+            `Simulation mode: ${isIsolated ? 'On (goal and leaderboard unchanged)' : 'Off (goal and leaderboard updated)'}\n` +
             `Server Output: ${JSON.stringify(data, null, 2)}\n\n` +
             `Raw Mobile Notification Payload Sent:\n${JSON.stringify(rawNotif, null, 2)}`;
         }
@@ -3238,14 +3257,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const levelStyles = {
       INFO: 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35);',
       WARN: 'background: rgba(255, 214, 0, 0.12); color: #ffd600; border: 1px solid rgba(255, 214, 0, 0.28);',
-      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 700;',
+      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 500;',
       EVENT: 'background: rgba(224, 64, 251, 0.15); color: #e040fb; border: 1px solid rgba(224, 64, 251, 0.3);',
       PARSE: 'background: rgba(0, 245, 147, 0.12); color: #00F593; border: 1px solid rgba(0, 245, 147, 0.28);',
       DEDUP: 'background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2);',
     };
 
     const badgeStyle = levelStyles[level] || 'color: #cbd5e1;';
-    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 600; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
+    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 500; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
 
     return `<div class="log-line log-level-${level.toLowerCase()}" style="margin-bottom: 3px; line-height: 1.6; font-family: inherit;"><span style="color: #475569; font-size: 10px; margin-right: 6px; user-select: none;">[${TemplateEngine.escapeHtml(timeDisplay)}]</span><span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; margin-right: 6px; letter-spacing: 0.5px; ${badgeStyle}">${level}</span>${tagHtml}<span style="color: #f1f5f9;">${TemplateEngine.escapeHtml(msg)}</span></div>`;
   }

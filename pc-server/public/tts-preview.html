@@ -24,7 +24,6 @@
       --border: #26262c;
       --border-light: rgba(255, 255, 255, 0.06);
 
-      --accent-gradient: linear-gradient(135deg, var(--accent), var(--accent-hover));
 
       --live-red: #EB0400;
       --danger: #ff4d4f;
@@ -116,7 +115,6 @@
     .engine-tab.active {
       background: var(--accent);
       color: #ffffff;
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* ── Live Healthcheck Dot ── */
@@ -193,8 +191,6 @@
     .card-title {
       font-size: 11px;
       font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
       color: var(--text-muted);
       display: flex;
       align-items: center;
@@ -258,7 +254,7 @@
     }
     .search-input:focus {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 2px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
     .search-input::placeholder {
       color: var(--text-dim);
@@ -309,7 +305,6 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* Local Windows Voice Settings Prompt Banner */
@@ -398,7 +393,6 @@
     .voice-card.active {
       background: rgba(var(--accent-rgb), 0.1);
       border: 1.5px solid var(--accent);
-      box-shadow: 0 0 12px var(--accent-glow);
     }
 
     .voice-card-left {
@@ -512,7 +506,6 @@
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
-      box-shadow: 0 0 8px var(--accent-glow);
     }
 
     /* Selected Voice Fine-Tuning Box - Pinned to bottom */
@@ -592,7 +585,7 @@
     }
     .mini-input-wrap:focus-within {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 1.5px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
     .control-num-input {
       width: 36px;
@@ -639,7 +632,6 @@
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #ffffff;
-      box-shadow: 0 0 8px var(--accent-glow);
       cursor: pointer;
       transition: transform 0.1s ease;
     }
@@ -682,8 +674,6 @@
       font-size: 10.5px;
       font-weight: 500;
       color: var(--text-dim);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
     .var-chips {
       display: flex;
@@ -710,8 +700,6 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-      transform: translateY(-1px);
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* Presets */
@@ -742,7 +730,6 @@
       background: var(--surface-3);
       color: var(--text-main);
       border-color: var(--border-accent);
-      transform: translateY(-1px);
     }
 
     /* Textarea */
@@ -763,7 +750,7 @@
     }
     textarea:focus {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 2px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
 
     /* Resolved Live Output Box */
@@ -788,8 +775,6 @@
       display: flex;
       align-items: center;
       gap: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
     .resolved-text {
       font-size: 12px;
@@ -839,7 +824,6 @@
       color: #ffffff;
       border-color: var(--accent);
       background: var(--accent);
-      box-shadow: 0 0 8px var(--accent-glow);
     }
 
     .waveform-track {
@@ -919,7 +903,6 @@
     .btn-play-preview:hover {
       background: var(--surface-3);
       border-color: var(--accent);
-      box-shadow: 0 2px 10px var(--accent-glow);
     }
     .btn-play-preview.is-playing {
       background: rgba(var(--accent-rgb), 0.15);
@@ -953,7 +936,7 @@
     }
 
     .btn-apply-accent {
-      background: var(--accent-gradient);
+      background: var(--accent);
       color: #ffffff;
       border: none;
       padding: 8px 18px;
@@ -967,11 +950,9 @@
       justify-content: center;
       gap: 6px;
       height: 36px;
-      box-shadow: 0 2px 12px var(--accent-glow);
     }
     .btn-apply-accent:hover {
       background: var(--accent-hover);
-      transform: translateY(-1px);
       box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.45);
     }
   </style>
