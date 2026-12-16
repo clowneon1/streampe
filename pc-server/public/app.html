@@ -6,6 +6,7 @@
   <title>StreamPe</title>
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="shortcut icon" type="image/png" href="/icon.png" />
+    <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/fonts.css" />
   <style>
     :root {
@@ -14,15 +15,11 @@
       --surface-hover: #18181b;
       --border-color: #26262c;
       --border-hover: rgba(255, 255, 255, 0.16);
-      --accent: #9146ff;
-      --accent-hover: #7a26e7;
-      --accent-light: #d5baff;
-      --accent-glow: rgba(145, 70, 255, 0.35);
       --text-main: #ffffff;
       --text-muted: #adadb8;
       --success: #00F593;
-      --radius-card: 8px;
-      --radius-btn: 6px;
+      --radius-card: 12px;
+      --radius-btn: 8px;
       --radius-badge: 4px;
     }
 
@@ -56,18 +53,16 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 14px 18px;
+      padding: 16px;
       background: var(--surface-card);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-card);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
     .app-logo {
       width: 42px;
       height: 42px;
       border-radius: 6px;
-      box-shadow: 0 0 16px var(--accent-glow);
       flex-shrink: 0;
     }
 
@@ -80,17 +75,17 @@
 
     .app-name {
       font-size: 16px;
-      font-weight: 800;
+      font-weight: 500;
       color: var(--text-main);
-      letter-spacing: -0.02em;
+      letter-spacing: 0;
     }
 
     .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       color: var(--success);
     }
 
@@ -99,7 +94,6 @@
       height: 7px;
       border-radius: 50%;
       background: var(--success);
-      box-shadow: 0 0 8px var(--success);
     }
 
     .tab-bar {
@@ -117,11 +111,11 @@
       border: none;
       border-radius: var(--radius-btn);
       color: var(--text-muted);
-      font-size: 12.5px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 500;
       padding: 8px 0;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .tab-btn:hover {
@@ -134,9 +128,9 @@
     }
 
     .tab-btn.active {
-      background: var(--accent);
-      color: #ffffff;
-      box-shadow: 0 2px 10px var(--accent-glow);
+      background: var(--surface-hover);
+      color: var(--text-main);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
 
     .tab-panel {
@@ -178,7 +172,6 @@
 
     .status-tile.on .tile-dot {
       background: var(--success);
-      box-shadow: 0 0 8px var(--success);
     }
 
     .tile-text {
@@ -190,7 +183,7 @@
 
     .tile-value {
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--text-main);
     }
 
@@ -205,7 +198,7 @@
       border-radius: var(--radius-btn);
       color: var(--text-muted);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       padding: 12px 4px;
       display: flex;
@@ -213,7 +206,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .app-footer {
@@ -228,76 +221,20 @@
       background: var(--surface-card);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-card);
-      padding: 14px 16px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      gap: 12px;
     }
 
-    .section-card[hidden],
-    .phone-note[hidden] {
+    .section-card[hidden] {
       display: none;
-    }
-
-    .pairing-request-card {
-      border-color: #b98a2f;
-    }
-
-    .phone-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .phone-list:empty {
-      display: none;
-    }
-
-    .phone-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 9px;
-      background: var(--surface-hover);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-btn);
-    }
-
-    .phone-row-text {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-
-    .phone-row-name {
-      font-size: 12px;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .phone-row-detail,
-    .phone-note {
-      font-size: 10.5px;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-
-    .phone-row button {
-      height: 26px;
-      padding: 0 10px;
-      font-size: 11px;
     }
 
     .card-title {
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
       color: var(--text-muted);
     }
 
@@ -312,9 +249,9 @@
       border: 1px solid var(--border-color);
       border-radius: var(--radius-btn);
       padding: 9px 12px;
-      font-size: 12.5px;
-      color: var(--accent-light);
-      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 500;
       outline: none;
       font-family: 'Fira Code', monospace;
       transition: border-color 0.2s ease;
@@ -330,19 +267,19 @@
       color: var(--text-main);
       border-radius: var(--radius-btn);
       padding: 0 12px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-copy:hover {
-      background: rgba(145, 70, 255, 0.15);
-      border-color: var(--accent);
-      color: var(--accent-light);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-hover);
+      color: var(--text-main);
     }
 
     .checkbox-row {
@@ -362,16 +299,18 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
 
     .checkbox-title {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-main);
     }
 
     .checkbox-sub {
       font-size: 11px;
+      overflow-wrap: anywhere;
       color: var(--text-muted);
     }
 
@@ -388,7 +327,7 @@
       position: relative;
       outline: none;
       flex-shrink: 0;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
       display: grid;
       place-content: center;
     }
@@ -420,38 +359,79 @@
       border-radius: var(--radius-btn);
       padding: 14px;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 4px 16px var(--accent-glow);
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
     }
 
     .btn-primary:hover {
       background: var(--accent-hover);
-      box-shadow: 0 6px 20px rgba(145, 70, 255, 0.5);
-      transform: translateY(-1px);
     }
 
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .row-actions-end {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .row-static {
+      cursor: default;
+    }
+    .row-divided {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-color);
+    }
+    .field-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 10px;
+      font-size: 13px;
+      background: var(--surface-card);
+      color: inherit;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-btn);
+    }
+    .btn-small {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+    .btn-with-icon {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
     #toast {
       position: fixed;
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%) translateY(50px);
       background: #18181b;
-      color: var(--accent-light);
-      border: 1px solid rgba(145, 70, 255, 0.4);
-      font-weight: 700;
+      color: var(--text-main);
+      border: 1px solid var(--border-hover);
+      font-weight: 500;
       padding: 8px 16px;
       border-radius: var(--radius-btn);
       font-size: 12px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
       opacity: 0;
-      transition: all 0.3s ease;
+      transition: opacity 0.3s ease, transform 0.3s ease;
       pointer-events: none;
     }
 
@@ -488,7 +468,7 @@
 
     <!-- Connection URL Card -->
     <div class="section-card">
-      <span class="card-title">Mobile &amp; OBS Connection URL</span>
+      <span class="card-title">Mobile and OBS connection URL</span>
       <div class="input-row">
         <input type="text" id="input-connection-url" class="url-input" readonly value="Loading Connection URL..." />
         <button type="button" class="btn-copy" id="btn-copy-url">
@@ -503,7 +483,7 @@
 
     <!-- Live Status Card -->
     <div class="section-card">
-      <span class="card-title">Live Status</span>
+      <span class="card-title">Live status</span>
       <div class="status-grid">
         <div class="status-tile" id="tile-phone">
           <span class="tile-dot"></span>
@@ -522,19 +502,6 @@
       </div>
     </div>
 
-    <!-- New phone asking to connect (shown only when one is waiting) -->
-    <div class="section-card pairing-request-card" id="pairing-requests-card" hidden>
-      <span class="card-title">New phone wants to connect</span>
-      <div class="phone-list" id="pairing-requests-list"></div>
-      <span class="phone-note">Allow it only if this is your phone. Payments from a phone you have not allowed are ignored.</span>
-    </div>
-
-    <!-- Old phone app notice (shown only after one tried to connect) -->
-    <div class="section-card pairing-request-card" id="outdated-phone-card" hidden>
-      <span class="card-title">Phone app needs an update</span>
-      <span class="phone-note">A phone with an older StreamPe app tried to connect. Update the phone app to this version, then connect again.</span>
-    </div>
-
     <!-- Main action -->
     <button type="button" id="btn-open-control-panel" class="btn-primary">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -543,7 +510,7 @@
 
     <!-- Folder shortcuts -->
     <div class="section-card">
-      <span class="card-title">Open Folder</span>
+      <span class="card-title">Open folder</span>
       <div class="shortcut-grid">
         <button type="button" id="btn-open-logs" class="btn-shortcut" title="">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
@@ -569,11 +536,11 @@
 
     <!-- Settings Group Card -->
     <div class="section-card">
-      <span class="card-title">System Preferences</span>
+      <span class="card-title">System preferences</span>
 
       <label class="checkbox-row" for="chk-start-startup">
         <div class="checkbox-label">
-          <span class="checkbox-title">Start on Windows Boot</span>
+          <span class="checkbox-title">Start on Windows boot</span>
           <span class="checkbox-sub">Automatically launch server when system starts</span>
         </div>
         <input type="checkbox" id="chk-start-startup" class="custom-checkbox" />
@@ -581,75 +548,66 @@
 
       <label class="checkbox-row" for="chk-start-minimized">
         <div class="checkbox-label">
-          <span class="checkbox-title">Start Minimized to Tray</span>
+          <span class="checkbox-title">Start minimized to tray</span>
           <span class="checkbox-sub">Launch directly in the background on startup</span>
         </div>
         <input type="checkbox" id="chk-start-minimized" class="custom-checkbox" />
       </label>
     </div>
 
-    <!-- Paired Phones Card -->
-    <div class="section-card" id="paired-phones-card">
-      <span class="card-title">Paired Phones</span>
-      <div class="phone-list" id="paired-phones-list"></div>
-      <span class="phone-note" id="paired-phones-empty">No phone is paired yet. The first phone that connects is paired automatically.</span>
-    </div>
-
     <!-- Dashboard Password Card -->
     <div class="section-card" id="password-card">
-      <span class="card-title">Dashboard Password</span>
+      <span class="card-title">Dashboard password</span>
 
-      <div class="checkbox-row" style="cursor: default;">
+      <div class="checkbox-row row-static">
         <div class="checkbox-label">
           <span class="checkbox-title">Require sign-in from other devices</span>
           <span class="checkbox-sub" id="password-status">Loading…</span>
         </div>
       </div>
 
-      <div style="display: flex; gap: 6px; margin-top: 4px;">
+      <div class="row-actions">
         <input type="password" id="input-admin-password" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New dashboard password"
-          style="flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 11.5px; background: var(--surface-card); color: inherit; border: 1px solid var(--border-color); border-radius: var(--radius-btn);" />
-        <button type="button" id="btn-set-password" class="btn-copy" style="height: 28px; padding: 0 10px; font-size: 11px;">Set</button>
-        <button type="button" id="btn-remove-password" class="btn-copy" style="height: 28px; padding: 0 10px; font-size: 11px; display: none;">Turn off</button>
+          class="field-input" />
+        <button type="button" id="btn-set-password" class="btn-copy btn-small">Set</button>
+        <button type="button" id="btn-remove-password" class="btn-copy btn-small" style="display: none;">Turn off</button>
       </div>
     </div>
 
     <!-- Storage Root Card -->
     <div class="section-card" id="storage-card">
-      <span class="card-title">Storage Directory</span>
+      <span class="card-title">Storage directory</span>
 
-      <div class="checkbox-row" style="cursor: default;">
+      <div class="checkbox-row row-static">
         <div class="checkbox-label">
-          <span class="checkbox-title">Storage Root</span>
+          <span class="checkbox-title">Storage root</span>
           <span class="checkbox-sub" id="display-path-root">Loading…</span>
         </div>
-        <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button type="button" id="btn-reset-paths" class="btn-copy" title="Use default" style="height: 28px; padding: 0 10px; font-size: 11px;">Default</button>
-          <button type="button" id="btn-browse-root" class="btn-copy" title="Pick folder" style="height: 28px; padding: 0 10px; font-size: 11px; display: flex; align-items: center; gap: 5px;">
+        <div class="row-actions-end">
+          <button type="button" id="btn-reset-paths" class="btn-copy btn-small" title="Use default">Default</button>
+          <button type="button" id="btn-browse-root" class="btn-copy btn-small btn-with-icon" title="Pick folder">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
             Browse
           </button>
         </div>
       </div>
 
-      <label class="checkbox-row" for="chk-copy-data" style="margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+      <label class="checkbox-row row-divided" for="chk-copy-data">
         <div class="checkbox-label">
-          <span class="checkbox-title" style="font-size: 12px;">Copy current data &amp; profiles</span>
-          <span class="checkbox-sub" style="font-size: 11px;">Copy transaction history &amp; configs when changing folder</span>
+          <span class="checkbox-title">Copy current data and profiles</span>
+          <span class="checkbox-sub">Copy transaction history and configs when changing folder</span>
         </div>
         <input type="checkbox" id="chk-copy-data" class="custom-checkbox" />
       </label>
 
-      <div id="storage-hint" style="font-size: 10.5px; color: var(--text-muted); display: none; margin-top: 4px;">
-        ↻ &nbsp;Requires restart to take effect
-      </div>
+      <div id="storage-hint" class="hint" style="display: none;">Requires a restart to take effect</div>
     </div>
 
     </div>
 
   </div>
 
-  <div id="toast">Copied to clipboard!</div>
+  <div id="toast">Copied to clipboard</div>
 
   <script src="js/auth-client.js"></script>
   <script src="js/app.js"></script>

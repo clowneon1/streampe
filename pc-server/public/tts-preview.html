@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StreamPe Voice Lab &amp; TTS Studio</title>
+  <title>StreamPe voice lab and TTS studio</title>
+    <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/fonts.css" />
   <script src="/js/lib/handlebars.min.js"></script>
   <script src="/js/template-engine.js"></script>
@@ -22,13 +23,7 @@
 
       --border: #26262c;
       --border-light: rgba(255, 255, 255, 0.06);
-      --border-accent: rgba(145, 70, 255, 0.4);
 
-      --accent: #9146ff;              /* StreamPe / Twitch Purple */
-      --accent-hover: #7a26e7;
-      --accent-light: #d5baff;
-      --accent-glow: rgba(145, 70, 255, 0.25);
-      --accent-gradient: linear-gradient(135deg, #9146ff 0%, #7026e7 100%);
 
       --live-red: #EB0400;
       --danger: #ff4d4f;
@@ -110,7 +105,7 @@
       padding: 4px 10px;
       border-radius: var(--radius-sm);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.15s ease;
     }
@@ -120,7 +115,6 @@
     .engine-tab.active {
       background: var(--accent);
       color: #ffffff;
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* ── Live Healthcheck Dot ── */
@@ -196,9 +190,7 @@
 
     .card-title {
       font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-weight: 500;
       color: var(--text-muted);
       display: flex;
       align-items: center;
@@ -208,7 +200,7 @@
     .badge-count {
       font-size: 10.5px;
       font-family: 'Fira Code', monospace;
-      font-weight: 600;
+      font-weight: 500;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text-muted);
@@ -223,7 +215,7 @@
       color: var(--text-main);
       padding: 3px 8px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       border-radius: var(--radius-sm);
       display: inline-flex;
       align-items: center;
@@ -262,7 +254,7 @@
     }
     .search-input:focus {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 2px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
     .search-input::placeholder {
       color: var(--text-dim);
@@ -313,7 +305,6 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* Local Windows Voice Settings Prompt Banner */
@@ -348,7 +339,7 @@
       padding: 3px 8px;
       border-radius: var(--radius-sm);
       font-size: 10.5px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -400,9 +391,8 @@
       border-color: #3f3e46;
     }
     .voice-card.active {
-      background: rgba(145, 70, 255, 0.1);
+      background: rgba(var(--accent-rgb), 0.1);
       border: 1.5px solid var(--accent);
-      box-shadow: 0 0 12px var(--accent-glow);
     }
 
     .voice-card-left {
@@ -416,8 +406,8 @@
       width: 32px;
       height: 32px;
       border-radius: var(--radius-sm);
-      background: rgba(145, 70, 255, 0.15);
-      border: 1px solid rgba(145, 70, 255, 0.3);
+      background: rgba(var(--accent-rgb), 0.15);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
       color: var(--accent-light);
       display: flex;
       align-items: center;
@@ -438,7 +428,7 @@
     }
     .voice-name {
       font-size: 12.5px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--text-main);
       white-space: nowrap;
       overflow: hidden;
@@ -447,12 +437,12 @@
     }
     .tag-accent {
       font-size: 10px;
-      font-weight: 600;
+      font-weight: 500;
       padding: 1px 6px;
       border-radius: var(--radius-sm);
-      background: rgba(145, 70, 255, 0.18);
+      background: rgba(var(--accent-rgb), 0.18);
       color: var(--accent-light);
-      border: 1px solid rgba(145, 70, 255, 0.35);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -489,7 +479,7 @@
       padding: 4px 8px;
       border-radius: var(--radius-sm);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -516,7 +506,6 @@
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
-      box-shadow: 0 0 8px var(--accent-glow);
     }
 
     /* Selected Voice Fine-Tuning Box - Pinned to bottom */
@@ -545,7 +534,7 @@
     }
     .tuning-title {
       font-size: 11.5px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--text-main);
       white-space: nowrap;
       overflow: hidden;
@@ -556,8 +545,8 @@
       font-size: 10px;
       font-family: 'Fira Code', monospace;
       color: var(--accent-light);
-      background: rgba(145, 70, 255, 0.15);
-      border: 1px solid rgba(145, 70, 255, 0.3);
+      background: rgba(var(--accent-rgb), 0.15);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
       padding: 1px 6px;
       border-radius: var(--radius-sm);
       white-space: nowrap;
@@ -581,7 +570,7 @@
     }
     .control-label {
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-muted);
     }
     .mini-input-wrap {
@@ -596,7 +585,7 @@
     }
     .mini-input-wrap:focus-within {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 1.5px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
     .control-num-input {
       width: 36px;
@@ -606,7 +595,7 @@
       color: var(--accent-light);
       font-family: 'Fira Code', monospace;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 500;
       text-align: right;
       padding: 0;
       -moz-appearance: textfield;
@@ -619,7 +608,7 @@
     .mini-suffix {
       font-size: 10.5px;
       font-family: 'Fira Code', monospace;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-dim);
     }
     .range-wrap {
@@ -643,7 +632,6 @@
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #ffffff;
-      box-shadow: 0 0 8px var(--accent-glow);
       cursor: pointer;
       transition: transform 0.1s ease;
     }
@@ -684,10 +672,8 @@
     }
     .var-bar-label {
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--text-dim);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
     .var-chips {
       display: flex;
@@ -696,8 +682,8 @@
       flex-wrap: wrap;
     }
     .var-chip {
-      background: rgba(145, 70, 255, 0.12);
-      border: 1px solid rgba(145, 70, 255, 0.28);
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
       color: var(--accent-light);
       padding: 3px 8px;
       font-size: 11px;
@@ -714,8 +700,6 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-      transform: translateY(-1px);
-      box-shadow: 0 2px 8px var(--accent-glow);
     }
 
     /* Presets */
@@ -746,7 +730,6 @@
       background: var(--surface-3);
       color: var(--text-main);
       border-color: var(--border-accent);
-      transform: translateY(-1px);
     }
 
     /* Textarea */
@@ -767,13 +750,13 @@
     }
     textarea:focus {
       border-color: var(--border-accent);
-      box-shadow: 0 0 0 2px var(--accent-glow);
+      box-shadow: 0 0 0 1px var(--accent);
     }
 
     /* Resolved Live Output Box */
     .resolved-box {
-      background: rgba(145, 70, 255, 0.04);
-      border: 1px dashed rgba(145, 70, 255, 0.28);
+      background: rgba(var(--accent-rgb), 0.04);
+      border: 1px dashed rgba(var(--accent-rgb), 0.28);
       border-radius: var(--radius-md);
       padding: 8px 12px;
       display: flex;
@@ -787,13 +770,11 @@
     }
     .resolved-label {
       font-size: 10px;
-      font-weight: 700;
+      font-weight: 500;
       color: var(--accent-light);
       display: flex;
       align-items: center;
       gap: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
     .resolved-text {
       font-size: 12px;
@@ -843,7 +824,6 @@
       color: #ffffff;
       border-color: var(--accent);
       background: var(--accent);
-      box-shadow: 0 0 8px var(--accent-glow);
     }
 
     .waveform-track {
@@ -910,7 +890,7 @@
       border: 1px solid var(--border);
       padding: 8px 14px;
       border-radius: var(--radius-md);
-      font-weight: 700;
+      font-weight: 500;
       font-size: 12.5px;
       cursor: pointer;
       transition: all 0.18s ease;
@@ -923,10 +903,9 @@
     .btn-play-preview:hover {
       background: var(--surface-3);
       border-color: var(--accent);
-      box-shadow: 0 2px 10px var(--accent-glow);
     }
     .btn-play-preview.is-playing {
-      background: rgba(145, 70, 255, 0.15);
+      background: rgba(var(--accent-rgb), 0.15);
       border-color: var(--accent);
       color: var(--accent-light);
     }
@@ -957,12 +936,12 @@
     }
 
     .btn-apply-accent {
-      background: var(--accent-gradient);
+      background: var(--accent);
       color: #ffffff;
       border: none;
       padding: 8px 18px;
       border-radius: var(--radius-md);
-      font-weight: 700;
+      font-weight: 500;
       font-size: 12.5px;
       cursor: pointer;
       transition: all 0.18s ease;
@@ -971,12 +950,10 @@
       justify-content: center;
       gap: 6px;
       height: 36px;
-      box-shadow: 0 2px 12px var(--accent-glow);
     }
     .btn-apply-accent:hover {
       background: var(--accent-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 16px rgba(145, 70, 255, 0.45);
+      box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.45);
     }
   </style>
 </head>
@@ -986,7 +963,7 @@
   <div class="lab-banner">
     <div class="lab-subtitle">
       <i data-lucide="sparkles" style="width: 14px; height: 14px; color: var(--accent);"></i>
-      Test speech templates with real stream variables &amp; fine-tune voice acoustics
+      Test speech templates with real stream variables and fine-tune voice acoustics
     </div>
 
     <!-- Engine Switcher Tabs -->
@@ -1027,7 +1004,7 @@
         <!-- Filter Pills Container (Populated dynamically) -->
         <div class="filter-pills" id="filterPillsContainer">
           <button class="filter-pill active" data-filter="all">All Voices</button>
-          <button class="filter-pill" data-filter="indian">Indian &amp; Regional</button>
+          <button class="filter-pill" data-filter="indian">Indian and regional</button>
           <button class="filter-pill" data-filter="english">English (US/UK)</button>
           <button class="filter-pill" data-filter="global">Global AI</button>
           <button class="filter-pill" data-filter="female">Female</button>
@@ -1124,12 +1101,12 @@
             <i data-lucide="message-square" style="width: 13px; height: 13px; color: var(--accent);"></i>
             Speech Message Template
           </span>
-          <span id="char-counter" style="font-size: 11px; color: var(--accent-light); font-weight: 700; font-family: 'Fira Code', monospace;">68 / 200 chars</span>
+          <span id="char-counter" style="font-size: 11px; color: var(--accent-light); font-weight: 500; font-family: 'Fira Code', monospace;">68 / 200 chars</span>
         </div>
 
         <!-- Active Voice (styled like preset box) -->
         <div class="preset-chips-wrap">
-          <span style="font-size: 11px; color: var(--text-dim); font-weight: 600; margin-right: 2px;">Active Voice:</span>
+          <span style="font-size: 11px; color: var(--text-dim); font-weight: 500; margin-right: 2px;">Active Voice:</span>
           <div class="preset-chips">
             <div class="active-voice-box">
               <i data-lucide="mic" style="width: 11px; height: 11px; color: var(--accent-light);"></i>
@@ -1153,7 +1130,7 @@
 
         <!-- Sample Presets -->
         <div class="preset-chips-wrap">
-          <span style="font-size: 11px; color: var(--text-dim); font-weight: 600; margin-right: 2px;">Presets:</span>
+          <span style="font-size: 11px; color: var(--text-dim); font-weight: 500; margin-right: 2px;">Presets:</span>
           <div class="preset-chips">
             <button class="preset-chip-btn" data-click="setPreset" data-arg="{{sender}} ne {{amountValue}} rupaye bheje {{sourceApp}} se! Bhai maza aa gaya, super stream!">Hinglish (Numeric)</button>
             <button class="preset-chip-btn" data-click="setPreset" data-arg="{{sender}} sent {{amount}} via {{sourceApp}}. Thank you so much for supporting!">English Mix</button>
@@ -1223,7 +1200,7 @@
     
     <button id="btn-apply" class="btn-apply-accent" data-click="applySettingsToParent">
       <i data-lucide="check" style="width: 14px; height: 14px;"></i>
-      <span>Save &amp; Apply Voice</span>
+      <span>Save and apply voice</span>
     </button>
   </div>
 

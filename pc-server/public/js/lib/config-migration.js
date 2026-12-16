@@ -322,16 +322,53 @@
     return parsed;
   }
 
+  /**
+   * Profiles saved with a hard-coded accent follow the project accent (theme.css).
+   * Colour fields keep hex values, because colour pickers need hex. Stored CSS and HTML
+   * use the theme tokens, so overlays follow the theme after this migration.
+   * Purple profiles and profiles saved during the short yellow-accent period both
+   * resolve to the current accent.
+   */
+  const PURPLE_TO_ACCENT_HEX = [
+    [/#e0a843/gi, '#9146ff'],
+    [/#c98f2e/gi, '#7a26e7'],
+    [/#f2c56e/gi, '#d5baff'],
+    [/rgba\(224,\s*168,\s*67,/gi, 'rgba(145, 70, 255,']
+  ];
+  const PURPLE_TO_ACCENT_TOKEN = [
+    [/#9146ff/gi, 'var(--accent)'],
+    [/#7a26e7/gi, 'var(--accent-hover)'],
+    [/#d5baff/gi, 'var(--accent-light)'],
+    [/#c499ff/gi, 'var(--accent-light)'],
+    [/rgba\(145,\s*70,\s*255,/gi, 'rgba(var(--accent-rgb),']
+  ];
+  const CSS_KEY = /css|html/i;
+
+  function upgradeAccentTokens(value, key) {
+    if (typeof value === 'string') {
+      const rules = CSS_KEY.test(key || '') ? PURPLE_TO_ACCENT_TOKEN : PURPLE_TO_ACCENT_HEX;
+      return rules.reduce((s, [re, to]) => s.replace(re, to), value);
+    }
+    if (Array.isArray(value)) return value.map(v => upgradeAccentTokens(v, key));
+    if (isObject(value)) {
+      const out = {};
+      Object.keys(value).forEach(k => { out[k] = upgradeAccentTokens(value[k], k); });
+      return out;
+    }
+    return value;
+  }
+
   const ConfigMigration = {
     isVersion2,
     isWidgetConfigJson,
     widgetConfigToV1,
     upgradeLegacyTokens,
+    upgradeAccentTokens: config => upgradeAccentTokens(config, ''),
 
     /** Any generation of config in, normalized v2 config out. */
     migrate(raw) {
       if (!isObject(raw)) return ConfigSchema.createDefaultConfig();
-      const upgraded = upgradeLegacyTokens(raw);
+      const upgraded = upgradeAccentTokens(upgradeLegacyTokens(raw), '');
       if (isVersion2(upgraded)) return ConfigSchema.normalizeConfig(upgraded);
       const v1 = isWidgetConfigJson(upgraded) ? widgetConfigToV1(upgraded) : upgraded;
       return ConfigSchema.normalizeConfig(v1ToV2(v1));

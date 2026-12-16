@@ -68,8 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const input = document.getElementById('input-connection-url');
       if (input && input.value) {
         navigator.clipboard.writeText(input.value)
-          .then(() => showToast('Copied Connection URL!'))
-          .catch(() => showToast('Copied URL!'));
+          .then(() => showToast('Copied connection URL'))
+          .catch(() => showToast('Copied URL'));
       }
     });
   }
@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start on Boot Enabled' : 'Start on Boot Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start on boot enabled' : 'Start on boot disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update boot setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update boot setting'); }
     });
@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start Minimized Enabled' : 'Start Minimized Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start minimized enabled' : 'Start minimized disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update setting'); }
     });
@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.ok) {
           defaultResolved = data.resolved || defaultResolved;
           if (hint) hint.style.display = 'block';
-          showToast(shouldCopy ? 'Saved & Data Copied' : 'Saved');
+          showToast(shouldCopy ? 'Saved and data copied' : 'Saved');
         } else { showToast('Failed to save path'); }
       } catch (e) { showToast('Error saving path'); }
     }
@@ -296,90 +296,10 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch(() => { status.textContent = 'Could not load password status'; });
   }
 
-  // Phone pairing: allow or deny a waiting phone, list and remove paired ones
-  function phoneRow(name, detail, buttons) {
-    const row = document.createElement('div');
-    row.className = 'phone-row';
-    const text = document.createElement('div');
-    text.className = 'phone-row-text';
-    const nameEl = document.createElement('span');
-    nameEl.className = 'phone-row-name';
-    nameEl.textContent = name;
-    const detailEl = document.createElement('span');
-    detailEl.className = 'phone-row-detail';
-    detailEl.textContent = detail;
-    text.append(nameEl, detailEl);
-    row.append(text);
-    for (const [label, onClick] of buttons) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn-copy';
-      button.textContent = label;
-      button.addEventListener('click', onClick);
-      row.append(button);
-    }
-    return row;
-  }
-
-  async function pairingAction(action, phoneId, doneMessage) {
-    try {
-      const res = await fetch(`/api/pairing/${action}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneId })
-      });
-      const data = await res.json().catch(() => ({}));
-      showToast(res.ok && data.ok ? doneMessage : (data.error || 'That did not work. Try again.'));
-    } catch (_) {
-      showToast('Could not reach the StreamPe server');
-    }
-    fetchPairing();
-  }
-
-  function showPairing(data) {
-    const requestsCard = document.getElementById('pairing-requests-card');
-    const requestsList = document.getElementById('pairing-requests-list');
-    const pairedList = document.getElementById('paired-phones-list');
-    const pairedEmpty = document.getElementById('paired-phones-empty');
-    const outdatedCard = document.getElementById('outdated-phone-card');
-    if (!requestsCard || !requestsList || !pairedList) return;
-
-    const pending = Array.isArray(data.pending) ? data.pending : [];
-    requestsList.replaceChildren(...pending.map(phone => phoneRow(
-      phone.name,
-      phone.ip ? `Asking from ${phone.ip}` : 'Asking to connect',
-      [
-        ['Allow', () => pairingAction('approve', phone.id, `${phone.name} can now send payments`)],
-        ['Deny', () => pairingAction('deny', phone.id, `${phone.name} was not allowed`)]
-      ]
-    )));
-    requestsCard.hidden = pending.length === 0;
-
-    const phones = Array.isArray(data.phones) ? data.phones : [];
-    pairedList.replaceChildren(...phones.map(phone => phoneRow(
-      phone.name,
-      phone.connected ? 'Connected now' : `Last seen ${new Date(phone.lastSeenAt).toLocaleString()}`,
-      [['Remove', () => pairingAction('remove', phone.id, `${phone.name} was removed`)]]
-    )));
-    if (pairedEmpty) pairedEmpty.hidden = phones.length > 0;
-
-    // Show the update notice for ten minutes after an old phone app tried to connect.
-    if (outdatedCard) outdatedCard.hidden = !(data.outdatedPhoneSeenAt && Date.now() - data.outdatedPhoneSeenAt < 10 * 60 * 1000);
-  }
-
-  async function fetchPairing() {
-    try {
-      const res = await fetch('/api/pairing');
-      if (res.ok) showPairing(await res.json());
-    } catch (_) { }
-  }
-
   // Boot
   initTabs();
   fetchNetworkInfo();
   setInterval(fetchNetworkInfo, 5000);
-  fetchPairing();
-  setInterval(fetchPairing, 3000);
   initDashboardPassword();
   initStartupCheckbox();
   initStartMinimizedCheckbox();
