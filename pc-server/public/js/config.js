@@ -293,22 +293,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     widgetTargetMap: {
       alerts: {
-        badge: 'ALERTS',
+        badge: 'Alerts',
         previewUrl: '/overlay/alert',
         codeKind: 'alert'
       },
       goal: {
-        badge: 'GOAL WIDGET',
+        badge: 'Goal widget',
         previewUrl: '/overlay/goal',
         codeKind: 'goal'
       },
       list: {
-        badge: 'LIST WIDGET',
+        badge: 'List widget',
         previewUrl: '/overlay/list',
         codeKind: 'leaderboard'
       },
       cycling: {
-        badge: 'CYCLING WIDGET',
+        badge: 'Cycling widget',
         previewUrl: '/overlay/cycling-widget',
         codeKind: 'cycling'
       }
@@ -478,7 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (badgeEl) {
         if (widget === 'list') {
           const activeList = currentListConfig();
-          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'RECENT DONATIONS' : 'TOP SUPPORTERS';
+          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'Recent donations' : 'Top supporters';
         } else {
           badgeEl.textContent = meta.badge;
         }
@@ -1686,7 +1686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.onload = (ev) => {
           imgUrlInput.value = ev.target.result;
           syncLivePreview();
-          showToast(`📁 Loaded image for item: ${file.name}`);
+          showToast(`Loaded image for item: ${file.name}`);
         };
         reader.readAsDataURL(file);
       });
@@ -2375,7 +2375,7 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.onload = (event) => {
         setVal(urlInputId, event.target.result);
         syncLivePreview();
-        showToast(`📁 Loaded local file: ${file.name}`);
+        showToast(`Loaded local file: ${file.name}`);
       };
       reader.readAsDataURL(file);
     }
@@ -3032,8 +3032,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await saveToServer();
       if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
       showToast(e.target.checked
-        ? '<i data-lucide="shield-check"></i> Isolated Simulation Mode active (Live stats safe)'
-        : '<i data-lucide="alert-triangle"></i> Isolated Simulation Mode OFF (Tests will update Goal/Leaderboard)',
+        ? '<i data-lucide="shield-check"></i> Simulation mode is on. Live stats stay unchanged.'
+        : '<i data-lucide="alert-triangle"></i> Simulation mode is off. Tests will update the goal and leaderboard.',
         e.target.checked ? 'info' : 'warning');
     });
 
@@ -3073,7 +3073,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const logData = {
         inspectTime: new Date().toLocaleTimeString(),
-        simulationMode: isIsolated ? '🛡️ Isolated (Goal & Leaderboard untouched)' : '⚡ Live Mutation (Will update Goal & Leaderboard)',
+        simulationMode: isIsolated ? 'On (goal and leaderboard stay unchanged)' : 'Off (goal and leaderboard will be updated)',
         simulatedRawMobileNotification: rawNotif,
         parsedDetails: {
           extractedSender: sender,
@@ -3112,7 +3112,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (forcedId) rawNotif.alertTemplateId = forcedId;
 
       const c = el('sim-console');
-      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? '🛡️ ISOLATED' : '⚡ LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
+      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? 'SIMULATION' : 'LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
 
       try {
         const res = await fetch('/api/test', {
@@ -3123,7 +3123,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = await res.json();
         if (c) {
           c.textContent = `[DISPATCH SUCCESS - ${new Date().toLocaleTimeString()}]\n` +
-            `Simulation Mode: ${isIsolated ? '🛡️ ISOLATED (Live stats protected)' : '⚡ LIVE MUTATION (Goal & Leaderboard updated)'}\n` +
+            `Simulation mode: ${isIsolated ? 'On (goal and leaderboard unchanged)' : 'Off (goal and leaderboard updated)'}\n` +
             `Server Output: ${JSON.stringify(data, null, 2)}\n\n` +
             `Raw Mobile Notification Payload Sent:\n${JSON.stringify(rawNotif, null, 2)}`;
         }
@@ -3238,14 +3238,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const levelStyles = {
       INFO: 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35);',
       WARN: 'background: rgba(255, 214, 0, 0.12); color: #ffd600; border: 1px solid rgba(255, 214, 0, 0.28);',
-      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 700;',
+      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 500;',
       EVENT: 'background: rgba(224, 64, 251, 0.15); color: #e040fb; border: 1px solid rgba(224, 64, 251, 0.3);',
       PARSE: 'background: rgba(0, 245, 147, 0.12); color: #00F593; border: 1px solid rgba(0, 245, 147, 0.28);',
       DEDUP: 'background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2);',
     };
 
     const badgeStyle = levelStyles[level] || 'color: #cbd5e1;';
-    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 600; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
+    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 500; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
 
     return `<div class="log-line log-level-${level.toLowerCase()}" style="margin-bottom: 3px; line-height: 1.6; font-family: inherit;"><span style="color: #475569; font-size: 10px; margin-right: 6px; user-select: none;">[${TemplateEngine.escapeHtml(timeDisplay)}]</span><span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; margin-right: 6px; letter-spacing: 0.5px; ${badgeStyle}">${level}</span>${tagHtml}<span style="color: #f1f5f9;">${TemplateEngine.escapeHtml(msg)}</span></div>`;
   }

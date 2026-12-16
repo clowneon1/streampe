@@ -43,6 +43,7 @@ const tests = [
   { name: 'Phone Pairing Dialog and Tab Tests', file: 'tests/test-pairing-panel.js' },
   { name: 'Home Panel Unslop (Desktop Window) Tests', file: 'tests/test-home-unslop.js' },
   { name: 'Settings Tab Unslop (Desktop Window) Tests', file: 'tests/test-settings-unslop.js' },
+  { name: 'Dashboard Leftovers Unslop Tests', file: 'tests/test-dashboard-leftovers-unslop.js' },
   { name: 'Sign-in Page Unslop Tests', file: 'tests/test-login-unslop.js' },
   { name: 'Single Accent Theme (theme.css) Tests', file: 'tests/test-theme-unslop.js' },
   { name: 'Saved Profiles Follow The Accent Theme Tests', file: 'tests/test-profile-accent-unslop.js' },
