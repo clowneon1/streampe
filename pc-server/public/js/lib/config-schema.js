@@ -549,13 +549,32 @@
     }
   };
 
+  // The ten offline voices. "sid" is the number the voice engine knows them by.
+  const OFFLINE_VOICES = Array.from({ length: 10 }, (_, sid) => ({
+    id: `voice-${sid + 1}`,
+    sid,
+    name: `Voice ${sid + 1}`,
+    gender: sid < 5 ? 'Female' : 'Male'
+  }));
+
+  // Male voices of the online service used before 2.5, so a saved template
+  // keeps a male or female voice when it moves to an offline one.
+  const OLD_MALE_VOICES = /-(Prabhat|Madhur|Manohar|Valluvar|Mohan|Bashkar|Niranjan|Gagan|Midhun|Salman|Guy|Andrew|Brian|Christopher|Eric|Roger|Steffan|Davis|Ryan|Thomas|William|Liam|Connor|Wayne|Mitchell|Luke|James|Elimu|Chilemba|Abeo)[A-Za-z]*Neural$/;
+
+  function offlineVoice(id) {
+    const known = OFFLINE_VOICES.find(v => v.id === id);
+    return known || OFFLINE_VOICES[OLD_MALE_VOICES.test(String(id || '')) ? 5 : 0];
+  }
+
+  const cleanSpeechLanguage = (value) => (value === 'en' ? 'en' : 'hi');
+
   const TTS_DEFAULTS = {
     enabled: false,
     template: '{{sender}} ne {{amountValue}} rupees bheje.',
-    provider: 'edge',
-    voice: 'en-IN-NeerjaNeural',
+    provider: 'offline',
+    voice: 'voice-1',
+    language: 'hi',
     rate: 1.0,
-    pitch: 0,
     volume: 100,
     delay: 400,
     maxChars: 200
@@ -694,12 +713,17 @@
 
   function normalizeTTS(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    // Anything that is not the computer's own voice is an offline voice now.
+    const provider = src.provider === 'local' ? 'local' : TTS_DEFAULTS.provider;
+    const voice = str(src.voice, '');
+    // Old voices named their language: Indian ones read Hinglish, others English.
+    const wasEnglish = /^[a-z]{2,3}-[A-Z]{2}-.+Neural$/.test(voice) && !/^[a-z]{2,3}-IN-/.test(voice);
     return {
       enabled: bool(src.enabled, TTS_DEFAULTS.enabled),
       template: str(src.template, TTS_DEFAULTS.template),
-      provider: str(src.provider, TTS_DEFAULTS.provider),
-      voice: str(src.voice, TTS_DEFAULTS.voice),
-      language: str(src.language, TTS_DEFAULTS.language),
+      provider,
+      voice: provider === 'local' ? voice : offlineVoice(voice).id,
+      language: cleanSpeechLanguage(src.language || (wasEnglish ? 'en' : 'hi')),
       engine: str(src.engine, TTS_DEFAULTS.engine),
       instructions: str(src.instructions, TTS_DEFAULTS.instructions),
       rate: num(src.rate, TTS_DEFAULTS.rate, 0.5, 2.0),
@@ -735,6 +759,9 @@
     WIDGET_DEFAULTS,
     TEMPLATE_DEFAULTS,
     TTS_DEFAULTS,
+    OFFLINE_VOICES,
+    offlineVoice,
+    cleanSpeechLanguage,
     DEFAULT_CODE,
     TEMPLATE_VARIABLES,
     CSS_CLASSES_MAP,

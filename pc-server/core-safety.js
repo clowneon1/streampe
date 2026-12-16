@@ -4,15 +4,8 @@
 
 const fs = require('fs');
 
-const TTS_LIMITS = { minRate: 0.5, maxRate: 2, maxPitch: 50, maxConcurrent: 4 };
+const TTS_LIMITS = { minRate: 0.5, maxRate: 2, maxChars: 300, maxConcurrent: 4 };
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-
-// Voice names look like "en-IN-NeerjaNeural". Anything else falls back, so a
-// crafted value can never add markup to the speech request.
-function cleanTtsVoice(voice, fallback) {
-  const value = String(voice == null ? '' : voice).trim();
-  return value.length <= 80 && /^[A-Za-z0-9]+(-[A-Za-z0-9]+){2,4}$/.test(value) ? value : fallback;
-}
 
 function clampNumber(value, min, max, fallback) {
   const n = Number(value);
@@ -107,7 +100,6 @@ module.exports = {
   LOG_MAX_FILE_SIZE,
   takesLargeBody,
   logPartsForDate,
-  cleanTtsVoice,
   clampNumber,
   createLimiter,
   describeIgnoredNotification,

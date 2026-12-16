@@ -1,35 +1,28 @@
 // State management
 const state = {
-  selectedVoiceId: 'en-IN-NeerjaNeural',
-  selectedVoiceName: 'Neerja',
-  selectedVoiceAccent: 'Hinglish (IN)',
+  selectedVoiceName: 'Voice 1',
   speed: 1.05,
-  pitch: 0,
-  engine: 'neural',
+  language: 'hi',
+  engine: 'offline',
   isPlaying: false,
   activeFilter: 'all',
   searchQuery: '',
   sampleIdx: 0,
   cachedLastEvent: null,
-  // Audio caching for instant repeat playback
-  lastGeneratedUrl: null,
-  lastGeneratedText: '',
-  lastGeneratedVoice: '',
-  lastGeneratedSpeed: 1.05,
-  lastGeneratedPitch: 0
+  lastGeneratedUrl: null
 };
 
-const EDGE_VOICE_LIST = [
-  { id: 'en-IN-NeerjaNeural', name: 'Neerja', icon: 'user', accent: 'Hinglish (IN)', gender: 'Female', persona: 'Expressive & natural • Streamer favorite for desi banter', tags: 'indian hinglish gaming female', group: 'Indian & Regional' },
-  { id: 'en-IN-PrabhatNeural', name: 'Prabhat', icon: 'mic', accent: 'Hindi & Hinglish', gender: 'Male', persona: 'Punchy bass shoutouts • High energy BGMI / Valorant alerts', tags: 'indian hinglish gaming male', group: 'Indian & Regional' },
-  { id: 'hi-IN-SwaraNeural', name: 'Swara', icon: 'sparkles', accent: 'Hindi (IN)', gender: 'Female', persona: 'Melodic Hindi • Clear & expressive donation announcements', tags: 'indian hindi calm female', group: 'Indian & Regional' },
-  { id: 'hi-IN-MadhurNeural', name: 'Madhur', icon: 'user', accent: 'Hindi (IN)', gender: 'Male', persona: 'Resonant & deep • Authentic Hindi voice for epic moments', tags: 'indian hindi gaming male', group: 'Indian & Regional' },
-  { id: 'en-US-JennyNeural', name: 'Jenny', icon: 'volume-2', accent: 'English (US)', gender: 'Female', persona: 'Warm & welcoming community tone • Crisp Twitch standard', tags: 'us english calm female', group: 'English (US/UK)' },
-  { id: 'en-US-GuyNeural', name: 'Guy', icon: 'radio', accent: 'English (US)', gender: 'Male', persona: 'Broadcast studio clarity • Crisp, resonant esports narrator', tags: 'us english gaming male', group: 'English (US/UK)' },
-  { id: 'en-US-AriaNeural', name: 'Aria', icon: 'zap', accent: 'English (US)', gender: 'Female', persona: 'High cadence & upbeat • Built for rapid succession bits', tags: 'us english gaming female', group: 'English (US/UK)' }
-];
-
-let edgeVoiceCatalog = EDGE_VOICE_LIST;
+const OFFLINE_VOICES = ConfigSchema.OFFLINE_VOICES.map(v => ({
+  ...v,
+  icon: 'mic',
+  persona: v.gender === 'Female' ? 'Higher voice, Hindi and English' : 'Lower voice, Hindi and English',
+  tags: v.gender.toLowerCase()
+}));
+const STATUS_POLL_MS = 700;
+let voiceStatus = null;
+let statusTimer = null;
+let spokenRequest = 0;
+let spokenTimer = null;
 let systemVoicesList = [];
 let currentAudio = null;
 let playbackIntervalId = null;
@@ -58,7 +51,6 @@ const resolvedSpeechDisplay = document.getElementById('resolved-speech-display')
 const currentVoiceNameLabel = document.getElementById('currentVoiceNameLabel');
 const tuningSummary = document.getElementById('tuningSummary');
 const speedSlider = document.getElementById('speedSlider');
-const pitchSlider = document.getElementById('pitchSlider');
 const btnMainPlay = document.getElementById('btn-main-play');
 const lblMainPlay = document.getElementById('lbl-main-play');
 const iconPlayBtn = document.getElementById('icon-play-btn');
@@ -67,56 +59,152 @@ const audioProgressBar = document.getElementById('audioProgressBar');
 const audioCurrentTime = document.getElementById('audioCurrentTime');
 const audioTotalTime = document.getElementById('audioTotalTime');
 const waveBars = document.querySelectorAll('.wave-bar');
-const edgeVoiceHidden = document.getElementById('edge-voice');
+const offlineVoiceHidden = document.getElementById('offline-voice');
 const localVoiceHidden = document.getElementById('local-voice');
-const engineNeuralBtn = document.getElementById('engineNeuralBtn');
+const engineOfflineBtn = document.getElementById('engineOfflineBtn');
 const engineLocalBtn = document.getElementById('engineLocalBtn');
 
-function updateEdgeHealthStatus(status, tooltip) {
-  const dot = document.getElementById('edgeHealthDot');
-  if (!dot) return;
+const megabytes = bytes => Math.round(bytes / 1e6);
 
-  let statusClass = 'checking';
-  if (status === true || status === 'online') {
-    statusClass = 'online';
-  } else if (status === false || status === 'offline') {
-    statusClass = 'offline';
-  } else if (status === 'checking' || status === 'warning') {
-    statusClass = 'checking';
-  }
+// Until the voice engine is here, the StreamPe voices tab shows its download
+// button instead of the voices.
+function renderVoiceStatus(problem) {
+  const s = voiceStatus || {};
+  const show = (id, visible, display = 'flex') => { document.getElementById(id).style.display = visible ? display : 'none'; };
+  const missing = state.engine === 'offline' && !!voiceStatus && !s.ready;
+  const dot = document.getElementById('voiceHealthDot');
+  dot.className = `tts-health-dot ${s.ready ? 'online' : (s.downloading ? 'checking' : 'offline')}`;
+  dot.title = s.ready ? 'Voice engine installed' : (s.downloading ? 'Downloading voice engine' : 'Voice engine not downloaded');
 
-  dot.className = `tts-health-dot ${statusClass}`;
-  if (tooltip) {
-    dot.title = tooltip;
-  } else {
-    if (statusClass === 'online') {
-      dot.title = 'Edge Neural TTS: Online & Connected';
-    } else if (statusClass === 'offline') {
-      dot.title = 'Edge Neural TTS: Offline / Unreachable';
-    } else {
-      dot.title = 'Edge Neural TTS: Checking connection...';
-    }
+  show('voiceDownloadCard', missing);
+  show('voiceInstalledRow', state.engine === 'offline' && s.ready);
+  show('voiceSearchRow', !missing);
+  show('filterPillsContainer', !missing);
+  show('voiceCardRoster', !missing);
+  show('voiceCountBadge', !missing, 'inline-block');
+  document.getElementById('voiceInstalledText').textContent = problem || 'Voice engine installed. Works without internet.';
+  if (!missing) return;
+
+  const unpacking = s.stage === 'unpacking';
+  document.getElementById('voiceDownloadTitle').textContent = unpacking ? 'Unpacking voice engine' : (s.downloading ? 'Downloading voice engine' : 'Voice engine not downloaded');
+  show('voiceDownloadTrack', s.downloading, 'block');
+  document.getElementById('voiceDownloadBar').style.width = `${s.totalBytes ? (s.doneBytes / s.totalBytes) * 100 : 0}%`;
+  document.getElementById('btn-voice-download').textContent = s.downloading ? 'Cancel' : (s.error ? 'Try again' : 'Download voice engine');
+  const text = document.getElementById('voiceDownloadText');
+  if (problem) text.textContent = problem;
+  else if (unpacking) text.textContent = 'Almost done';
+  else if (s.downloading) text.textContent = `${megabytes(s.doneBytes)} of ${megabytes(s.totalBytes)} MB`;
+  else if (s.error) text.textContent = s.error;
+  else text.textContent = `Ten Hindi and English voices in one ${megabytes(s.totalBytes)} MB download. After that they work without internet. Until then alerts use this computer's own voice.`;
+}
+
+async function refreshVoiceStatus() {
+  clearTimeout(statusTimer);
+  try {
+    const res = await fetch('/api/voice/status');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    voiceStatus = await res.json();
+    renderVoiceStatus();
+    if (voiceStatus.downloading) statusTimer = setTimeout(refreshVoiceStatus, STATUS_POLL_MS);
+  } catch (e) {
+    console.warn('Could not read the voice status:', e.message);
+    statusTimer = setTimeout(refreshVoiceStatus, 3000);
   }
 }
 
-async function loadAllEdgeVoices() {
-  updateEdgeHealthStatus('checking', 'Edge Neural TTS: Checking connection...');
+async function toggleVoiceDownload() {
+  const cancel = voiceStatus && voiceStatus.downloading;
   try {
-    const res = await fetch('/api/tts/voices');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data && Array.isArray(data.voices) && data.voices.length > 0) {
-      edgeVoiceCatalog = data.voices;
-      updateEdgeHealthStatus('online', `Edge Neural AI Online (${data.voices.length} voices ready)`);
-      if (state.engine === 'neural') {
-        renderVoiceRoster();
-      }
-    } else {
-      updateEdgeHealthStatus('offline', 'Edge Neural TTS: No voices returned from server');
-    }
+    await fetch(cancel ? '/api/voice' : '/api/voice/download', { method: cancel ? 'DELETE' : 'POST' });
   } catch (e) {
-    console.warn('Could not fetch remote voices catalog, using fallback.', e);
-    updateEdgeHealthStatus('offline', `Edge Neural TTS Unreachable: ${e.message}`);
+    console.warn('Voice download request failed:', e.message);
+  }
+  refreshVoiceStatus();
+}
+
+async function removeVoices() {
+  if (!window.confirm('Remove the voice engine? Alerts will use this computer\'s own voice until you download it again.')) return;
+  stopAll();
+  try {
+    const res = await fetch('/api/voice', { method: 'DELETE' });
+    const body = await res.json();
+    await refreshVoiceStatus();
+    if (!res.ok) renderVoiceStatus(body.error);
+  } catch (e) {
+    refreshVoiceStatus();
+  }
+}
+
+function selectLanguage(language) {
+  state.language = ConfigSchema.cleanSpeechLanguage(language);
+  document.querySelectorAll('[data-click="selectLanguage"]').forEach(b => {
+    b.classList.toggle('active', b.dataset.arg === state.language);
+    b.setAttribute('aria-pressed', String(b.dataset.arg === state.language));
+  });
+  renderLiveSpeech();
+}
+
+// Shows the exact words the voice will say, in Hindi script for Hindi.
+function showSpokenText(text) {
+  clearTimeout(spokenTimer);
+  const request = ++spokenRequest;
+  if (state.engine !== 'offline' || !text) {
+    resolvedSpeechDisplay.textContent = text || '(Empty speech template)';
+    return;
+  }
+  spokenTimer = setTimeout(async () => {
+    let shown = text;
+    let guessed = [];
+    try {
+      const res = await fetch(`/api/tts/preview-text?${new URLSearchParams({ text, lang: state.language })}`);
+      if (res.ok) ({ text: shown, guessed } = await res.json());
+    } catch (_) { /* the typed text is still a fair preview */ }
+    if (request !== spokenRequest) return;
+    resolvedSpeechDisplay.textContent = shown || '(Nothing to say)';
+    document.getElementById('guessedWords').textContent = guessed.length
+      ? `Spelling guessed: ${[...new Set(guessed.map(g => g.word))].join(', ')}. Correct it below if it sounds wrong.`
+      : '';
+  }, 200);
+}
+
+// One correction per line: "Saurabh = सौरभ"
+function readCorrections(text) {
+  const out = {};
+  for (const line of text.split('\n')) {
+    const at = line.indexOf('=');
+    if (at > 0 && line.slice(at + 1).trim()) out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  return out;
+}
+
+function showCorrections(corrections) {
+  document.getElementById('nameCorrections').value = Object.entries(corrections || {}).map(([from, to]) => `${from} = ${to}`).join('\n');
+}
+
+async function loadCorrections() {
+  try {
+    const res = await fetch('/api/voice/corrections');
+    if (res.ok) showCorrections((await res.json()).corrections);
+  } catch (e) {
+    console.warn('Could not load name corrections:', e.message);
+  }
+}
+
+async function saveCorrections() {
+  const note = document.getElementById('correctionsNote');
+  try {
+    const res = await fetch('/api/voice/corrections', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ corrections: readCorrections(document.getElementById('nameCorrections').value) })
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    showCorrections(body.corrections);
+    note.textContent = 'Saved for all alerts';
+    renderLiveSpeech();
+  } catch (e) {
+    note.textContent = e.message || 'The corrections could not be saved';
   }
 }
 
@@ -133,11 +221,11 @@ async function openWindowsSpeechSettings() {
 }
 
 function getAvailableVoices() {
-  return state.engine === 'neural' ? edgeVoiceCatalog : systemVoicesList;
+  return state.engine === 'offline' ? OFFLINE_VOICES : systemVoicesList;
 }
 
 function getCurrentSelectedVoiceId() {
-  return state.engine === 'neural' ? edgeVoiceHidden.value : localVoiceHidden.value;
+  return state.engine === 'offline' ? offlineVoiceHidden.value : localVoiceHidden.value;
 }
 
 function getNextSampleEvent() {
@@ -178,8 +266,6 @@ function renderVoiceRoster() {
       matchesCategory = tagList.includes('indian') || tagList.includes('regional') || tagList.includes('hinglish') || tagList.includes('hindi') || (v.group && v.group.toLowerCase().includes('indian')) || (locale.endsWith('-in') || locale.startsWith('hi') || locale.startsWith('mr') || locale.startsWith('ta') || locale.startsWith('te') || locale.startsWith('bn') || locale.startsWith('gu') || locale.startsWith('kn') || locale.startsWith('ml') || locale.startsWith('pa') || locale.startsWith('ur'));
     } else if (filter === 'english') {
       matchesCategory = tagList.includes('us') || tagList.includes('uk') || tagList.includes('english') || locale.startsWith('en');
-    } else if (filter === 'global') {
-      matchesCategory = !locale.endsWith('-in') && !locale.startsWith('en');
     } else {
       matchesCategory = tagList.includes(filter) || (v.group && v.group.toLowerCase().includes(filter));
     }
@@ -239,31 +325,29 @@ function renderVoiceRoster() {
 }
 
 function selectVoice(voiceId) {
-  if (state.engine === 'neural') {
-    edgeVoiceHidden.value = voiceId;
+  if (state.engine === 'offline') {
+    offlineVoiceHidden.value = voiceId;
   } else {
     localVoiceHidden.value = voiceId;
   }
   const voices = getAvailableVoices();
   const match = voices.find(v => v.id === voiceId || v.name === voiceId || v.shortName === voiceId);
   if (match) {
-    state.selectedVoiceId = match.id;
     state.selectedVoiceName = match.shortName || match.name;
     state.selectedVoiceAccent = match.accent || match.friendlyLocale || '';
   } else {
-    state.selectedVoiceId = voiceId;
     state.selectedVoiceName = voiceId;
     state.selectedVoiceAccent = '';
   }
 
-  currentVoiceNameLabel.textContent = `${state.selectedVoiceName} Tuning`;
+  currentVoiceNameLabel.textContent = `${state.selectedVoiceName} speed`;
   currentVoiceNameLabel.title = state.selectedVoiceName;
 
   const activeVoiceName = document.getElementById('activeVoiceName');
   const activeVoiceTag = document.getElementById('activeVoiceTag');
   if (activeVoiceName) activeVoiceName.textContent = state.selectedVoiceName;
   if (activeVoiceTag) {
-    const tag = state.selectedVoiceAccent || (state.engine === 'neural' ? 'Neural AI' : 'Local Synthesizer');
+    const tag = state.selectedVoiceAccent || (state.engine === 'offline' ? 'Offline voice' : "This computer's voice");
     activeVoiceTag.textContent = tag ? `• ${tag}` : '';
   }
 
@@ -277,8 +361,7 @@ function sampleVoice(voiceId) {
 }
 
 function updateTuningSummary() {
-  const pitchStr = state.pitch === 0 ? 'Normal Pitch' : (state.pitch > 0 ? `+${state.pitch}% Pitch` : `${state.pitch}% Pitch`);
-  tuningSummary.textContent = `${state.speed.toFixed(2)}x • ${pitchStr}`;
+  tuningSummary.textContent = `${state.speed.toFixed(2)}x`;
 }
 
 function onSpeedSliderChange(val) {
@@ -300,23 +383,6 @@ function onSpeedInputChange(val) {
   renderLiveSpeech();
 }
 
-function onPitchSliderChange(val) {
-  state.pitch = parseInt(val, 10) || 0;
-  const input = document.getElementById('pitchInput');
-  if (input) input.value = state.pitch;
-  updateTuningSummary();
-}
-
-function onPitchInputChange(val) {
-  let num = parseInt(val, 10);
-  if (isNaN(num)) return;
-  if (num < -20) num = -20;
-  if (num > 20) num = 20;
-  state.pitch = num;
-  if (pitchSlider) pitchSlider.value = num;
-  updateTuningSummary();
-}
-
 function renderLiveSpeech(sampleEv) {
   const template = ttsText.value;
   const ctx = sampleEv || (state.cachedLastEvent || SAMPLE_EVENTS[0]);
@@ -329,8 +395,8 @@ function renderLiveSpeech(sampleEv) {
     }
   }
   rendered = (rendered || '').trim().slice(0, MAX_TTS_CHARS);
-  resolvedSpeechDisplay.textContent = rendered || '(Empty Speech Template)';
-  
+  showSpokenText(rendered);
+
   charCounter.textContent = `${rendered.length} / ${MAX_TTS_CHARS} chars`;
   charCounter.style.color = rendered.length >= (MAX_TTS_CHARS - 10) ? 'var(--danger)' : 'var(--accent-light)';
 
@@ -357,12 +423,9 @@ function insertVariable(v) {
 }
 
 function updateFilterPillsUI() {
-  if (state.engine === 'neural') {
+  if (state.engine === 'offline') {
     filterPillsContainer.innerHTML = `
       <button class="filter-pill ${state.activeFilter === 'all' ? 'active' : ''}" data-filter="all">All Voices</button>
-      <button class="filter-pill ${state.activeFilter === 'indian' ? 'active' : ''}" data-filter="indian">Indian &amp; Regional</button>
-      <button class="filter-pill ${state.activeFilter === 'english' ? 'active' : ''}" data-filter="english">English (US/UK)</button>
-      <button class="filter-pill ${state.activeFilter === 'global' ? 'active' : ''}" data-filter="global">Global AI</button>
       <button class="filter-pill ${state.activeFilter === 'female' ? 'active' : ''}" data-filter="female">Female</button>
       <button class="filter-pill ${state.activeFilter === 'male' ? 'active' : ''}" data-filter="male">Male</button>
     `;
@@ -392,15 +455,19 @@ function attachFilterPillHandlers() {
 function selectEngine(engine) {
   state.engine = engine;
   state.activeFilter = 'all';
-  if (engine === 'neural') {
-    engineNeuralBtn.classList.add('active');
+  if (engine === 'offline') {
+    engineOfflineBtn.classList.add('active');
     engineLocalBtn.classList.remove('active');
     if (localSettingsBanner) localSettingsBanner.style.display = 'none';
   } else {
     engineLocalBtn.classList.add('active');
-    engineNeuralBtn.classList.remove('active');
+    engineOfflineBtn.classList.remove('active');
     if (localSettingsBanner) localSettingsBanner.style.display = 'flex';
   }
+  document.getElementById('languageRow').style.display = engine === 'offline' ? 'flex' : 'none';
+  document.getElementById('correctionsBox').style.display = engine === 'offline' ? 'block' : 'none';
+  document.getElementById('guessedWords').textContent = '';
+  renderVoiceStatus();
   updateFilterPillsUI();
   selectVoice(getCurrentSelectedVoiceId());
 }
@@ -487,8 +554,8 @@ function playSelectedTTS() {
   const { rendered } = renderLiveSpeech(sampleEv);
   if (!rendered) return;
 
-  if (state.engine === 'neural') {
-    playNeuralTTS(rendered, 'main');
+  if (state.engine === 'offline') {
+    playOfflineTTS(rendered, 'main');
   } else {
     playLocalTTS(rendered, 'main');
   }
@@ -500,45 +567,38 @@ function replayCachedTTS() {
     stopAll();
     return;
   }
-  if (state.lastGeneratedUrl && state.engine === 'neural') {
-    playFromAudioUrl(state.lastGeneratedUrl, null, 'inline');
+  if (state.lastGeneratedUrl && state.engine === 'offline') {
+    playFromAudioUrl(state.lastGeneratedUrl, 'inline');
   } else {
     const sampleEv = state.cachedLastEvent || SAMPLE_EVENTS[0];
     const { rendered } = renderLiveSpeech(sampleEv);
     if (!rendered) return;
-    if (state.engine === 'neural') {
-      playNeuralTTS(rendered, 'inline');
+    if (state.engine === 'offline') {
+      playOfflineTTS(rendered, 'inline');
     } else {
       playLocalTTS(rendered, 'inline');
     }
   }
 }
 
-function playNeuralTTS(text, source = 'main') {
+function playOfflineTTS(text, source = 'main') {
   stopAll();
-  const voice = edgeVoiceHidden.value || 'en-IN-NeerjaNeural';
-  const rate = state.speed;
-  const pitch = state.pitch;
-
-  const url = `/api/tts/edge?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
-
-  // Cache current playback configuration
+  if (voiceStatus && !voiceStatus.ready) {
+    renderVoiceStatus(voiceStatus.downloading ? '' : 'Download the voice engine first to hear the voices.');
+    return;
+  }
+  // The number keeps the browser from replaying an older recording.
+  const url = `/api/tts/speak?${new URLSearchParams({ text, voice: offlineVoiceHidden.value, lang: state.language, rate: state.speed, t: Date.now() })}`;
   state.lastGeneratedUrl = url;
-  state.lastGeneratedText = text;
-  state.lastGeneratedVoice = voice;
-  state.lastGeneratedSpeed = rate;
-  state.lastGeneratedPitch = pitch;
-
-  playFromAudioUrl(url, text, source);
+  playFromAudioUrl(url, source);
 }
 
-function playFromAudioUrl(url, fallbackText, source = 'main') {
+function playFromAudioUrl(url, source = 'main') {
   stopAll();
   const audio = new Audio(url);
   currentAudio = audio;
 
   audio.onloadedmetadata = () => {
-    updateEdgeHealthStatus('online', 'Edge Neural AI active & synthesizing');
     setPlayingState(true, source);
     const totalSec = audio.duration || 3.0;
     audioTotalTime.textContent = `0:0${Math.round(totalSec)}`;
@@ -558,9 +618,9 @@ function playFromAudioUrl(url, fallbackText, source = 'main') {
   };
 
   audio.onerror = () => {
-    updateEdgeHealthStatus('offline', 'Edge Neural TTS: Audio synthesis request failed');
-    if (fallbackText) playLocalTTS(fallbackText, source);
-    else stopAll();
+    if (currentAudio !== audio) return;
+    stopAll();
+    renderVoiceStatus('The voice could not speak this. Try again in a moment.');
   };
 
   audio.play().catch(e => {
@@ -629,26 +689,23 @@ if (window.speechSynthesis) {
 
 function resetToDefaults() {
   state.speed = 1.05;
-  state.pitch = 0;
   if (speedSlider) speedSlider.value = 1.05;
   const speedInput = document.getElementById('speedInput');
   if (speedInput) speedInput.value = '1.05';
-  if (pitchSlider) pitchSlider.value = 0;
-  const pitchInput = document.getElementById('pitchInput');
-  if (pitchInput) pitchInput.value = '0';
   ttsText.value = '{{sender}} ne {{amountValue}} rupaye bheje {{sourceApp}} se! Bhai maza aa gaya, super stream!';
-  selectEngine('neural');
-  selectVoice('en-IN-NeerjaNeural');
+  selectEngine('offline');
+  selectVoice('voice-1');
+  selectLanguage('hi');
   updateTuningSummary();
   renderLiveSpeech();
 }
 
 function applySettingsToParent() {
   const payload = {
-    provider: state.engine === 'neural' ? 'edge' : 'local',
-    voice: state.engine === 'neural' ? edgeVoiceHidden.value : localVoiceHidden.value,
+    provider: state.engine,
+    voice: state.engine === 'offline' ? offlineVoiceHidden.value : localVoiceHidden.value,
     rate: state.speed,
-    pitch: state.pitch,
+    language: state.language,
     template: ttsText.value
   };
 
@@ -656,7 +713,7 @@ function applySettingsToParent() {
   const originalHtml = saveBtn.innerHTML;
   saveBtn.innerHTML = `
     <i data-lucide="check" style="width: 14px; height: 14px;"></i>
-    <span>Saved &amp; Applied!</span>
+    <span>Saved and applied</span>
   `;
   lucide.createIcons();
 
@@ -681,8 +738,8 @@ window.addEventListener('message', (e) => {
     selectEngine('local');
     if (tts.voice) localVoiceHidden.value = tts.voice;
   } else {
-    selectEngine('neural');
-    if (tts.voice) edgeVoiceHidden.value = tts.voice;
+    selectEngine('offline');
+    offlineVoiceHidden.value = ConfigSchema.offlineVoice(tts.voice).id;
   }
   if (tts.rate !== undefined) {
     state.speed = parseFloat(tts.rate) || 1.05;
@@ -690,12 +747,7 @@ window.addEventListener('message', (e) => {
     const speedInput = document.getElementById('speedInput');
     if (speedInput) speedInput.value = state.speed.toFixed(2);
   }
-  if (tts.pitch !== undefined) {
-    state.pitch = parseInt(tts.pitch, 10) || 0;
-    if (pitchSlider) pitchSlider.value = state.pitch;
-    const pitchInput = document.getElementById('pitchInput');
-    if (pitchInput) pitchInput.value = state.pitch;
-  }
+  selectLanguage(tts.language);
   if (tts.templateText) {
     ttsText.value = tts.templateText;
   }
@@ -706,7 +758,8 @@ window.addEventListener('message', (e) => {
 
 // Initial setup
 if (ttsText) ttsText.setAttribute('maxlength', MAX_TTS_CHARS);
-loadAllEdgeVoices();
+refreshVoiceStatus();
+loadCorrections();
 selectVoice(getCurrentSelectedVoiceId());
 updateTuningSummary();
 renderLiveSpeech();
@@ -718,20 +771,22 @@ const ACTIONS = {
   applySettingsToParent,
   clearVoiceSearch,
   insertVariable,
-  onPitchInputChange,
-  onPitchSliderChange,
   onSpeedInputChange,
   onSpeedSliderChange,
   openWindowsSpeechSettings,
   playSelectedTTS,
   populateLocalVoices,
+  removeVoices,
   renderLiveSpeech,
   replayCachedTTS,
   resetToDefaults,
   sampleVoice,
+  saveCorrections,
   selectEngine,
+  selectLanguage,
   selectVoice,
-  setPreset
+  setPreset,
+  toggleVoiceDownload
 };
 
 function runAction(kind, event) {

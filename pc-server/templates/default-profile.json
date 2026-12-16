@@ -65,10 +65,10 @@
       "tts": {
         "enabled": false,
         "template": "{{sender}} ne {{amountValue}} rupees bheje.",
-        "provider": "edge",
-        "voice": "en-IN-NeerjaNeural",
+        "provider": "offline",
+        "voice": "voice-1",
+        "language": "hi",
         "rate": 1.0,
-        "pitch": 0,
         "volume": 100,
         "delay": 400,
         "maxChars": 200
@@ -140,10 +140,10 @@
       "tts": {
         "enabled": false,
         "template": "",
-        "provider": "edge",
-        "voice": "en-IN-NeerjaNeural",
+        "provider": "offline",
+        "voice": "voice-1",
+        "language": "hi",
         "rate": 1.0,
-        "pitch": 0,
         "volume": 0,
         "delay": 0,
         "maxChars": 200
