@@ -122,4 +122,21 @@
 
 ---
 
+## Decision 9: Speech is offline only
+**Date:** 2026-12-15  
+**Decision:** The Microsoft Edge and Google speech services are removed. Both are unofficial, and Edge began refusing StreamPe in 2.4.1. Alerts are spoken by Supertonic 3 voices that run on the PC.  
+**Behaviour:**
+- The voice engine is not part of the app. It is downloaded once in the voice studio as one zip (133 MB) from the `voices-1` release on GitHub, checked against a fixed hash, and unpacked to `voice-engine/` in the app data folder. It can be removed there too. No key or account.
+- Ten voices, Hindi and English only. The other languages and the pitch setting are gone.
+- For Hindi, text in English letters is always converted to Hindi script before it is spoken. The alert on screen does not change. Names missing from the word list are guessed; corrections typed in the voice studio win and apply to every alert.
+- The voice runs in its own process (`server.exe --voice-worker`), which closes after ten quiet minutes.
+- Until the voice engine is downloaded, or if they fail, the computer's own voice speaks the alert.
+- Saved templates move over by themselves: Indian voices to Hindi, other voices to English, male and female kept.
+
+**Licence:** the voices use the BigScience Open RAIL-M licence. Its usage rules are passed on to users on the download card and in `public/licenses/`.
+
+**Keep in mind:** the `voices-1` release must never be deleted, changed or marked as latest. Installed apps expect that exact file, and the update check reads the latest release.
+
+---
+
 ## Upcoming Decisions Needed

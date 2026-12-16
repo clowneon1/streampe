@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/css/fonts.css" />
   <script src="/js/lib/handlebars.min.js"></script>
   <script src="/js/template-engine.js"></script>
+  <script src="/js/lib/config-schema.js"></script>
   <script src="/js/vendor/lucide.min.js"></script>
   <style>
     :root {
@@ -365,6 +366,33 @@
       background: var(--surface-3);
       color: var(--text-main);
     }
+
+    /* Voice download, name corrections and small notes */
+    .voice-setup {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow-y: auto;
+    }
+    .voice-setup > * { max-width: 380px; flex-shrink: 0; }
+    .voice-setup .progress-track { width: 100%; max-width: 320px; }
+    .voice-setup-title { font-size: 14px; font-weight: 500; color: var(--text-main); }
+    .voice-setup-text { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+    .voice-installed { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+    .voice-note { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+    .voice-note a { color: var(--accent-light); }
+    .corrections summary { font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer; }
+    .corrections textarea { width: 100%; margin: 6px 0; }
+    .corrections-row { display: flex; align-items: center; gap: 8px; }
+    #languageRow { align-items: flex-start; flex-direction: column; gap: 6px; }
 
     /* Voice Cards Roster - Flex expand up to bottom tuning box */
     .voice-roster-list {
@@ -987,11 +1015,11 @@
 
     <!-- Engine Switcher Tabs -->
     <div class="engine-switcher">
-      <button class="engine-tab active" id="engineNeuralBtn" data-click="selectEngine" data-arg="neural" style="display: inline-flex; align-items: center; gap: 6px;">
-        <span class="tts-health-dot" id="edgeHealthDot" title="Edge Neural TTS: Checking connection..."></span>
-        <span>Edge Neural AI</span>
+      <button class="engine-tab active" id="engineOfflineBtn" data-click="selectEngine" data-arg="offline" style="display: inline-flex; align-items: center; gap: 6px;">
+        <span class="tts-health-dot" id="voiceHealthDot" title="Checking voices"></span>
+        <span>StreamPe voices</span>
       </button>
-      <button class="engine-tab" id="engineLocalBtn" data-click="selectEngine" data-arg="local">Local Offline</button>
+      <button class="engine-tab" id="engineLocalBtn" data-click="selectEngine" data-arg="local">This computer's voices</button>
     </div>
   </div>
 
@@ -1008,13 +1036,13 @@
             <i data-lucide="mic" style="width: 13px; height: 13px; color: var(--accent);"></i>
             Voices
           </span>
-          <span class="badge-count" id="voiceCountBadge">7 Voices</span>
+          <span class="badge-count" id="voiceCountBadge">10 Voices</span>
         </div>
 
         <!-- Search Bar -->
-        <div class="search-input-wrap">
+        <div class="search-input-wrap" id="voiceSearchRow">
           <i data-lucide="search" class="search-icon"></i>
-          <input type="text" id="voiceSearchInput" class="search-input" placeholder="Search voices (e.g. Hindi, Neerja, Female, US)..." autocomplete="off" />
+          <input type="text" id="voiceSearchInput" class="search-input" placeholder="Search voices" autocomplete="off" />
           <button type="button" id="btnClearSearch" class="btn-clear-search" style="display: none;" data-click="clearVoiceSearch" title="Clear search">
             <i data-lucide="x" style="width: 12px; height: 12px;"></i>
           </button>
@@ -1023,9 +1051,6 @@
         <!-- Filter Pills Container (Populated dynamically) -->
         <div class="filter-pills" id="filterPillsContainer">
           <button class="filter-pill active" data-filter="all">All Voices</button>
-          <button class="filter-pill" data-filter="indian">Indian and regional</button>
-          <button class="filter-pill" data-filter="english">English (US/UK)</button>
-          <button class="filter-pill" data-filter="global">Global AI</button>
           <button class="filter-pill" data-filter="female">Female</button>
           <button class="filter-pill" data-filter="male">Male</button>
         </div>
@@ -1048,6 +1073,22 @@
           </div>
         </div>
 
+        <!-- Shown in place of the voice list until the voice engine is downloaded -->
+        <div class="voice-setup" id="voiceDownloadCard" style="display: none;">
+          <i data-lucide="download" style="width: 22px; height: 22px; color: var(--accent);"></i>
+          <strong class="voice-setup-title" id="voiceDownloadTitle">Voice engine not downloaded</strong>
+          <span class="voice-setup-text" id="voiceDownloadText" role="status"></span>
+          <div class="progress-track" id="voiceDownloadTrack" style="display: none;"><div class="progress-fill" id="voiceDownloadBar"></div></div>
+          <button class="btn-apply-accent" id="btn-voice-download" data-click="toggleVoiceDownload" type="button">Download voice engine</button>
+          <span class="voice-note">By downloading you accept the <a href="/licenses/supertonic-3.txt" target="_blank" rel="noopener">voice licence</a>, including its usage rules. These voices are computer generated.</span>
+        </div>
+
+        <!-- Voice engine installed -->
+        <div class="voice-installed" id="voiceInstalledRow" style="display: none;">
+          <span class="voice-note" id="voiceInstalledText" role="status">Voice engine installed. Works without internet.</span>
+          <button class="btn-local-action secondary" id="btn-voice-remove" data-click="removeVoices" type="button">Remove voice engine</button>
+        </div>
+
         <!-- Dynamically Expanding Scrollable Voice Cards List -->
         <div class="voice-roster-list" id="voiceCardRoster">
           <!-- Populated dynamically by JS -->
@@ -1058,9 +1099,9 @@
           <div class="tuning-header">
             <div class="tuning-voice-info">
               <i data-lucide="sliders" style="width: 13px; height: 13px; color: var(--accent);"></i>
-              <span class="tuning-title" id="currentVoiceNameLabel">Neerja Tuning</span>
+              <span class="tuning-title" id="currentVoiceNameLabel">Voice 1 speed</span>
             </div>
-            <span class="tuning-summary-badge" id="tuningSummary">1.05x • Normal Pitch</span>
+            <span class="tuning-summary-badge" id="tuningSummary">1.05x</span>
           </div>
 
           <!-- Sliders & Direct Number Inputs Grid -->
@@ -1084,22 +1125,11 @@
               </div>
             </div>
 
-            <!-- Pitch Offset -->
-            <div class="control-item">
-              <div class="control-label-row">
-                <span class="control-label">Pitch:</span>
-                <div class="mini-input-wrap">
-                  <input type="number" id="pitchInput" min="-20" max="20" step="1" value="0" class="control-num-input" data-input="onPitchInputChange" data-pass-value />
-                  <span class="mini-suffix">%</span>
-                </div>
-              </div>
-              <div class="range-wrap">
-                <input type="range" id="pitchSlider" min="-20" max="20" step="1" value="0" data-input="onPitchSliderChange" data-pass-value/>
-                <div class="range-hints">
-                  <span>-20%</span>
-                  <span>0%</span>
-                  <span>+20%</span>
-                </div>
+            <div class="control-item" id="languageRow" style="display: flex;">
+              <span class="control-label" id="languageLabel">Speak as</span>
+              <div class="engine-switcher" role="group" aria-labelledby="languageLabel">
+                <button class="engine-tab active" type="button" aria-pressed="true" data-click="selectLanguage" data-arg="hi">Hindi</button>
+                <button class="engine-tab" type="button" aria-pressed="false" data-click="selectLanguage" data-arg="en">English</button>
               </div>
             </div>
           </div>
@@ -1129,8 +1159,8 @@
           <div class="preset-chips">
             <div class="active-voice-box">
               <i data-lucide="mic" style="width: 11px; height: 11px; color: var(--accent-light);"></i>
-              <span id="activeVoiceName">Neerja</span>
-              <span id="activeVoiceTag" style="color: var(--text-dim); font-weight: 400; font-size: 10.5px;">• Indian (Hindi/English)</span>
+              <span id="activeVoiceName">Voice 1</span>
+              <span id="activeVoiceTag" style="color: var(--text-dim); font-weight: 400; font-size: 10.5px;">• Offline voice</span>
             </div>
           </div>
         </div>
@@ -1166,11 +1196,23 @@
           <div class="resolved-label-row">
             <span class="resolved-label">
               <i data-lucide="volume-2" style="width: 12px; height: 12px;"></i>
-              Live Resolved Sample (What TTS Speaks)
+              What the voice says
             </span>
           </div>
           <div id="resolved-speech-display" class="resolved-text">Loading preview...</div>
+          <span class="voice-note" id="guessedWords"></span>
         </div>
+
+        <!-- How names are said -->
+        <details class="corrections" id="correctionsBox">
+          <summary>Correct how a name is said</summary>
+          <label class="voice-note" for="nameCorrections">One per line, for all alerts. Hindi script works best, for example: Zeeshan = ज़ीशान</label>
+          <textarea id="nameCorrections" rows="3" spellcheck="false"></textarea>
+          <div class="corrections-row">
+            <button class="btn-local-action" type="button" data-click="saveCorrections">Save corrections</button>
+            <span class="voice-note" id="correctionsNote" role="status"></span>
+          </div>
+        </details>
 
         <!-- Full Line Audio Visualizer with Play Cached Voice Button -->
         <div class="audio-visualizer-card">
@@ -1224,7 +1266,7 @@
   </div>
 
   <!-- Hidden Inputs for data storage -->
-  <input type="hidden" id="edge-voice" value="en-IN-NeerjaNeural" />
+  <input type="hidden" id="offline-voice" value="voice-1" />
   <input type="hidden" id="local-voice" value="" />
 
   <script src="/js/tts-preview.js"></script>

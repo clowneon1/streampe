@@ -26,95 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let suppressSync = false;
   const editors = {};
 
-  const TTS_VOICE_CATALOG = {
-    'en-IN': [
-      { id: 'Aditi', name: 'Aditi (Indian English - Female)' },
-      { id: 'Raveena', name: 'Raveena (Indian English - Female)' }
-    ],
-    'hi-IN': [
-      { id: 'Kajal', name: 'Kajal (Hindi - Female)' },
-      { id: 'Aditi', name: 'Aditi (Bilingual Hindi/English)' }
-    ],
-    'en-US': [
-      { id: 'Joanna', name: 'Joanna (US English - Female)' },
-      { id: 'Kendra', name: 'Kendra (US English - Female)' },
-      { id: 'Matthew', name: 'Matthew (US English - Male)' },
-      { id: 'Joey', name: 'Joey (US English - Male)' },
-      { id: 'Ivy', name: 'Ivy (US English - Child)' },
-      { id: 'Justin', name: 'Justin (US English - Child Male)' }
-    ],
-    'en-GB': [
-      { id: 'Amy', name: 'Amy (British - Female)' },
-      { id: 'Emma', name: 'Emma (British - Female)' },
-      { id: 'Brian', name: 'Brian (British - Male)' },
-      { id: 'Arthur', name: 'Arthur (British - Male)' }
-    ],
-    'es-ES': [
-      { id: 'Lucia', name: 'Lucia (Spanish - Female)' },
-      { id: 'Enrique', name: 'Enrique (Spanish - Male)' },
-      { id: 'Mia', name: 'Mia (Spanish Mexico - Female)' }
-    ],
-    'fr-FR': [
-      { id: 'Lea', name: 'Lea (French - Female)' },
-      { id: 'Mathieu', name: 'Mathieu (French - Male)' },
-      { id: 'Celine', name: 'Celine (French - Female)' }
-    ],
-    'de-DE': [
-      { id: 'Vicki', name: 'Vicki (German - Female)' },
-      { id: 'Daniel', name: 'Daniel (German - Male)' },
-      { id: 'Marlene', name: 'Marlene (German - Female)' }
-    ],
-    'ja-JP': [
-      { id: 'Mizuki', name: 'Mizuki (Japanese - Female)' },
-      { id: 'Takumi', name: 'Takumi (Japanese - Male)' },
-      { id: 'Kazuha', name: 'Kazuha (Japanese - Female)' }
-    ],
-    'ru-RU': [
-      { id: 'Tatyana', name: 'Tatyana (Russian - Female)' },
-      { id: 'Maxim', name: 'Maxim (Russian - Male)' }
-    ],
-    'pt-BR': [
-      { id: 'Camila', name: 'Camila (Portuguese BR - Female)' },
-      { id: 'Vitoria', name: 'Vitoria (Portuguese BR - Female)' },
-      { id: 'Ricardo', name: 'Ricardo (Portuguese BR - Male)' }
-    ]
-  };
-
-  const MULTILINGUAL_AI_VOICES = [
-    { id: 'Puck', name: 'Puck (Gemini AI - Playful & Upbeat)' },
-    { id: 'Charon', name: 'Charon (Gemini AI - Deep & Resonant)' },
-    { id: 'Kore', name: 'Kore (Gemini AI - Warm & Friendly)' },
-    { id: 'Fenrir', name: 'Fenrir (Gemini AI - Bold & Strong)' },
-    { id: 'Aoede', name: 'Aoede (Gemini AI - Melodic & Calm)' },
-    { id: 'eve', name: 'Eve (xAI Grok - Energetic)' },
-    { id: 'ara', name: 'Ara (xAI Grok - Warm)' },
-    { id: 'rex', name: 'Rex (xAI Grok - Confident)' },
-    { id: 'sal', name: 'Sal (xAI Grok - Smooth)' },
-    { id: 'leo', name: 'Leo (xAI Grok - Authoritative)' }
-  ];
-
-  function updateTTSVoiceOptions(selectedLang, currentVoice) {
-    const voiceSelect = el('tpl-tts-voice');
-    if (!voiceSelect) return;
-    const langVoices = TTS_VOICE_CATALOG[selectedLang] || TTS_VOICE_CATALOG['en-IN'];
-    const activeVoice = currentVoice || (langVoices[0] ? langVoices[0].id : 'Aditi');
-
-    let html = `<optgroup label="Voices for ${selectedLang}">`;
-    langVoices.forEach(v => {
-      html += `<option value="${TemplateEngine.escapeHtml(v.id)}"${v.id === activeVoice ? ' selected' : ''}>${TemplateEngine.escapeHtml(v.name)}</option>`;
-    });
-    html += `</optgroup><optgroup label="AI Multilingual Voices (Gemini & xAI)">`;
-    MULTILINGUAL_AI_VOICES.forEach(v => {
-      html += `<option value="${TemplateEngine.escapeHtml(v.id)}"${v.id === activeVoice ? ' selected' : ''}>${TemplateEngine.escapeHtml(v.name)}</option>`;
-    });
-    html += `</optgroup>`;
-
-    voiceSelect.innerHTML = html;
-    if (activeVoice && voiceSelect.value !== activeVoice) {
-      voiceSelect.value = activeVoice;
-    }
-  }
-
   const iframe = el('preview-iframe');
 
   function initCodeEditors() {
@@ -733,20 +644,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // ── Voice Studio Modal Controller ───────────────────────────
-  const NEURAL_VOICES = [
-    { group: '🇮🇳 Indian Voices (Hinglish & Hindi)', voices: [
-      { id: 'en-IN-NeerjaNeural', label: '👩 Neerja (Indian English / Hinglish - Female)' },
-      { id: 'en-IN-PrabhatNeural', label: '👨 Prabhat (Indian English / Hinglish - Male)' },
-      { id: 'hi-IN-SwaraNeural', label: '👩 Swara (Hindi / Hinglish - Female)' },
-      { id: 'hi-IN-MadhurNeural', label: '👨 Madhur (Hindi / Hinglish - Male)' }
-    ]},
-    { group: '🇺🇸 US & Global AI Voices', voices: [
-      { id: 'en-US-JennyNeural', label: '👩 Jenny (US - Female)' },
-      { id: 'en-US-GuyNeural', label: '👨 Guy (US - Male)' },
-      { id: 'en-US-AriaNeural', label: '👩 Aria (US - Female)' }
-    ]}
-  ];
-
   function updateTTSVoiceOptions(provider, selectedVoice) {
     const select = el('tpl-tts-voice');
     if (!select) return;
@@ -760,19 +657,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (selectedVoice) select.value = selectedVoice;
     } else {
-      NEURAL_VOICES.forEach(grp => {
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = grp.group;
-        grp.voices.forEach(v => {
-          const opt = document.createElement('option');
-          opt.value = v.id;
-          opt.textContent = v.label;
-          if (v.id === selectedVoice) opt.selected = true;
-          optgroup.appendChild(opt);
-        });
-        select.appendChild(optgroup);
+      ConfigSchema.OFFLINE_VOICES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.name;
+        select.appendChild(opt);
       });
-      if (selectedVoice) select.value = selectedVoice;
+      select.value = ConfigSchema.offlineVoice(selectedVoice).id;
     }
   }
 
@@ -807,7 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
           updateTTSVoiceOptions(s.provider, s.voice);
           setSelectVal('tpl-tts-voice', s.voice);
           setVal('tpl-tts-rate', s.rate);
-          setVal('tpl-tts-pitch', s.pitch);
+          setVal('tpl-tts-language', s.language);
           if (s.template) {
             setVal('tpl-tts-template', s.template);
           }
@@ -1231,10 +1122,10 @@ document.addEventListener('DOMContentLoaded', () => {
       template.tts = {
         enabled: checked('tpl-tts-enabled', false),
         template: val('tpl-tts-template', prevTTS.template),
-        provider: val('tpl-tts-provider', prevTTS.provider || 'edge'),
-        voice: val('tpl-tts-voice', prevTTS.voice || 'en-IN-NeerjaNeural'),
+        provider: val('tpl-tts-provider', prevTTS.provider || 'offline'),
+        voice: val('tpl-tts-voice', prevTTS.voice || 'voice-1'),
         rate: numVal('tpl-tts-rate', prevTTS.rate !== undefined ? prevTTS.rate : 1.0),
-        pitch: numVal('tpl-tts-pitch', prevTTS.pitch !== undefined ? prevTTS.pitch : 0),
+        language: val('tpl-tts-language', prevTTS.language || 'hi'),
         volume: numVal('tpl-tts-volume', prevTTS.volume !== undefined ? prevTTS.volume : 100),
         delay: numVal('tpl-tts-delay', prevTTS.delay !== undefined ? prevTTS.delay : 400),
         maxChars: 200
@@ -1429,10 +1320,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const tts = template.tts || ConfigSchema.TTS_DEFAULTS;
       setChecked('tpl-tts-enabled', tts.enabled);
       setVal('tpl-tts-template', tts.template);
-      setSelectVal('tpl-tts-provider', tts.provider || 'edge');
-      updateTTSVoiceOptions(tts.provider || 'edge', tts.voice || 'en-IN-NeerjaNeural');
+      setSelectVal('tpl-tts-provider', tts.provider || 'offline');
+      updateTTSVoiceOptions(tts.provider || 'offline', tts.voice || 'voice-1');
       setVal('tpl-tts-rate', tts.rate !== undefined ? tts.rate : 1.0);
-      setVal('tpl-tts-pitch', tts.pitch !== undefined ? tts.pitch : 0);
+      setVal('tpl-tts-language', tts.language || 'hi');
       setVal('tpl-tts-volume', tts.volume !== undefined ? tts.volume : 100);
       setVal('tpl-tts-delay', tts.delay !== undefined ? tts.delay : 400);
     }
@@ -2328,7 +2219,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     el('chk-template-enabled').addEventListener('change', () => syncLivePreview());
 
-    ['tpl-tts-enabled', 'tpl-tts-template', 'tpl-tts-provider', 'tpl-tts-voice', 'tpl-tts-rate', 'tpl-tts-pitch', 'tpl-tts-volume', 'tpl-tts-delay'].forEach(id => {
+    ['tpl-tts-enabled', 'tpl-tts-template', 'tpl-tts-provider', 'tpl-tts-voice', 'tpl-tts-rate', 'tpl-tts-language', 'tpl-tts-volume', 'tpl-tts-delay'].forEach(id => {
       on(id, 'change', () => syncLivePreview());
       on(id, 'input', () => syncLivePreview());
     });

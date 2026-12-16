@@ -40,7 +40,8 @@ try {
   ok(requiresLogin('GET', '/api/settingsX'), 'look-alike api path requires login');
   ok(requiresLogin('GET', '/api/unknown-route'), 'unknown api route requires login');
   ok(!requiresLogin('GET', '/api/settings'), 'overlay settings read stays public');
-  ok(!requiresLogin('GET', '/api/tts/edge?text=hi'), 'overlay TTS stays public');
+  ok(!requiresLogin('GET', '/api/tts/speak?text=hi'), 'overlay TTS stays public');
+  ok(requiresLogin('POST', '/api/voice/download') && requiresLogin('DELETE', '/api/voice') && requiresLogin('GET', '/api/voice/corrections'), 'managing voices needs a login');
   ok(!requiresLogin('GET', '/overlay/alerts'), 'alert overlay stays public');
   ok(!requiresLogin('GET', '/overlay/goal'), 'goal overlay stays public');
   ok(!requiresLogin('GET', '/js/overlay.js'), 'static assets stay public');

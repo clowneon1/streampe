@@ -47,14 +47,8 @@ const API_URL = 'https://api.github.com/repos/clowneon1/streampe/releases/latest
 const rejects = (promise) => promise.then(() => null, (e) => e.message);
 
 (async () => {
-  console.log('Speech requests cannot carry markup or extreme values (A2)');
+  console.log('Speech requests stay within limits (A2)');
   {
-    const fallback = 'en-IN-NeerjaNeural';
-    ok(coreSafety.cleanTtsVoice('hi-IN-SwaraNeural', fallback) === 'hi-IN-SwaraNeural', 'a normal voice name is kept');
-    ok(coreSafety.cleanTtsVoice('zh-CN-liaoning-XiaobeiNeural', fallback) === 'zh-CN-liaoning-XiaobeiNeural', 'a regional voice name is kept');
-    ok(coreSafety.cleanTtsVoice("x'><break time='60s'/><voice name='en-US-AvaNeural", fallback) === fallback, 'a voice carrying markup falls back to the default');
-    ok(coreSafety.cleanTtsVoice('', fallback) === fallback && coreSafety.cleanTtsVoice(undefined, fallback) === fallback
-      && coreSafety.cleanTtsVoice(['a', 'b'], fallback) === fallback, 'missing or malformed voices fall back');
     ok(coreSafety.clampNumber('9', 0.5, 2, 1) === 2 && coreSafety.clampNumber(-3, 0.5, 2, 1) === 0.5, 'rate is clamped to its range');
     ok(coreSafety.clampNumber('Infinity', -50, 50, 0) === 0 && coreSafety.clampNumber('abc', -50, 50, 0) === 0, 'non-numbers use the default');
 
@@ -66,7 +60,7 @@ const rejects = (promise) => promise.then(() => null, (e) => e.message);
     ok(limiter.active === 1 && typeof limiter.tryStart() === 'function', 'a finished request frees exactly one slot');
 
     const server = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
-    ok(/const voice = coreSafety\.cleanTtsVoice\(rawVoice, DEFAULT_TTS_VOICE\);/.test(server)
+    ok(/ConfigSchema\.offlineVoice\(req\.query\.voice\)/.test(server)
       && /ttsLimiter\.tryStart\(\)/.test(server) && /finally \{\s*release\(\);/.test(server),
       'the speech route validates the voice and always frees its slot');
   }
@@ -104,7 +98,7 @@ const rejects = (promise) => promise.then(() => null, (e) => e.message);
   {
     const server = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
     ok(!/\/api\/system\/(restart|server-stop|server-start)/.test(server), 'restart, stop and start routes are removed');
-    ok((server.match(/app\.get\('\/api\/tts\/google'/g) || []).length === 1, 'the Google speech route is defined once');
+    ok(!/\/api\/tts\/(google|edge)|speech\.platform\.bing|translate_tts/.test(server), 'the online speech routes are gone');
     ok(!/sessionToken: SESSION_TOKEN/.test(server), 'the health check does not return the session token');
     ok(/process\.on\('uncaughtException', \(err\) => \{\s*log\.error\(/.test(server)
       && /process\.on\('unhandledRejection', \(reason\) => \{\s*log\.error\(/.test(server), 'unexpected errors are written to the log file');

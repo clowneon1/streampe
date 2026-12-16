@@ -7,7 +7,8 @@ StreamPe is distributed as a **Zero-Install Standalone Portable ZIP** for Window
 
 ## Architecture
 - **Desktop Shell**: Tauri v2 (Rust compiled native shell + Windows WebView2).
-- **Server Sidecar**: Embedded Express & WebSocket server bundled via Bun into `server.exe`.
+- **Server Sidecar**: Embedded Express & WebSocket server bundled via Bun into `server.exe`. The same file runs the voice process.
+- **Voice Engine**: not part of the package. Users download it in the voice studio; the zip is the `voices-1` release on GitHub and its address and hash are in `voice-store.js`.
 
 ## Building Release Package from Source
 To compile the portable package:
