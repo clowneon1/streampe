@@ -2771,7 +2771,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (!data.ok) return showToast('<i data-lucide="alert-triangle"></i> ' + (data.error || 'Delete failed'));
       await loadProfilesList(data.activeProfile);
-      populateForm(await StorageHelper.loadServer());
+      try {
+        populateForm(await StorageHelper.loadServer({ useBackup: false }));
+      } catch (e) {
+        return showToast('Profile deleted, but the settings could not be loaded. Reload this page.', 'error');
+      }
       await fetchAndRenderAnalytics();
       showToast('<i data-lucide="trash-2"></i> Profile deleted');
     });
