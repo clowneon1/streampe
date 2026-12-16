@@ -73,8 +73,8 @@
 
 **Details:**
 - Overlays, the dashboard and the API remain reachable from any LAN device.
-- An admin password for remote dashboard access will be an opt-in setting, off by default (not built yet).
-- Phone pairing (QR with a persistent server ID and key, address found by discovery) will also be opt-in (not built yet).
+- A password is an opt-in setting, off by default (Decision 6).
+- Phones connect without approval; see Decision 8.
 - Actions on the server's own desktop are loopback-only.
 - Cross-site browser requests and WebSocket connections are blocked; this is invisible to users.
 
@@ -88,12 +88,12 @@
 **Behaviour when set:**
 - The PC running the server is never asked to sign in.
 - Other devices must sign in to open the dashboard or call any `/api/*` route.
-- Still open without sign-in: overlay pages and assets, `GET /api/settings`, `GET /api/config`, `GET /api/tts/*`, `/health`, and both WebSockets. Overlays in OBS and the phone app keep working.
+- Still open without sign-in: overlay pages and assets, `GET /api/settings`, `GET /api/config`, `GET /api/tts/*`, `/health`, and the overlay WebSocket. Overlays in OBS keep working. Phones sign in separately (Decision 8).
 - Sessions last 30 days; changing the password signs everyone out. Five wrong attempts lock that device out for a minute.
 
 **Known limits:**
 - Traffic is plain HTTP, so the password and session cookie can be read by someone sniffing the same network.
-- Fake payments over the `/android` WebSocket are not covered; that needs pairing.
+- Phones are covered since Decision 8.
 - A reverse proxy on the same machine makes every request look local and bypasses the prompt.
 - Forgotten password: change it from the server PC, or delete `config/admin-auth.json` and restart.
 
@@ -105,5 +105,21 @@
 
 ---
 
+## Decision 8: The password also covers phones; no pairing
+**Date:** 2026-12-15  
+**Decision:** Phone pairing, built for 2.5 and never released, is removed. The optional password is the only thing that decides who may connect.  
+**Behaviour:**
+- No password: any phone on the network connects and can send payments, including phone apps up to 2.4.1.
+- Password set: a phone asks for it on its first connection, then keeps a token for that PC. The PC stores only a hash of it. Phone apps up to 2.4.1 cannot ask, so they are refused until updated.
+- Setting, changing or turning off the password signs out every phone.
+- The Phones tab lists connected phones. A removed phone must enter the password again.
+
+**Accepted risk:**
+- Without a password, any device on the network can send fake payment alerts (N4).
+- The phone cannot verify the PC's identity, so a hostile device on the network could pose as the PC (AN4).
+- The password and token cross the network unencrypted, like the dashboard sign-in.
+- A lost phone that is offline is not listed. Change the password to sign it out.
+
+---
+
 ## Upcoming Decisions Needed
-- [ ] Build opt-in phone pairing in 2.5 (needs an Android release) or later?

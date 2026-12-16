@@ -29,7 +29,7 @@ To compile the portable package:
 - **Native Desktop Window & System Tray Integration**
 - **Start Minimized & Start on Boot toggles**
 - **Close to Minimize to Tray (toggleable)**
-- **Auto-Discovery of PC Local Network IP** for Mobile App pairing
+- **Auto-Discovery of PC Local Network IP** for connecting the mobile app
 - **1-Click Mobile URL Copy Button**
 - **1-Click Open Control Panel in Default Browser**
 - **Automatic Windows Defender Firewall Port 2907 Detection**

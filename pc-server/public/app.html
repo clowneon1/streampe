@@ -555,19 +555,19 @@
       </label>
     </div>
 
-    <!-- Dashboard Password Card -->
+    <!-- Password Card -->
     <div class="section-card" id="password-card">
-      <span class="card-title">Dashboard password</span>
+      <span class="card-title">Password</span>
 
       <div class="checkbox-row row-static">
         <div class="checkbox-label">
-          <span class="checkbox-title">Require sign-in from other devices</span>
+          <span class="checkbox-title">Ask other devices and phones for a password</span>
           <span class="checkbox-sub" id="password-status">Loading…</span>
         </div>
       </div>
 
       <div class="row-actions">
-        <input type="password" id="input-admin-password" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New dashboard password"
+        <input type="password" id="input-admin-password" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password"
           class="field-input" />
         <button type="button" id="btn-set-password" class="btn-copy btn-small">Set</button>
         <button type="button" id="btn-remove-password" class="btn-copy btn-small" style="display: none;">Turn off</button>
@@ -610,6 +610,7 @@
   <div id="toast">Copied to clipboard</div>
 
   <script src="js/auth-client.js"></script>
+  <script src="js/lib/phones-view.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

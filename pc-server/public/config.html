@@ -111,8 +111,8 @@
         <button class="tab-btn" data-tab="test-panel">
           <span class="icon"><i data-lucide="send"></i></span> Test Alerts
         </button>
-        <button class="tab-btn" data-tab="pairing">
-          <span class="icon"><i data-lucide="smartphone"></i></span> Pairing
+        <button class="tab-btn" data-tab="phones">
+          <span class="icon"><i data-lucide="smartphone"></i></span> Phones
         </button>
         <button class="tab-btn" data-tab="server-logs">
           <span class="icon"><i data-lucide="clipboard-list"></i></span> Logs
@@ -2165,24 +2165,20 @@
         </div>
 
         <!-- Tab 9: Server Logs -->
-        <div class="tab-content" id="tab-pairing">
+        <div class="tab-content" id="tab-phones">
           <div style="margin-bottom: 14px;">
-            <h2 class="panel-title"><i data-lucide="smartphone"></i> Pairing</h2>
-            <p class="panel-desc">Phones that can send payments to this PC. A new phone asks here first, and only paired phones are accepted.</p>
+            <h2 class="panel-title"><i data-lucide="smartphone"></i> Phones</h2>
+            <p class="panel-desc">Phones connected to this PC. They can send payments to your alerts.</p>
           </div>
-          <div class="pairing-card">
-            <span class="pairing-card-title">Waiting to connect</span>
-            <div class="phone-list" id="pairing-waiting-list"></div>
-            <span class="phone-note" id="pairing-waiting-empty">No phone is waiting.</span>
+          <div class="phones-card" id="phones-outdated-notice" hidden>
+            <span class="phones-card-title">Phone app needs an update</span>
+            <span class="phone-note">A phone with an older StreamPe app tried to connect, but that version cannot ask for a password. Update the phone app, then connect again.</span>
           </div>
-          <div class="pairing-card" id="pairing-outdated-notice" hidden>
-            <span class="pairing-card-title">Phone app needs an update</span>
-            <span class="phone-note">A phone with an older StreamPe app tried to connect. Update the phone app to this version, then connect again.</span>
-          </div>
-          <div class="pairing-card">
-            <span class="pairing-card-title">Paired phones</span>
-            <div class="phone-list" id="pairing-paired-list"></div>
-            <span class="phone-note" id="pairing-paired-empty">No phone is paired yet. The first phone that connects is paired automatically.</span>
+          <div class="phones-card">
+            <span class="phones-card-title">Connected phones</span>
+            <div class="phone-list" id="phones-list"></div>
+            <span class="phone-note" id="phones-empty">No phone is connected. Open the StreamPe app on a phone on the same network, choose this PC and tap Connect.</span>
+            <span class="phone-note" id="phones-open-note" hidden>Any phone on your network can connect. To ask for a password, set one in the StreamPe window on the PC.</span>
           </div>
         </div>
 
@@ -2422,23 +2418,6 @@
 
 
   <!-- ══ UNIVERSAL MODAL SYSTEM ════════════════════════════════════ -->
-  <!-- Phone pairing request: opens as soon as a phone asks to connect -->
-  <div id="pairing-request-modal" class="modal-overlay" style="display: none;">
-    <div class="modal-card" style="max-width: 440px; width: 92%;">
-      <div class="modal-header">
-        <h3>A phone wants to connect</h3>
-        <button type="button" class="modal-close-btn" id="pairing-request-close"><i data-lucide="x"></i></button>
-      </div>
-      <div class="modal-body">
-        <p class="phone-note">Allow it only if this is your phone. Payments from a phone you have not allowed are ignored.</p>
-        <div class="phone-list" id="pairing-request-list" style="margin-top: 12px;"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="pairing-request-later">Decide later</button>
-      </div>
-    </div>
-  </div>
-
   <div id="app-modal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
@@ -2869,8 +2848,8 @@
   <script src="/js/lib/config-migration.js"></script>
   <script src="/js/storage.js"></script>
   <script src="/js/config.js"></script>
-  <script src="/js/lib/pairing-requests.js"></script>
-  <script src="/js/pairing-panel.js"></script>
+  <script src="/js/lib/phones-view.js"></script>
+  <script src="/js/phones-panel.js"></script>
   <script src="/js/init-icons.js"></script>
 </body>
 
