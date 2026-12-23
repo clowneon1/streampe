@@ -153,7 +153,8 @@ if (fs.existsSync(serverSidecar)) {
   fs.copyFileSync(serverSidecar, path.join(portableDir, 'server.exe'));
 }
 
-// Copy public web resources & widget config
+// Copy public web resources and templates. widget-config.json is left out on purpose: it is a
+// personal, git-ignored file, and a new install would load it instead of templates/default-profile.json.
 function copyDirRecursive(src, dest) {
   if (!fs.existsSync(src)) return;
   if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
@@ -170,10 +171,6 @@ function copyDirRecursive(src, dest) {
 
 copyDirRecursive(path.join(pcServerDir, 'public'), path.join(portableDir, 'public'));
 copyDirRecursive(path.join(pcServerDir, 'templates'), path.join(portableDir, 'templates'));
-const widgetConfig = path.join(pcServerDir, 'widget-config.json');
-if (fs.existsSync(widgetConfig)) {
-  fs.copyFileSync(widgetConfig, path.join(portableDir, 'widget-config.json'));
-}
 const paymentRules = path.join(pcServerDir, 'payment-rules.json');
 if (fs.existsSync(paymentRules)) {
   fs.copyFileSync(paymentRules, path.join(portableDir, 'payment-rules.json'));

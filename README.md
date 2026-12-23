@@ -16,24 +16,29 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 | 💻 Fullscreen Code Studio & Live Sandbox | 🎯 Payment Goal Bar Widget |
 | :---: | :---: |
 | <img src="readme-assets/code-studio.png" width="420" alt="Fullscreen Code Studio" /> | <img src="readme-assets/payment-goal-bar.png" width="420" alt="Payment Goal Bar" /> |
-| *Monaco/CodeMirror code editor with real-time HTML/CSS preview sandbox* | *Configurable donation goal track, fill colors, and progress overflow* |
+| *Code editor with real-time HTML/CSS preview sandbox* | *Configurable donation goal track, fill colors, and progress overflow* |
 
 | 🏆 Unified List Widget System | 🔄 Auto-Cycling Info Widget |
 | :---: | :---: |
 | <img src="readme-assets/unified-list-widget.png" width="420" alt="Top Supporters & Recent List" /> | <img src="readme-assets/auto-cycling-widget.png" width="420" alt="Auto Cycling Widget" /> |
 | *Modular list widget system for Top Supporters and Recent Donations* | *Rotational info widget cycling through custom cards & recent alerts* |
 
-| ⚡ Native Tauri v2 Desktop Client | 🎛️ System Preferences & Storage Root |
+| 🎙️ Voice Studio | 📋 Phone Setup |
 | :---: | :---: |
-| <img src="readme-assets/native-desktop-app.png" width="340" alt="Native Desktop Client" /> | <img src="readme-assets/native-system-tray.png" width="340" alt="System Tray Integration" /> |
-| *Ultra-compact desktop shell with live server status & 1-click URL copy* | *Auto-start on Windows boot, system tray minimizing & custom storage root* |
+| <img src="readme-assets/voice-studio.png" width="420" alt="Voice Studio" /> | <img src="readme-assets/mobile-permission-step2.png" width="200" alt="Phone Setup Step 2" /> |
+| *Ten offline Hindi and English voices, with a preview of what the voice will say* | *Keep the phone app running while the screen is off* |
+
+| ⚡ Native Tauri v2 Desktop Client | 🎛️ Settings, Password & Storage Root |
+| :---: | :---: |
+| <img src="readme-assets/native-desktop-app.png" width="340" alt="Native Desktop Client" /> | <img src="readme-assets/native-system-tray.png" width="340" alt="Desktop Settings Tab" /> |
+| *Home tab: live server status, connected phone & overlays, 1-click URL copy* | *Settings tab: start on boot, optional password & custom storage root* |
 
 ### 📱 Android Companion App Features
 
 | 📡 Server Auto-Discovery (mDNS) | 📋 3-Slide Permission Setup | 🎯 App Selector |
 | :---: | :---: | :---: |
 | <img src="readme-assets/mobile-server-discovery.png" width="240" alt="Server Auto Discovery" /> | <img src="readme-assets/mobile-permission-setup.png" width="240" alt="Permission Setup" /> | <img src="readme-assets/mobile-app-selector.png" width="240" alt="App Selector" /> |
-| *Native mDNS local scanning & IP history chips* | *Concise 3-slide onboarding setup* | *Select payment apps (PhonePe, Amazon Pay)* |
+| *Finds the PC on your Wi-Fi, or type its address* | *Three short steps; only the first is required* | *Choose PhonePe and Amazon Pay. Google Pay is coming soon* |
 
 | 🔔 Notification Tester & Presets | 📜 Alert History & Retrigger Log |
 | :---: | :---: |
@@ -45,7 +50,7 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 ## 📌 Key Highlights & Features
 
 ### ⚡ Ultra-Lightweight Desktop Client (Tauri v2 + Bun)
-- **Minimal Resource Footprint**: Built with **Tauri v2** and **Bun** — uses < 25 MB RAM with instant startup and zero UI rendering lag.
+- **Small Native Window**: Built with **Tauri v2** and **Bun**, without bundling a browser.
 - **Zero-Install Portable ZIP (`.zip`)**: Extract it to any folder and run it. Nothing to install.
 - **System Tray Integration**: Minimizes cleanly to the taskbar system tray so your server stays running invisibly in the background.
 - **Start Minimized & Start on Boot**: Option to launch silently into the system tray or on Windows startup automatically.
@@ -59,9 +64,16 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 - **Cycling Widget**: Automatically cycles between Recent Donation & Top Supporter with configurable In/Out animation effects and duration timings.
 - **Fullscreen Code Studio**: Live HTML/CSS sandbox with Handlebars templating and real-time preview (see **[Overlay Template Variables Guide](VARIABLES.md)**).
 
+### 🎙️ Spoken Alerts That Work Offline
+- **Ten Built-in Voices**: Read alerts aloud in Hindi or English. Hinglish text and names are converted to Hindi script so they sound natural.
+- **One Download, Then No Internet**: Choose **Download voice engine** in the voice studio once (133 MB). You can remove it there too.
+- **Free, No Account or Key**: The voices run on your PC. Until you download them, your computer's own voice reads the alerts.
+
 ### 🔒 100% Private & Safe (Local Network Only)
 - **Runs Completely Local**: Operates entirely within your local network (`http://<YOUR-PC-IP>:2907`).
 - **No External Cloud Servers**: Zero third-party payment gateways, intermediate cloud servers, or subscription fees.
+- **Optional Password**: Set one in the StreamPe window under **Settings**. Phones and browsers on other devices then ask for it once. Without one, any device on your network can connect.
+- **Connected Phones**: The **Phones** tab lists connected phones and lets you remove one. If a password is set, a removed phone must enter it again.
 - **Data Security**: Your payment amounts, bank notifications, and financial details stay 100% private and secure on your own devices.
 
 ---
@@ -97,11 +109,12 @@ A free, open-source, ultra-fast, and self-hosted solution to display real-time m
 - **Run as Administrator**: If network discovery isn't working, right-click the app and select **Run as Administrator**.
 - **Firewall Permission**: When Windows Security Alert appears, check **both Private and Public networks** and click **Allow Access**.
 - The app starts on **port 2907** by default.
-- Click **Open Control Panel in Browser** to open the full dashboard in Chrome/Edge/Brave.
+- Click **Open Control Panel** to open the full dashboard in Chrome/Edge/Brave.
 
 ### 3. Connect Your Android Phone
 - Install the companion **Android App APK** on your phone.
 - Enter your PC's **Connection URL** displayed in the desktop app (e.g., `http://192.168.1.5:2907`).
+- If you set a password in StreamPe, enter it once when the phone asks.
 - Grant **Notification Access** when prompted.
 
 ### 4. Add Overlays in OBS Studio

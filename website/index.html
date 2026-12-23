@@ -9,7 +9,7 @@
     content="StreamPe is a free, ultra-fast, open-source, and self-hosted solution to display real-time payment alerts, donation goal bars, top supporters, and cycling widgets on OBS Studio." />
   <meta property="og:title" content="StreamPe - Free real-time OBS payment alerts and overlays" />
   <meta property="og:description"
-    content="Display PhonePe and Amazon Pay mobile payment notifications live on your stream overlays with zero latency (< 25 MB RAM)." />
+    content="Display PhonePe and Amazon Pay mobile payment notifications live on your stream overlays in real time." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="http://streampe.codepenguin.in" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
@@ -91,10 +91,6 @@
 
     <div class="hero-stats">
       <div class="stat-item">
-        <span class="stat-value">&lt; 25 MB</span>
-        <span class="stat-label">RAM Footprint</span>
-      </div>
-      <div class="stat-item">
         <span class="stat-value">100%</span>
         <span class="stat-label">Local Wi-Fi only</span>
       </div>
@@ -113,7 +109,7 @@
   <section class="carousel-section" id="showcase">
     <div class="section-header">
       <h2 class="section-title">Application showcase and previews</h2>
-      <p class="section-desc">Explore the desktop control panel, live alert customizer, fullscreen code studio, and companion app. Click any preview to zoom.</p>
+      <p class="section-desc">Explore the desktop control panel, live alert customizer, fullscreen code studio, voice studio, and companion app. Click any preview to zoom.</p>
     </div>
 
     <div class="carousel-container">
@@ -180,11 +176,31 @@
         </div>
 
         <!-- Slide 7 -->
+        <div class="carousel-slide">
+          <img src="assets/voice-studio.png" alt="Voice studio with ten offline voices" />
+          <div class="carousel-caption">
+            <span class="caption-title">Voice studio</span>
+            <span class="caption-desc">Ten offline Hindi and English voices read your alerts aloud, with a preview of what the voice will say.</span>
+            <span class="carousel-hint">Click to zoom</span>
+          </div>
+        </div>
+
+        <!-- Slide 8 -->
         <div class="carousel-slide vertical-slide" data-orientation="vertical">
           <img src="assets/native-desktop-app.png" alt="Ultra-lightweight Tauri v2 desktop app" class="vertical-img" />
           <div class="carousel-caption">
             <span class="caption-title">Native Tauri v2 desktop shell</span>
-            <span class="caption-desc">Compact desktop wrapper with system tray integration, start-on-boot support, and one-click URL copy.</span>
+            <span class="caption-desc">Compact desktop window with live status, one-click URL copy, start on boot, and an optional password.</span>
+            <span class="carousel-hint">Click to zoom</span>
+          </div>
+        </div>
+
+        <!-- Slide 9 -->
+        <div class="carousel-slide vertical-slide" data-orientation="vertical">
+          <img src="assets/mobile-alert-history.png" alt="Alert history in the Android companion app" class="vertical-img" />
+          <div class="carousel-caption">
+            <span class="caption-title">Android companion app</span>
+            <span class="caption-desc">Every payment alert the phone has sent, with search and one-tap retrigger.</span>
             <span class="carousel-hint">Click to zoom</span>
           </div>
         </div>
@@ -197,6 +213,8 @@
       <!-- Navigation Dots -->
       <div class="carousel-dots">
         <div class="dot active"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
         <div class="dot"></div>
         <div class="dot"></div>
         <div class="dot"></div>
@@ -259,8 +277,14 @@
 
       <div class="feature-card">
         <div class="feature-icon" aria-hidden="true"></div>
+        <h3 class="feature-title">Spoken alerts that work offline</h3>
+        <p class="feature-desc">Ten voices read alerts in Hindi or English. Download the voice engine once, then it runs on your PC, free and without internet.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon" aria-hidden="true"></div>
         <h3 class="feature-title">100% private and self-hosted</h3>
-        <p class="feature-desc">Operates entirely within your own local Wi-Fi network. Your financial notifications stay 100% private on your own PC and phone.</p>
+        <p class="feature-desc">Operates entirely within your own local Wi-Fi network. Your financial notifications stay 100% private on your own PC and phone. Add a password to control which devices connect.</p>
       </div>
     </div>
   </section>

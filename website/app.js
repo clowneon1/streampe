@@ -38,9 +38,19 @@ document.addEventListener('DOMContentLoaded', () => {
       desc: 'Rotational widget cycling through top supporters, recent donations, and custom promotional cards with configurable in/out transitions.'
     },
     {
+      src: 'assets/voice-studio.png',
+      title: 'Voice studio',
+      desc: 'Ten offline voices for Hindi and English alerts, with speed control, name corrections, and a preview of what the voice will say.'
+    },
+    {
       src: 'assets/native-desktop-app.png',
       title: 'Native desktop shell (Tauri v2 and Bun)',
-      desc: 'Ultra-lightweight native Windows desktop shell (< 25 MB RAM) with system tray minimization, start-on-boot, and 1-click URL copy.'
+      desc: 'Ultra-lightweight native Windows desktop shell with system tray minimization, start-on-boot, an optional password, and 1-click URL copy.'
+    },
+    {
+      src: 'assets/mobile-alert-history.png',
+      title: 'Android companion app',
+      desc: 'History of every payment alert the phone has sent, with search and one-tap retrigger.'
     }
   ];
 
