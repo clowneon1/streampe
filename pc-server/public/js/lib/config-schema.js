@@ -22,21 +22,19 @@
   <div class="alert-subtitle">{{subtitle}}</div>
   {{#message}}<div class="alert-message">{{message}}</div>{{/message}}
 </div>`,
-      customCSS: `/* StreamPe Alert Box */
+      customCSS: `/* StreamPe Alert: transparent, text only */
 .alert-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  background: rgba(19, 19, 21, calc(var(--bg-opacity, 85) / 100));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: var(--border-width, 4px) solid var(--accent-color, #9146ff);
-  border-radius: var(--border-radius, 8px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   padding: var(--padding, 20px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(145, 70, 255, 0.22);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   font-family: 'Inter', -apple-system, sans-serif;
+  /* Dark outline keeps text readable over any scene */
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.6);
 }
 
 /* Media Positioning */
@@ -46,20 +44,19 @@
 .alert-box.media-pos-bottom { flex-direction: column-reverse; }
 
 /* Media Elements */
-.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; border-radius: 6px; }
+.alert-media { max-width: var(--media-size, 100px); max-height: var(--media-size, 100px); object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
 
 /* Typography */
 .alert-title { font-size: 1.1em; font-weight: 800; margin-bottom: 4px; color: var(--text-color, #ffffff); letter-spacing: -0.01em; }
-.alert-subtitle { font-size: 0.75em; color: var(--accent-color, #d5baff); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-.alert-message { font-size: 0.85em; margin-top: 10px; color: rgba(255, 255, 255, 0.85); font-style: italic; background: rgba(255, 255, 255, 0.05); padding: 6px 12px; border-radius: 4px; }
+.alert-subtitle { font-size: 0.75em; color: var(--accent-color, var(--accent-light)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.alert-message { font-size: 0.85em; margin-top: 8px; color: rgba(255, 255, 255, 0.92); font-style: italic; }
 
 /* Animations */
 @keyframes slideUpIn {
   0% { opacity: 0; transform: translateY(60px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`,
-      customJS: `console.log('[Alert]', notifData.sender, notifData.amount);`
+.anim-enter-slide-up { animation: slideUpIn var(--anim-duration, 600ms) cubic-bezier(0.16, 1, 0.3, 1) forwards; }`
     },
     goal: {
       customHTML: `<div class="goal-card">
@@ -84,14 +81,14 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--goal-border-radius, 8px);
   padding: var(--goal-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
 }
 .goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .goal-title { font-size: 1.05em; font-weight: 800; color: var(--goal-text-color, #ffffff); letter-spacing: -0.01em; }
-.goal-subtitle { font-size: 0.8em; color: var(--goal-accent-color, #d5baff); font-weight: 600; }
+.goal-subtitle { font-size: 0.8em; color: var(--goal-accent-color, var(--accent-light)); font-weight: 600; }
 .goal-subtitle:empty { display: none; }
 .goal-end-date { font-size: 0.75em; color: rgba(255, 255, 255, 0.6); font-weight: 500; }
 .goal-bar-wrapper {
@@ -101,9 +98,9 @@
 }
 .goal-bar-fill {
   height: 100%;
-  background: var(--goal-bar-fill-style, linear-gradient(90deg, #9146ff, #d5baff));
+  background: var(--goal-bar-fill-style, linear-gradient(90deg, var(--accent), var(--accent-light)));
   transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
-  box-shadow: 0 0 14px rgba(145, 70, 255, 0.45);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.45);
   border-radius: var(--goal-bar-roundness, 6px);
 }
 .goal-bar-text {
@@ -111,13 +108,12 @@
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 14px; font-size: 13px; font-weight: 700; color: #ffffff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); pointer-events: none;
-}`,
-      customJS: `console.log('[Goal Sync]');`
+}`
     },
     leaderboard: {
       customHTML: `<div class="lb-card">
   <div class="lb-header">
-    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9146ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
     <div class="lb-title">{{title}}</div>
   </div>
   <div class="lb-list">
@@ -130,7 +126,7 @@
   border: var(--lb-border-width, 1px) solid var(--lb-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--lb-border-radius, 8px);
   padding: var(--lb-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -153,18 +149,17 @@
 .rank-1 .lb-badge { background: #ffb703; color: #131315; font-weight: 900; box-shadow: 0 0 10px rgba(255, 183, 3, 0.6); }
 .rank-1 .lb-amount { color: #ffb703; font-weight: 800; }
 .lb-row.rank-2 { background: rgba(213, 186, 255, 0.08); border-color: rgba(213, 186, 255, 0.45); }
-.rank-2 .lb-badge { background: rgba(213, 186, 255, 0.22); color: #d5baff; border: 1px solid rgba(213, 186, 255, 0.5); }
-.rank-2 .lb-amount { color: #d5baff; font-weight: 750; }
-.lb-row.rank-3 { background: rgba(145, 70, 255, 0.06); border-color: rgba(145, 70, 255, 0.35); }
-.rank-3 .lb-badge { background: rgba(145, 70, 255, 0.2); color: #c499ff; border: 1px solid rgba(145, 70, 255, 0.5); }
-.rank-3 .lb-amount { color: #c499ff; font-weight: 750; }
-.lb-amount { font-weight: 700; color: var(--lb-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Leaderboard Sync]');`
+.rank-2 .lb-badge { background: rgba(213, 186, 255, 0.22); color: var(--accent-light); border: 1px solid rgba(213, 186, 255, 0.5); }
+.rank-2 .lb-amount { color: var(--accent-light); font-weight: 750; }
+.lb-row.rank-3 { background: rgba(var(--accent-rgb), 0.06); border-color: rgba(var(--accent-rgb), 0.35); }
+.rank-3 .lb-badge { background: rgba(var(--accent-rgb), 0.2); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.5); }
+.rank-3 .lb-amount { color: var(--accent-light); font-weight: 750; }
+.lb-amount { font-weight: 700; color: var(--lb-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     recent: {
       customHTML: `<div class="lb-card">
   <div class="lb-header">
-    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9146ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+    <svg class="widget-title-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
     <div class="lb-title">{{title}}</div>
   </div>
   <div class="lb-list">
@@ -177,7 +172,7 @@
   border: var(--recent-border-width, 1px) solid var(--recent-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--recent-border-radius, 8px);
   padding: var(--recent-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -191,10 +186,9 @@
   padding: 8px 12px; margin-bottom: 6px;
   transition: all 0.2s ease;
 }
-.lb-row:hover { border-color: rgba(145, 70, 255, 0.4); box-shadow: 0 0 12px rgba(145, 70, 255, 0.18); }
-.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--recent-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[Recent Sync]');`
+.lb-row:hover { border-color: rgba(var(--accent-rgb), 0.4); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.18); }
+.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(var(--accent-rgb), 0.18); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35); flex-shrink: 0; }
+.lb-amount { font-weight: 700; color: var(--recent-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     list: {
       customHTML: `<div class="lb-card">
@@ -211,7 +205,7 @@
   border: var(--list-border-width, 1px) solid var(--list-border-color, rgba(255, 255, 255, 0.1));
   border-radius: var(--list-border-radius, 8px);
   padding: var(--list-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
@@ -225,9 +219,8 @@
   padding: 8px 12px; margin-bottom: 6px;
   transition: all 0.2s ease;
 }
-.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(145, 70, 255, 0.18); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35); flex-shrink: 0; }
-.lb-amount { font-weight: 700; color: var(--list-accent-color, #d5baff); font-family: 'Fira Code', 'Consolas', monospace; }`,
-      customJS: `console.log('[List Sync]');`
+.lb-badge { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11.5px; background: rgba(var(--accent-rgb), 0.18); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35); flex-shrink: 0; }
+.lb-amount { font-weight: 700; color: var(--list-accent-color, var(--accent-light)); font-family: 'Fira Code', 'Consolas', monospace; }`
     },
     cycling: {
       customHTML: `<div class="cycling-card effect-in-{{transitionIn}}">
@@ -242,14 +235,13 @@
   border: var(--cycling-border-width, 1px) solid var(--cycling-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--cycling-border-radius, 8px);
   padding: var(--cycling-padding, 14px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(145, 70, 255, 0.15);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(var(--accent-rgb), 0.15);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: 'Inter', -apple-system, sans-serif;
 }
-.cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, #d5baff); font-weight: 800; letter-spacing: 0.05em; }
-.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`,
-      customJS: `console.log('[Cycling Widget Sync]');`
+.cycling-label { font-size: 11px; text-transform: uppercase; color: var(--cycling-accent-color, var(--accent-light)); font-weight: 800; letter-spacing: 0.05em; }
+.cycling-text { font-size: var(--cycling-font-size, 18px); color: var(--cycling-text-color, #ffffff); font-weight: 700; }`
     }
   };
 
@@ -436,7 +428,7 @@
     },
     animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
     layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-    code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+    code: { enableCustomCode: false, customHTML: '', customCSS: '' }
   };
 
   const WIDGET_DEFAULTS = {
@@ -450,12 +442,13 @@
         color: '#ffffff', textAlign: 'center', textTransform: 'none', letterSpacing: 0, letterSpacingUnit: 'px', lineHeight: 1.3
       },
       style: {
-        backgroundColor: '#131315', backgroundOpacity: 85,
-        accentColor: '#9146ff', borderRadius: 8, borderWidth: 4, padding: 20
+        // Transparent, no side accent: text sits directly on the stream.
+        backgroundColor: '#131315', backgroundOpacity: 0,
+        accentColor: '#9146ff', borderRadius: 8, borderWidth: 0, padding: 20
       },
       animation: { type: 'slide-up', duration: 600, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 400 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     goal: {
       enabled: true,
@@ -480,7 +473,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 600 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     leaderboard: {
       enabled: true,
@@ -502,7 +495,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     recent: {
       enabled: true,
@@ -524,7 +517,7 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     },
     cycling: {
       enabled: true,
@@ -552,17 +545,36 @@
       },
       animation: { type: 'fade-in', duration: 400, displayDuration: 5000 },
       layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 350 },
-      code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+      code: { enableCustomCode: false, customHTML: '', customCSS: '' }
     }
   };
+
+  // The ten offline voices. "sid" is the number the voice engine knows them by.
+  const OFFLINE_VOICES = Array.from({ length: 10 }, (_, sid) => ({
+    id: `voice-${sid + 1}`,
+    sid,
+    name: `Voice ${sid + 1}`,
+    gender: sid < 5 ? 'Female' : 'Male'
+  }));
+
+  // Male voices of the online service used before 2.5, so a saved template
+  // keeps a male or female voice when it moves to an offline one.
+  const OLD_MALE_VOICES = /-(Prabhat|Madhur|Manohar|Valluvar|Mohan|Bashkar|Niranjan|Gagan|Midhun|Salman|Guy|Andrew|Brian|Christopher|Eric|Roger|Steffan|Davis|Ryan|Thomas|William|Liam|Connor|Wayne|Mitchell|Luke|James|Elimu|Chilemba|Abeo)[A-Za-z]*Neural$/;
+
+  function offlineVoice(id) {
+    const known = OFFLINE_VOICES.find(v => v.id === id);
+    return known || OFFLINE_VOICES[OLD_MALE_VOICES.test(String(id || '')) ? 5 : 0];
+  }
+
+  const cleanSpeechLanguage = (value) => (value === 'en' ? 'en' : 'hi');
 
   const TTS_DEFAULTS = {
     enabled: false,
     template: '{{sender}} ne {{amountValue}} rupees bheje.',
-    provider: 'edge',
-    voice: 'en-IN-NeerjaNeural',
+    provider: 'offline',
+    voice: 'voice-1',
+    language: 'hi',
     rate: 1.0,
-    pitch: 0,
     volume: 100,
     delay: 400,
     maxChars: 200
@@ -669,14 +681,15 @@
 
   // Stored code defaults to the baseline source code so that enabling it
   // results in a functional widget immediately, but allows saving empty code.
+  // Only HTML and CSS are kept: custom JavaScript was removed in v2.5, and a
+  // customJS value in older settings is dropped here on load and on save.
   function normalizeCode(raw, kind) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const defaults = DEFAULT_CODE[kind] || DEFAULT_CODE.alert;
     return {
       enableCustomCode: bool(src.enableCustomCode, false),
       customHTML: typeof src.customHTML === 'string' ? src.customHTML : defaults.customHTML,
-      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS,
-      customJS: typeof src.customJS === 'string' ? src.customJS : defaults.customJS
+      customCSS: typeof src.customCSS === 'string' ? src.customCSS : defaults.customCSS
     };
   }
 
@@ -700,12 +713,17 @@
 
   function normalizeTTS(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    // Anything that is not the computer's own voice is an offline voice now.
+    const provider = src.provider === 'local' ? 'local' : TTS_DEFAULTS.provider;
+    const voice = str(src.voice, '');
+    // Old voices named their language: Indian ones read Hinglish, others English.
+    const wasEnglish = /^[a-z]{2,3}-[A-Z]{2}-.+Neural$/.test(voice) && !/^[a-z]{2,3}-IN-/.test(voice);
     return {
       enabled: bool(src.enabled, TTS_DEFAULTS.enabled),
       template: str(src.template, TTS_DEFAULTS.template),
-      provider: str(src.provider, TTS_DEFAULTS.provider),
-      voice: str(src.voice, TTS_DEFAULTS.voice),
-      language: str(src.language, TTS_DEFAULTS.language),
+      provider,
+      voice: provider === 'local' ? voice : offlineVoice(voice).id,
+      language: cleanSpeechLanguage(src.language || (wasEnglish ? 'en' : 'hi')),
       engine: str(src.engine, TTS_DEFAULTS.engine),
       instructions: str(src.instructions, TTS_DEFAULTS.instructions),
       rate: num(src.rate, TTS_DEFAULTS.rate, 0.5, 2.0),
@@ -741,6 +759,9 @@
     WIDGET_DEFAULTS,
     TEMPLATE_DEFAULTS,
     TTS_DEFAULTS,
+    OFFLINE_VOICES,
+    offlineVoice,
+    cleanSpeechLanguage,
     DEFAULT_CODE,
     TEMPLATE_VARIABLES,
     CSS_CLASSES_MAP,
@@ -934,7 +955,7 @@
         style: { backgroundOpacity: 0, borderWidth: 0, padding: 0 },
         image: { imageUrl: '', gifUrl: '', size: 0 },
         sound: { soundUrl: '', soundVolume: 0 },
-        code: { enableCustomCode: true, customHTML: '', customCSS: '', customJS: '' }
+        code: { enableCustomCode: true, customHTML: '', customCSS: '' }
       });
       const topSupporters = this.createListConfig('top-supporters', { id: 'top-supporters', name: 'Top Supporters', isDefault: true, isBuiltin: true });
       const recentDonations = this.createListConfig('recent-donations', { id: 'recent-donations', name: 'Recent Donations', isDefault: true, isBuiltin: true });

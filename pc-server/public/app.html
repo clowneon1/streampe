@@ -6,9 +6,8 @@
   <title>StreamPe</title>
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="shortcut icon" type="image/png" href="/icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Fira+Code:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/fonts.css" />
   <style>
     :root {
       --bg-dark: #0e0e10;
@@ -16,15 +15,11 @@
       --surface-hover: #18181b;
       --border-color: #26262c;
       --border-hover: rgba(255, 255, 255, 0.16);
-      --accent: #9146ff;
-      --accent-hover: #7a26e7;
-      --accent-light: #d5baff;
-      --accent-glow: rgba(145, 70, 255, 0.35);
       --text-main: #ffffff;
       --text-muted: #adadb8;
       --success: #00F593;
-      --radius-card: 8px;
-      --radius-btn: 6px;
+      --radius-card: 12px;
+      --radius-btn: 8px;
       --radius-badge: 4px;
     }
 
@@ -41,7 +36,7 @@
       color: var(--text-main);
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       min-height: 100vh;
       padding: 24px;
     }
@@ -58,18 +53,16 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 14px 18px;
+      padding: 16px;
       background: var(--surface-card);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-card);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
     .app-logo {
       width: 42px;
       height: 42px;
       border-radius: 6px;
-      box-shadow: 0 0 16px var(--accent-glow);
       flex-shrink: 0;
     }
 
@@ -82,17 +75,17 @@
 
     .app-name {
       font-size: 16px;
-      font-weight: 800;
+      font-weight: 500;
       color: var(--text-main);
-      letter-spacing: -0.02em;
+      letter-spacing: 0;
     }
 
     .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       color: var(--success);
     }
 
@@ -101,25 +94,147 @@
       height: 7px;
       border-radius: 50%;
       background: var(--success);
-      box-shadow: 0 0 8px var(--success);
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-card);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-radius: var(--radius-btn);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 0;
+      cursor: pointer;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-hover);
+      color: var(--text-main);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    .status-grid,
+    .shortcut-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .status-grid { grid-template-columns: 1fr 1fr; }
+    .shortcut-grid { grid-template-columns: 1fr 1fr 1fr; }
+
+    .status-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-btn);
+    }
+
+    .tile-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #5c5c66;
+      flex-shrink: 0;
+    }
+
+    .status-tile.on .tile-dot {
+      background: var(--success);
+    }
+
+    .tile-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .tile-value {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .tile-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .btn-shortcut {
+      background: var(--surface-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-btn);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 12px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.75;
+      padding-top: 2px;
     }
 
     .section-card {
       background: var(--surface-card);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-card);
-      padding: 14px 16px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      gap: 12px;
+    }
+
+    .section-card[hidden] {
+      display: none;
     }
 
     .card-title {
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
       color: var(--text-muted);
     }
 
@@ -134,9 +249,9 @@
       border: 1px solid var(--border-color);
       border-radius: var(--radius-btn);
       padding: 9px 12px;
-      font-size: 12.5px;
-      color: var(--accent-light);
-      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 500;
       outline: none;
       font-family: 'Fira Code', monospace;
       transition: border-color 0.2s ease;
@@ -152,19 +267,19 @@
       color: var(--text-main);
       border-radius: var(--radius-btn);
       padding: 0 12px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-copy:hover {
-      background: rgba(145, 70, 255, 0.15);
-      border-color: var(--accent);
-      color: var(--accent-light);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-hover);
+      color: var(--text-main);
     }
 
     .checkbox-row {
@@ -184,16 +299,18 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
 
     .checkbox-title {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--text-main);
     }
 
     .checkbox-sub {
       font-size: 11px;
+      overflow-wrap: anywhere;
       color: var(--text-muted);
     }
 
@@ -210,7 +327,7 @@
       position: relative;
       outline: none;
       flex-shrink: 0;
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
       display: grid;
       place-content: center;
     }
@@ -240,41 +357,81 @@
       color: #ffffff;
       border: none;
       border-radius: var(--radius-btn);
-      padding: 12px;
-      font-size: 13px;
-      font-weight: 700;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 4px 16px var(--accent-glow);
-      transition: all 0.2s ease;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
-      margin-top: 4px;
     }
 
     .btn-primary:hover {
       background: var(--accent-hover);
-      box-shadow: 0 6px 20px rgba(145, 70, 255, 0.5);
-      transform: translateY(-1px);
     }
 
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .row-actions-end {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .row-static {
+      cursor: default;
+    }
+    .row-divided {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-color);
+    }
+    .field-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 10px;
+      font-size: 13px;
+      background: var(--surface-card);
+      color: inherit;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-btn);
+    }
+    .btn-small {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+    .btn-with-icon {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
     #toast {
       position: fixed;
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%) translateY(50px);
       background: #18181b;
-      color: var(--accent-light);
-      border: 1px solid rgba(145, 70, 255, 0.4);
-      font-weight: 700;
+      color: var(--text-main);
+      border: 1px solid var(--border-hover);
+      font-weight: 500;
       padding: 8px 16px;
       border-radius: var(--radius-btn);
       font-size: 12px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
       opacity: 0;
-      transition: all 0.3s ease;
+      transition: opacity 0.3s ease, transform 0.3s ease;
       pointer-events: none;
     }
 
@@ -300,9 +457,18 @@
       </div>
     </div>
 
+    <!-- Tabs -->
+    <div class="tab-bar" role="tablist" aria-label="StreamPe sections">
+      <button type="button" class="tab-btn active" id="tab-btn-home" role="tab" aria-selected="true" aria-controls="tab-home" data-tab="home">Home</button>
+      <button type="button" class="tab-btn" id="tab-btn-settings" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings">Settings</button>
+    </div>
+
+    <!-- ══ Home tab ══ -->
+    <div class="tab-panel" id="tab-home" role="tabpanel" aria-labelledby="tab-btn-home">
+
     <!-- Connection URL Card -->
     <div class="section-card">
-      <span class="card-title">Mobile &amp; OBS Connection URL</span>
+      <span class="card-title">Mobile and OBS connection URL</span>
       <div class="input-row">
         <input type="text" id="input-connection-url" class="url-input" readonly value="Loading Connection URL..." />
         <button type="button" class="btn-copy" id="btn-copy-url">
@@ -315,13 +481,66 @@
       </div>
     </div>
 
+    <!-- Live Status Card -->
+    <div class="section-card">
+      <span class="card-title">Live status</span>
+      <div class="status-grid">
+        <div class="status-tile" id="tile-phone">
+          <span class="tile-dot"></span>
+          <div class="tile-text">
+            <span class="tile-value" id="status-phone">Checking…</span>
+            <span class="tile-label">Phone app</span>
+          </div>
+        </div>
+        <div class="status-tile" id="tile-obs">
+          <span class="tile-dot"></span>
+          <div class="tile-text">
+            <span class="tile-value" id="status-obs">Checking…</span>
+            <span class="tile-label">OBS overlays</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main action -->
+    <button type="button" id="btn-open-control-panel" class="btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      Open Control Panel
+    </button>
+
+    <!-- Folder shortcuts -->
+    <div class="section-card">
+      <span class="card-title">Open folder</span>
+      <div class="shortcut-grid">
+        <button type="button" id="btn-open-logs" class="btn-shortcut" title="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Logs
+        </button>
+        <button type="button" id="btn-open-data" class="btn-shortcut" title="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          Data
+        </button>
+        <button type="button" id="btn-open-config" class="btn-shortcut" title="">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+          Config
+        </button>
+      </div>
+    </div>
+
+    <div class="app-footer" id="app-version">StreamPe keeps running in the system tray when this window is closed.</div>
+
+    </div>
+
+    <!-- ══ Settings tab ══ -->
+    <div class="tab-panel" id="tab-settings" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+
     <!-- Settings Group Card -->
     <div class="section-card">
-      <span class="card-title">System Preferences</span>
+      <span class="card-title">System preferences</span>
 
       <label class="checkbox-row" for="chk-start-startup">
         <div class="checkbox-label">
-          <span class="checkbox-title">Start on Windows Boot</span>
+          <span class="checkbox-title">Start on Windows boot</span>
           <span class="checkbox-sub">Automatically launch server when system starts</span>
         </div>
         <input type="checkbox" id="chk-start-startup" class="custom-checkbox" />
@@ -329,84 +548,69 @@
 
       <label class="checkbox-row" for="chk-start-minimized">
         <div class="checkbox-label">
-          <span class="checkbox-title">Start Minimized to Tray</span>
+          <span class="checkbox-title">Start minimized to tray</span>
           <span class="checkbox-sub">Launch directly in the background on startup</span>
         </div>
         <input type="checkbox" id="chk-start-minimized" class="custom-checkbox" />
       </label>
     </div>
 
+    <!-- Password Card -->
+    <div class="section-card" id="password-card">
+      <span class="card-title">Password</span>
+
+      <div class="checkbox-row row-static">
+        <div class="checkbox-label">
+          <span class="checkbox-title">Ask other devices and phones for a password</span>
+          <span class="checkbox-sub" id="password-status">Loading…</span>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <input type="password" id="input-admin-password" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password"
+          class="field-input" />
+        <button type="button" id="btn-set-password" class="btn-copy btn-small">Set</button>
+        <button type="button" id="btn-remove-password" class="btn-copy btn-small" style="display: none;">Turn off</button>
+      </div>
+    </div>
+
     <!-- Storage Root Card -->
     <div class="section-card" id="storage-card">
-      <span class="card-title">Storage Directory</span>
+      <span class="card-title">Storage directory</span>
 
-      <div class="checkbox-row" style="cursor: default;">
+      <div class="checkbox-row row-static">
         <div class="checkbox-label">
-          <span class="checkbox-title">Storage Root</span>
+          <span class="checkbox-title">Storage root</span>
           <span class="checkbox-sub" id="display-path-root">Loading…</span>
         </div>
-        <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button type="button" id="btn-reset-paths" class="btn-copy" title="Use default" style="height: 28px; padding: 0 10px; font-size: 11px;">Default</button>
-          <button type="button" id="btn-browse-root" class="btn-copy" title="Pick folder" style="height: 28px; padding: 0 10px; font-size: 11px; display: flex; align-items: center; gap: 5px;">
+        <div class="row-actions-end">
+          <button type="button" id="btn-reset-paths" class="btn-copy btn-small" title="Use default">Default</button>
+          <button type="button" id="btn-browse-root" class="btn-copy btn-small btn-with-icon" title="Pick folder">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
             Browse
           </button>
         </div>
       </div>
 
-      <label class="checkbox-row" for="chk-copy-data" style="margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+      <label class="checkbox-row row-divided" for="chk-copy-data">
         <div class="checkbox-label">
-          <span class="checkbox-title" style="font-size: 12px;">Copy current data &amp; profiles</span>
-          <span class="checkbox-sub" style="font-size: 11px;">Copy transaction history &amp; configs when changing folder</span>
+          <span class="checkbox-title">Copy current data and profiles</span>
+          <span class="checkbox-sub">Copy transaction history and configs when changing folder</span>
         </div>
         <input type="checkbox" id="chk-copy-data" class="custom-checkbox" />
       </label>
 
-      <div id="storage-hint" style="font-size: 10.5px; color: var(--text-muted); display: none; margin-top: 4px;">
-        ↻ &nbsp;Requires restart to take effect
-      </div>
+      <div id="storage-hint" class="hint" style="display: none;">Requires a restart to take effect</div>
     </div>
 
-    <!-- Bottom row: Logs · Data · Config  +  Open Control Panel (3:1) -->
-    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
-      <button type="button" id="btn-open-logs" title="" style="
-        background: var(--surface-card); border: 1px solid var(--border-color); border-radius: var(--radius-btn);
-        color: var(--text-muted); font-size: 11.5px; font-weight: 600; cursor: pointer;
-        padding: 9px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 5px; transition: all 0.2s ease;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-        Logs
-      </button>
-      <button type="button" id="btn-open-data" title="" style="
-        background: var(--surface-card); border: 1px solid var(--border-color); border-radius: var(--radius-btn);
-        color: var(--text-muted); font-size: 11.5px; font-weight: 600; cursor: pointer;
-        padding: 9px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 5px; transition: all 0.2s ease;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-        Data
-      </button>
-      <button type="button" id="btn-open-config" title="" style="
-        background: var(--surface-card); border: 1px solid var(--border-color); border-radius: var(--radius-btn);
-        color: var(--text-muted); font-size: 11.5px; font-weight: 600; cursor: pointer;
-        padding: 9px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 5px; transition: all 0.2s ease;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
-        Config
-      </button>
-      <button type="button" id="btn-open-control-panel" style="
-        background: var(--accent); color: #ffffff; border: none; border-radius: var(--radius-btn);
-        font-size: 11px; font-weight: 800; cursor: pointer; padding: 9px 4px;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 5px; transition: all 0.2s ease; box-shadow: 0 4px 14px var(--accent-glow);">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        Control Panel
-      </button>
     </div>
 
   </div>
 
-  <div id="toast">Copied to clipboard!</div>
+  <div id="toast">Copied to clipboard</div>
 
+  <script src="js/auth-client.js"></script>
+  <script src="js/lib/phones-view.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

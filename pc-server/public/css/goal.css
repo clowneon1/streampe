@@ -1,7 +1,7 @@
 :root {
   --goal-bar-color: #18181b;
-  --goal-fill-color: #9146ff;
-  --goal-fill-color2: #d5baff;
+  --goal-fill-color: var(--accent);
+  --goal-fill-color2: var(--accent-light);
   --goal-use-gradient: 1;
   --goal-bar-roundness: 6px;
   --goal-bar-opacity: 1;
@@ -9,7 +9,7 @@
   --goal-bg-g: 19;
   --goal-bg-b: 21;
   --goal-bg-opacity: 0.88;
-  --goal-accent-color: #9146ff;
+  --goal-accent-color: var(--accent);
   --goal-bar-height: 34px;
   --goal-border-radius: 8px;
   --goal-padding: 16px;
@@ -70,7 +70,7 @@ html {
   padding: var(--goal-padding, 16px);
   box-shadow:
     0 12px 36px rgba(0, 0, 0, calc(var(--goal-bg-opacity, 0.88) * 0.5)),
-    0 0 20px rgba(145, 70, 255, calc(var(--goal-bg-opacity, 0.88) * 0.15));
+    0 0 20px rgba(var(--accent-rgb), calc(var(--goal-bg-opacity, 0.88) * 0.15));
   backdrop-filter: blur(calc(var(--goal-bg-opacity, 0.88) * 12px));
   -webkit-backdrop-filter: blur(calc(var(--goal-bg-opacity, 0.88) * 12px));
   pointer-events: auto;

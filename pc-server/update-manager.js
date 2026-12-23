@@ -7,9 +7,18 @@ const { getDefaultAppDataDir, APP_VERSION } = require('./constants');
 const GITHUB_REPO = 'clowneon1/streampe';
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache
+const MIN_FORCED_CHECK_GAP_MS = 60 * 1000;
+const MAX_RELEASE_BYTES = 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 10000;
+const MAX_REDIRECTS = 2;
+const API_HOSTS = ['api.github.com', 'github.com'];
+const DEFAULT_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
 
 let cachedRelease = null;
 let lastCheckTime = 0;
+let lastAttemptTime = 0;
+let lastError = null;
+let httpsGet = https.get;
 
 function getUpdatesDir() {
   const baseDir = getDefaultAppDataDir ? getDefaultAppDataDir() : path.join(process.env.APPDATA || os.tmpdir(), 'StreamPe');
@@ -60,67 +69,97 @@ function compareSemver(v1, v2) {
   if (!pre1 && pre2) return 1;
   if (pre1 && !pre2) return -1;
   if (pre1 && pre2) {
-    if (pre1 > pre2) return 1;
-    if (pre1 < pre2) return -1;
+    const ids1 = pre1.split('.');
+    const ids2 = pre2.split('.');
+    for (let i = 0; i < Math.max(ids1.length, ids2.length); i++) {
+      const a = ids1[i];
+      const b = ids2[i];
+      if (a === undefined) return -1;
+      if (b === undefined) return 1;
+      const bothNumeric = /^\d+$/.test(a) && /^\d+$/.test(b);
+      const diff = bothNumeric ? Number(a) - Number(b) : (a > b ? 1 : a < b ? -1 : 0);
+      if (diff !== 0) return diff > 0 ? 1 : -1;
+    }
   }
 
   return 0;
 }
 
+// True for an https URL on one of the given hosts.
+function isTrustedUrl(rawUrl, hosts) {
+  try {
+    const u = new URL(String(rawUrl));
+    return u.protocol === 'https:' && hosts.includes(u.hostname.toLowerCase());
+  } catch (_) {
+    return false;
+  }
+}
+
+// Download links shown in the dashboard must point at github.com.
+function githubLinkOrNull(rawUrl) {
+  return isTrustedUrl(rawUrl, ['github.com']) ? String(rawUrl) : null;
+}
+
 /**
- * Fetches latest release payload from GitHub Releases API
+ * Fetches JSON from GitHub. Redirects are followed only to GitHub over https,
+ * and the response is limited in size and time.
  */
-function fetchLatestReleaseFromGitHub() {
+function fetchJson(urlString, redirectsLeft = MAX_REDIRECTS) {
   return new Promise((resolve, reject) => {
-    const url = new URL(GITHUB_API_URL);
-    const options = {
-      hostname: url.hostname,
-      path: url.pathname,
-      method: 'GET',
+    if (!isTrustedUrl(urlString, API_HOSTS)) {
+      return reject(new Error('Update check refused: not a GitHub https address'));
+    }
+    let settled = false;
+    const finish = (fn, value) => { if (!settled) { settled = true; fn(value); } };
+
+    const req = httpsGet(urlString, {
       headers: {
         'User-Agent': `StreamPe-UpdateManager/${APP_VERSION || '2.2.8'}`,
         'Accept': 'application/vnd.github.v3+json'
       },
-      timeout: 10000
-    };
-
-    const req = https.request(options, (res) => {
+      timeout: REQUEST_TIMEOUT_MS
+    }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return https.get(res.headers.location, { headers: { 'User-Agent': `StreamPe-UpdateManager/${APP_VERSION || '2.2.8'}` } }, (redRes) => {
-          let redData = '';
-          redRes.on('data', chunk => { redData += chunk; });
-          redRes.on('end', () => {
-            try {
-              resolve(JSON.parse(redData));
-            } catch (e) {
-              reject(new Error(`Failed to parse redirect release JSON: ${e.message}`));
-            }
-          });
-        }).on('error', reject);
+        res.resume();
+        if (redirectsLeft <= 0) return finish(reject, new Error('Update check failed: too many redirects'));
+        let next;
+        try { next = new URL(res.headers.location, urlString).toString(); } catch (_) { next = ''; }
+        return fetchJson(next, redirectsLeft - 1).then(v => finish(resolve, v), e => finish(reject, e));
       }
 
-      let data = '';
-      res.on('data', chunk => { data += chunk; });
+      const chunks = [];
+      let size = 0;
+      res.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > MAX_RELEASE_BYTES) {
+          req.destroy();
+          return finish(reject, new Error('Update check failed: response too large'));
+        }
+        chunks.push(chunk);
+      });
       res.on('end', () => {
         if (res.statusCode !== 200) {
-          return reject(new Error(`GitHub API returned status ${res.statusCode}: ${data}`));
+          return finish(reject, new Error(`GitHub API returned status ${res.statusCode}`));
         }
         try {
-          const json = JSON.parse(data);
-          resolve(json);
+          finish(resolve, JSON.parse(Buffer.concat(chunks).toString('utf8')));
         } catch (e) {
-          reject(new Error(`Failed to parse GitHub release JSON: ${e.message}`));
+          finish(reject, new Error(`Failed to parse GitHub release JSON: ${e.message}`));
         }
       });
+      res.on('error', (e) => finish(reject, e));
     });
 
-    req.on('error', reject);
+    req.on('error', (e) => finish(reject, e));
     req.on('timeout', () => {
       req.destroy();
-      reject(new Error('GitHub API request timed out after 10s'));
+      finish(reject, new Error('GitHub API request timed out after 10s'));
     });
-    req.end();
   });
+}
+
+function fetchLatestReleaseFromGitHub() {
+  return fetchJson(GITHUB_API_URL);
 }
 
 /**
@@ -130,22 +169,32 @@ async function checkForUpdates(currentVersion = APP_VERSION, forceRefresh = fals
   const now = Date.now();
   let releaseData = cachedRelease;
 
-  if (forceRefresh || !releaseData || (now - lastCheckTime > CACHE_TTL_MS)) {
+  // GitHub is contacted at most once a minute, forced or not, so repeated
+  // requests cannot use up its hourly limit.
+  const triedRecently = lastAttemptTime > 0 && now - lastAttemptTime < MIN_FORCED_CHECK_GAP_MS;
+  const wantsFetch = forceRefresh || !releaseData || (now - lastCheckTime > CACHE_TTL_MS);
+  const fetched = wantsFetch && !triedRecently;
+
+  if (fetched) {
+    lastAttemptTime = now;
     try {
       releaseData = await fetchLatestReleaseFromGitHub();
       cachedRelease = releaseData;
       lastCheckTime = now;
+      lastError = null;
     } catch (err) {
-      if (!cachedRelease) {
-        return {
-          ok: false,
-          error: err.message,
-          currentVersion,
-          checkedAt: new Date().toISOString()
-        };
-      }
+      lastError = err.message;
       releaseData = cachedRelease;
     }
+  }
+
+  if (!releaseData) {
+    return {
+      ok: false,
+      error: lastError || 'Update check failed',
+      currentVersion,
+      checkedAt: new Date().toISOString()
+    };
   }
 
   const rawTag = releaseData.tag_name || releaseData.name || '';
@@ -159,10 +208,12 @@ async function checkForUpdates(currentVersion = APP_VERSION, forceRefresh = fals
   };
 
   for (const asset of (releaseData.assets || [])) {
+    const downloadUrl = githubLinkOrNull(asset.browser_download_url);
+    if (!downloadUrl) continue;
     const assetObj = {
       name: asset.name,
       size: asset.size,
-      downloadUrl: asset.browser_download_url,
+      downloadUrl,
       downloadCount: asset.download_count,
       updatedAt: asset.updated_at
     };
@@ -184,11 +235,11 @@ async function checkForUpdates(currentVersion = APP_VERSION, forceRefresh = fals
     releaseName: releaseData.name || `StreamPe v${latestVersion}`,
     tagName: rawTag,
     releaseNotes: releaseData.body || '',
-    releaseUrl: releaseData.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
+    releaseUrl: githubLinkOrNull(releaseData.html_url) || DEFAULT_RELEASE_URL,
     publishedAt: releaseData.published_at,
     prerelease: releaseData.prerelease || false,
     assets,
-    cached: (now - lastCheckTime <= CACHE_TTL_MS && !forceRefresh),
+    cached: !fetched || !!lastError,
     checkedAt: new Date(lastCheckTime).toISOString()
   };
 }
@@ -197,5 +248,10 @@ module.exports = {
   cleanVersionString,
   compareSemver,
   checkForUpdates,
+  isTrustedUrl,
+  fetchJson,
+  // Tests swap the network call and reset the cache.
+  _setHttpsGet(fn) { httpsGet = fn || https.get; },
+  _resetCache() { cachedRelease = null; lastCheckTime = 0; lastAttemptTime = 0; lastError = null; },
   getUpdatesDir
 };

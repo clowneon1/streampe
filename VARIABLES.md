@@ -1,6 +1,6 @@
 # 🎛️ StreamPe Overlay Template Variables Guide
 
-StreamPe includes a **Fullscreen Code Studio** allowing streamers to completely customize the HTML, CSS, and JavaScript of all stream overlays with a live interactive preview sandbox.
+StreamPe includes a **Fullscreen Code Studio** allowing streamers to completely customize the HTML and CSS of all stream overlays with a live interactive preview sandbox.
 
 StreamPe overlays use [Handlebars](https://handlebarsjs.com/) templating with built-in helper functions and XSS-safe escaping.
 
@@ -21,7 +21,7 @@ StreamPe overlays use [Handlebars](https://handlebarsjs.com/) templating with bu
 
 | Variable | Type | Example Value | Description & Best Use Case |
 | :--- | :--- | :--- | :--- |
-| `amount` | Number | `500` or `1250.5` | Raw numerical value without currency symbols or commas. Ideal for mathematical calculations, custom JavaScript logic, or Handlebars comparisons (`{{#if (gte amount 1000)}}`). |
+| `amount` | Number | `500` or `1250.5` | Raw numerical value without currency symbols or commas. Ideal for Handlebars comparisons (`{{#if (gte amount 1000)}}`). |
 | `formattedAmount` | String | `₹500.00` or `₹1,250` | Locale-formatted string with currency symbol and thousands separators. Ideal for direct visual display in HTML templates. |
 
 ---

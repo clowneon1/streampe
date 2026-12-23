@@ -26,7 +26,13 @@ class ConnectFragment : Fragment() {
     private lateinit var btnConnect: Button
     private lateinit var tvConnectError: TextView
 
-    private var activeConnectListener: WebSocketManager.ConnectionStateListener? = null
+    private var isConnectTapped = false
+
+    private val connectionListener = object : WebSocketManager.ConnectionStateListener {
+        override fun onConnectionStateChanged(isConnected: Boolean, message: String) {
+            activity?.runOnUiThread { if (isAdded) showConnectionState(isConnected, message) }
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_connect, container, false)
@@ -47,12 +53,13 @@ class ConnectFragment : Fragment() {
         super.onResume()
         renderRecentChips()
         discoveryManager.startDiscovery()
+        WebSocketManager.addListener(connectionListener)
     }
 
     override fun onPause() {
         super.onPause()
         discoveryManager.stopDiscovery()
-        activeConnectListener?.let { WebSocketManager.removeListener(it) }
+        WebSocketManager.removeListener(connectionListener)
     }
 
     private fun bindViews(view: View) {
@@ -253,28 +260,27 @@ class ConnectFragment : Fragment() {
             requireContext().startService(serviceIntent)
         }
 
-        activeConnectListener?.let { WebSocketManager.removeListener(it) }
-
-        val listener = object : WebSocketManager.ConnectionStateListener {
-            override fun onConnectionStateChanged(isConnected: Boolean, message: String) {
-                activity?.runOnUiThread {
-                    if (isConnected) {
-                        WebSocketManager.removeListener(this)
-                        activeConnectListener = null
-                        tvConnectError.text = ""
-                        btnConnect.isEnabled = true
-                        (activity as? HomeActivity)?.onConnectedToServer()
-                    } else if (message.contains("failure", ignoreCase = true) || message.contains("Offline", ignoreCase = true) || message.contains("Closed", ignoreCase = true)) {
-                        tvConnectError.text = "Could not connect: $message"
-                        tvConnectError.setTextColor(Color.parseColor("#ef4444"))
-                        btnConnect.isEnabled = true
-                    }
-                }
-            }
-        }
-
-        activeConnectListener = listener
-        WebSocketManager.addListener(listener)
+        isConnectTapped = true
+        WebSocketManager.init(requireContext())
         WebSocketManager.connect(wsUrl)
+    }
+
+    private fun showConnectionState(isConnected: Boolean, message: String) {
+        if (isConnected) {
+            tvConnectError.text = ""
+            btnConnect.isEnabled = true
+            if (isConnectTapped) {
+                isConnectTapped = false
+                (activity as? HomeActivity)?.onConnectedToServer()
+            }
+        } else if (PhoneAccess.isStatus(message)) {
+            tvConnectError.text = message
+            tvConnectError.setTextColor(Color.parseColor(if (PhoneAccess.isInProgress(message)) "#f59e0b" else "#ef4444"))
+            btnConnect.isEnabled = true
+        } else if (isConnectTapped && (message.contains("failure", ignoreCase = true) || message.contains("Offline", ignoreCase = true) || message.contains("Closed", ignoreCase = true))) {
+            tvConnectError.text = "Could not connect: $message"
+            tvConnectError.setTextColor(Color.parseColor("#ef4444"))
+            btnConnect.isEnabled = true
+        }
     }
 }

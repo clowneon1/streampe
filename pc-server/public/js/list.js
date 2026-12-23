@@ -66,7 +66,7 @@
           layout: { positionPreset: 'center', positionX: 50, positionY: 50, marginX: 0, marginY: 0, width: 450 },
           text: { titleTemplate: 'Top Supporters', fontFamily: 'Inter', fontSize: 15, fontWeight: 700, color: '#ffffff' },
           canvas: { preset: '1080p', width: 1920, height: 1080 },
-          code: { enableCustomCode: false, customHTML: '', customCSS: '', customJS: '' }
+          code: { enableCustomCode: false, customHTML: '', customCSS: '' }
         };
   }
 
@@ -189,18 +189,17 @@
             totalAmount: total,
             formattedTotal: formattedTotal,
             items: items
-          })
+          }, { rawHtmlKeys: ['title'] })
         : '';
       const listEl = container.querySelector('.lb-list');
       if (listEl) listEl.innerHTML = isRecent ? renderRecentRows(items, listConfig) : renderLeaderboardRows(items, listConfig);
       if (window.lucide) lucide.createIcons();
-      executeCustomJS(listConfig, items);
       return;
     }
 
     const headerIcon = isRecent
-      ? '<svg class="widget-title-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--list-accent-color, #9146ff)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>'
-      : '<svg class="widget-title-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--list-accent-color, #9146ff)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>';
+      ? '<svg class="widget-title-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>'
+      : '<svg class="widget-title-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>';
 
     if (items.length === 0) {
       container.innerHTML = `
@@ -213,7 +212,6 @@
         </div>
       `;
       if (window.lucide) lucide.createIcons();
-      executeCustomJS(listConfig, items);
       return;
     }
 
@@ -229,7 +227,6 @@
       </div>
     `;
     if (window.lucide) lucide.createIcons();
-    executeCustomJS(listConfig, items);
   }
 
   function renderLeaderboardRows(supporters, listConfig) {
@@ -265,16 +262,6 @@
     }).join('');
   }
 
-  function executeCustomJS(listConfig, items) {
-    if (listConfig.code?.enableCustomCode === false || !listConfig.code?.customJS || !listConfig.code.customJS.trim()) return;
-    try {
-      const fn = new Function('context', 'listContainer', listConfig.code.customJS);
-      fn({ config: listConfig, items, count: items.length }, document.getElementById('list-container'));
-    } catch (err) {
-      console.warn('[List] Custom JS execution error:', err);
-    }
-  }
-
   function connectWebSocket() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${protocol}//${window.location.host}/obs`);
@@ -291,6 +278,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyListSettings(payload);

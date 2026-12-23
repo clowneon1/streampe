@@ -26,95 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let suppressSync = false;
   const editors = {};
 
-  const TTS_VOICE_CATALOG = {
-    'en-IN': [
-      { id: 'Aditi', name: 'Aditi (Indian English - Female)' },
-      { id: 'Raveena', name: 'Raveena (Indian English - Female)' }
-    ],
-    'hi-IN': [
-      { id: 'Kajal', name: 'Kajal (Hindi - Female)' },
-      { id: 'Aditi', name: 'Aditi (Bilingual Hindi/English)' }
-    ],
-    'en-US': [
-      { id: 'Joanna', name: 'Joanna (US English - Female)' },
-      { id: 'Kendra', name: 'Kendra (US English - Female)' },
-      { id: 'Matthew', name: 'Matthew (US English - Male)' },
-      { id: 'Joey', name: 'Joey (US English - Male)' },
-      { id: 'Ivy', name: 'Ivy (US English - Child)' },
-      { id: 'Justin', name: 'Justin (US English - Child Male)' }
-    ],
-    'en-GB': [
-      { id: 'Amy', name: 'Amy (British - Female)' },
-      { id: 'Emma', name: 'Emma (British - Female)' },
-      { id: 'Brian', name: 'Brian (British - Male)' },
-      { id: 'Arthur', name: 'Arthur (British - Male)' }
-    ],
-    'es-ES': [
-      { id: 'Lucia', name: 'Lucia (Spanish - Female)' },
-      { id: 'Enrique', name: 'Enrique (Spanish - Male)' },
-      { id: 'Mia', name: 'Mia (Spanish Mexico - Female)' }
-    ],
-    'fr-FR': [
-      { id: 'Lea', name: 'Lea (French - Female)' },
-      { id: 'Mathieu', name: 'Mathieu (French - Male)' },
-      { id: 'Celine', name: 'Celine (French - Female)' }
-    ],
-    'de-DE': [
-      { id: 'Vicki', name: 'Vicki (German - Female)' },
-      { id: 'Daniel', name: 'Daniel (German - Male)' },
-      { id: 'Marlene', name: 'Marlene (German - Female)' }
-    ],
-    'ja-JP': [
-      { id: 'Mizuki', name: 'Mizuki (Japanese - Female)' },
-      { id: 'Takumi', name: 'Takumi (Japanese - Male)' },
-      { id: 'Kazuha', name: 'Kazuha (Japanese - Female)' }
-    ],
-    'ru-RU': [
-      { id: 'Tatyana', name: 'Tatyana (Russian - Female)' },
-      { id: 'Maxim', name: 'Maxim (Russian - Male)' }
-    ],
-    'pt-BR': [
-      { id: 'Camila', name: 'Camila (Portuguese BR - Female)' },
-      { id: 'Vitoria', name: 'Vitoria (Portuguese BR - Female)' },
-      { id: 'Ricardo', name: 'Ricardo (Portuguese BR - Male)' }
-    ]
-  };
-
-  const MULTILINGUAL_AI_VOICES = [
-    { id: 'Puck', name: 'Puck (Gemini AI - Playful & Upbeat)' },
-    { id: 'Charon', name: 'Charon (Gemini AI - Deep & Resonant)' },
-    { id: 'Kore', name: 'Kore (Gemini AI - Warm & Friendly)' },
-    { id: 'Fenrir', name: 'Fenrir (Gemini AI - Bold & Strong)' },
-    { id: 'Aoede', name: 'Aoede (Gemini AI - Melodic & Calm)' },
-    { id: 'eve', name: 'Eve (xAI Grok - Energetic)' },
-    { id: 'ara', name: 'Ara (xAI Grok - Warm)' },
-    { id: 'rex', name: 'Rex (xAI Grok - Confident)' },
-    { id: 'sal', name: 'Sal (xAI Grok - Smooth)' },
-    { id: 'leo', name: 'Leo (xAI Grok - Authoritative)' }
-  ];
-
-  function updateTTSVoiceOptions(selectedLang, currentVoice) {
-    const voiceSelect = el('tpl-tts-voice');
-    if (!voiceSelect) return;
-    const langVoices = TTS_VOICE_CATALOG[selectedLang] || TTS_VOICE_CATALOG['en-IN'];
-    const activeVoice = currentVoice || (langVoices[0] ? langVoices[0].id : 'Aditi');
-
-    let html = `<optgroup label="Voices for ${selectedLang}">`;
-    langVoices.forEach(v => {
-      html += `<option value="${TemplateEngine.escapeHtml(v.id)}"${v.id === activeVoice ? ' selected' : ''}>${TemplateEngine.escapeHtml(v.name)}</option>`;
-    });
-    html += `</optgroup><optgroup label="AI Multilingual Voices (Gemini & xAI)">`;
-    MULTILINGUAL_AI_VOICES.forEach(v => {
-      html += `<option value="${TemplateEngine.escapeHtml(v.id)}"${v.id === activeVoice ? ' selected' : ''}>${TemplateEngine.escapeHtml(v.name)}</option>`;
-    });
-    html += `</optgroup>`;
-
-    voiceSelect.innerHTML = html;
-    if (activeVoice && voiceSelect.value !== activeVoice) {
-      voiceSelect.value = activeVoice;
-    }
-  }
-
   const iframe = el('preview-iframe');
 
   function initCodeEditors() {
@@ -139,9 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const code = editor.getValue();
     const mode = editor.getOption('mode');
 
-    let parser = 'babel';
-    if (mode === 'htmlmixed') parser = 'html';
-    if (mode === 'css') parser = 'css';
+    const parser = mode === 'css' ? 'css' : 'html';
 
     try {
       const formatted = prettier.format(code, {
@@ -161,15 +70,68 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Shared with phones-panel.js, which is loaded after this file.
+  window.showToast = (message, type) => showToast(message, type);
+  window.confirmDialog = options => AppModal.show(options).then(value => value === true);
+
   function showToast(message, type = 'info') {
     const toast = el('toast');
     if (!toast) return;
-    toast.innerHTML = message;
+    // Messages are shown as plain text. The only markup honoured is one leading
+    // <i data-lucide="name"></i> icon, so names, file names and server errors
+    // inside a message can never be interpreted as HTML.
+    const text = String(message == null ? '' : message);
+    const iconMatch = /^\s*<i data-lucide="([a-z0-9-]+)"><\/i>\s*/.exec(text);
+    toast.textContent = '';
+    if (iconMatch) {
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', iconMatch[1]);
+      toast.appendChild(icon);
+      toast.appendChild(document.createTextNode(' '));
+    }
+    toast.appendChild(document.createTextNode(iconMatch ? text.slice(iconMatch[0].length) : text));
     if (window.lucide) lucide.createIcons();
-    toast.style.borderColor = type === 'error' ? '#ff5252' : 'var(--accent, #9146ff)';
-    toast.style.boxShadow = type === 'error' ? '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 82, 82, 0.35)' : '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(145, 70, 255, 0.35))';
+    toast.style.borderColor = type === 'error' ? '#ff5252' : 'var(--accent)';
+    toast.style.boxShadow = type === 'error' ? '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 82, 82, 0.35)' : '0 8px 32px rgba(0, 0, 0, 0.75), 0 0 18px var(--accent-glow, rgba(var(--accent-rgb), 0.35))';
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // Replacing the ledger erases every payment, so it must be confirmed first.
+  // `ask` shows a confirm dialog and resolves truthy only when the user agrees.
+  function confirmImportMode(mode, ask) {
+    if (mode !== 'replace') return Promise.resolve(true);
+    return ask({
+      title: 'Replace all payments?',
+      message: 'This erases every payment in the ledger, for all profiles, and keeps only what is in this file. A backup of the current ledger is saved first.',
+      confirmText: 'Replace ledger'
+    }).then(Boolean);
+  }
+
+  // Text for the import dialog's file picker: the chosen file's name and size.
+  function importFileLabel(file) {
+    if (!file) return 'Choose a .zip or .csv file';
+    const kb = file.size / 1024;
+    const size = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
+    return `${file.name} (${size})`;
+  }
+
+  // Keeps the import dialog in step with its inputs: file name, and the replace warning.
+  function refreshImportDialog() {
+    const input = el('input-import-file-picker');
+    const file = input && input.files ? input.files[0] : null;
+    const replace = !!(el('chk-import-replace') && el('chk-import-replace').checked);
+    if (el('import-file-name')) el('import-file-name').textContent = importFileLabel(file);
+    if (el('import-file-pick')) el('import-file-pick').classList.toggle('has-file', !!file);
+    if (el('import-replace-warning')) el('import-replace-warning').style.display = replace ? 'flex' : 'none';
+  }
+
+  // Success text for an import: what was imported, what was skipped, where the backup is.
+  function importResultText(data) {
+    const parts = [`Imported ${data.importedCount || 0} payments and ${data.aliasCount || 0} aliases.`];
+    if (data.skippedCount > 0) parts.push(`Skipped ${data.skippedCount} without a valid amount.`);
+    if (data.backup) parts.push(`Old ledger saved in backups/${data.backup}.`);
+    return parts.join(' ');
   }
 
   // ── Universal Modal Controller ───────────────────────────────
@@ -232,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     modal: null,
     editor: null,
     activeWidget: 'alerts', // 'alerts' | 'goal' | 'list' | 'cycling'
-    activeLang: 'html',     // 'html' | 'css' | 'js'
+    activeLang: 'html',     // 'html' | 'css'
     activeBottomTab: 'vars', // 'vars' | 'classes'
     previewVisible: true,
     debounceTimer: null,
@@ -242,22 +204,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     widgetTargetMap: {
       alerts: {
-        badge: 'ALERTS',
+        badge: 'Alerts',
         previewUrl: '/overlay/alert',
         codeKind: 'alert'
       },
       goal: {
-        badge: 'GOAL WIDGET',
+        badge: 'Goal widget',
         previewUrl: '/overlay/goal',
         codeKind: 'goal'
       },
       list: {
-        badge: 'LIST WIDGET',
+        badge: 'List widget',
         previewUrl: '/overlay/list',
         codeKind: 'leaderboard'
       },
       cycling: {
-        badge: 'CYCLING WIDGET',
+        badge: 'Cycling widget',
         previewUrl: '/overlay/cycling-widget',
         codeKind: 'cycling'
       }
@@ -295,7 +257,6 @@ document.addEventListener('DOMContentLoaded', () => {
     getCurrentLangKey(lang) {
       if (lang === 'html') return 'customHTML';
       if (lang === 'css') return 'customCSS';
-      if (lang === 'js') return 'customJS';
       return 'customHTML';
     },
 
@@ -428,7 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (badgeEl) {
         if (widget === 'list') {
           const activeList = currentListConfig();
-          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'RECENT DONATIONS' : 'TOP SUPPORTERS';
+          badgeEl.textContent = (activeList && activeList.type === 'recent') ? 'Recent donations' : 'Top supporters';
         } else {
           badgeEl.textContent = meta.badge;
         }
@@ -480,9 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       let mode = 'htmlmixed';
       if (lang === 'css') mode = 'css';
-      if (lang === 'js') mode = 'javascript';
 
-      // Auto set bottom tab to classes for CSS, or vars for HTML/JS
+      // Auto set bottom tab to classes for CSS, or vars for HTML
       this.activeBottomTab = lang === 'css' ? 'classes' : 'vars';
       document.querySelectorAll('.code-studio-bottom-tab').forEach(t => {
         t.classList.toggle('active', t.dataset.bottomTab === this.activeBottomTab);
@@ -520,7 +480,7 @@ document.addEventListener('DOMContentLoaded', () => {
         vars.forEach(v => {
           const varName = (typeof v === 'object' && v !== null) ? v.name : String(v);
           const varDesc = (typeof v === 'object' && v !== null) ? v.desc : '';
-          const insertText = this.activeLang === 'js' ? varName : `{{${varName}}}`;
+          const insertText = `{{${varName}}}`;
 
           const chip = document.createElement('span');
           chip.className = 'code-studio-chip';
@@ -602,9 +562,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (this.activeLang === 'css') {
         parser = 'css';
         plugins = [prettierPlugins.postcss];
-      } else if (this.activeLang === 'js') {
-        parser = 'babel';
-        plugins = [prettierPlugins.babel];
       }
 
       try {
@@ -632,21 +589,17 @@ document.addEventListener('DOMContentLoaded', () => {
       if (this.activeWidget === 'alerts') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.alert.customJS;
       } else if (this.activeWidget === 'goal') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.goal.customJS;
       } else if (this.activeWidget === 'list') {
         const activeList = currentListConfig();
         const kind = (activeList && activeList.type === 'recent') ? 'recent' : 'leaderboard';
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE[kind].customJS;
       } else if (this.activeWidget === 'cycling') {
         if (this.activeLang === 'html') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customHTML;
         if (this.activeLang === 'css') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customCSS;
-        if (this.activeLang === 'js') defaultCode = ConfigSchema.DEFAULT_CODE.cycling.customJS;
       }
 
       this.editor.setValue(defaultCode);
@@ -684,27 +637,13 @@ document.addEventListener('DOMContentLoaded', () => {
       iframe.contentWindow.postMessage({
         type: 'TRIGGER_TEST_ALERT',
         data: testData
-      }, '*');
+      }, window.location.origin);
 
       showToast('<i data-lucide="zap"></i> Sent test event to preview sandbox');
     }
   };
 
   // ── Voice Studio Modal Controller ───────────────────────────
-  const NEURAL_VOICES = [
-    { group: '🇮🇳 Indian Voices (Hinglish & Hindi)', voices: [
-      { id: 'en-IN-NeerjaNeural', label: '👩 Neerja (Indian English / Hinglish - Female)' },
-      { id: 'en-IN-PrabhatNeural', label: '👨 Prabhat (Indian English / Hinglish - Male)' },
-      { id: 'hi-IN-SwaraNeural', label: '👩 Swara (Hindi / Hinglish - Female)' },
-      { id: 'hi-IN-MadhurNeural', label: '👨 Madhur (Hindi / Hinglish - Male)' }
-    ]},
-    { group: '🇺🇸 US & Global AI Voices', voices: [
-      { id: 'en-US-JennyNeural', label: '👩 Jenny (US - Female)' },
-      { id: 'en-US-GuyNeural', label: '👨 Guy (US - Male)' },
-      { id: 'en-US-AriaNeural', label: '👩 Aria (US - Female)' }
-    ]}
-  ];
-
   function updateTTSVoiceOptions(provider, selectedVoice) {
     const select = el('tpl-tts-voice');
     if (!select) return;
@@ -718,19 +657,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (selectedVoice) select.value = selectedVoice;
     } else {
-      NEURAL_VOICES.forEach(grp => {
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = grp.group;
-        grp.voices.forEach(v => {
-          const opt = document.createElement('option');
-          opt.value = v.id;
-          opt.textContent = v.label;
-          if (v.id === selectedVoice) opt.selected = true;
-          optgroup.appendChild(opt);
-        });
-        select.appendChild(optgroup);
+      ConfigSchema.OFFLINE_VOICES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.name;
+        select.appendChild(opt);
       });
-      if (selectedVoice) select.value = selectedVoice;
+      select.value = ConfigSchema.offlineVoice(selectedVoice).id;
     }
   }
 
@@ -755,6 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin) return;
         if (!e.data) return;
 
         if (e.data.type === 'APPLY_TTS_SETTINGS') {
@@ -764,7 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
           updateTTSVoiceOptions(s.provider, s.voice);
           setSelectVal('tpl-tts-voice', s.voice);
           setVal('tpl-tts-rate', s.rate);
-          setVal('tpl-tts-pitch', s.pitch);
+          setVal('tpl-tts-language', s.language);
           if (s.template) {
             setVal('tpl-tts-template', s.template);
           }
@@ -843,7 +777,7 @@ document.addEventListener('DOMContentLoaded', () => {
             templateText: val('tpl-tts-template', tts.template)
           },
           lastEvent: lastEvent
-        }, '*');
+        }, window.location.origin);
       }
     },
 
@@ -1063,10 +997,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const active = currentTemplate();
     const activeId = active ? active.id : config.activeTemplateId;
     const newOptionsHtml = config.alertTemplates.map(t => {
-      const star = t.isDefault ? ' ⭐' : '';
       const flags = [t.isDefault ? 'fallback' : '', t.enabled ? '' : 'disabled']
         .filter(Boolean).join(', ');
-      const label = TemplateEngine.escapeHtml(t.name) + (flags ? ` (${flags})` : '') + star;
+      const label = TemplateEngine.escapeHtml(t.name) + (flags ? ` (${flags})` : '');
       return `<option value="${TemplateEngine.escapeHtml(t.id)}"${t.id === activeId ? ' selected' : ''}>${label}</option>`;
     }).join('');
     if (select.innerHTML !== newOptionsHtml) {
@@ -1079,7 +1012,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const summary = el('template-summary');
     if (summary) {
       summary.textContent = active
-        ? `${config.alertTemplates.length} template(s). "${active.name}" matches: ${describeFilters(active)}.`
+        ? `${config.alertTemplates.length} ${config.alertTemplates.length === 1 ? 'template' : 'templates'}. "${active.name}" matches: ${describeFilters(active)}.`
         : '';
     }
 
@@ -1182,18 +1115,17 @@ document.addEventListener('DOMContentLoaded', () => {
       template.code = {
         enableCustomCode: checked('chk-enable-custom-code', false),
         customHTML: val('input-custom-html', (typeof prevTplCode.customHTML === 'string') ? prevTplCode.customHTML : ConfigSchema.DEFAULT_CODE.alert.customHTML),
-        customCSS: val('input-custom-css', (typeof prevTplCode.customCSS === 'string') ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS),
-        customJS: val('input-custom-js', (typeof prevTplCode.customJS === 'string') ? prevTplCode.customJS : ConfigSchema.DEFAULT_CODE.alert.customJS)
+        customCSS: val('input-custom-css', (typeof prevTplCode.customCSS === 'string') ? prevTplCode.customCSS : ConfigSchema.DEFAULT_CODE.alert.customCSS)
       };
 
       const prevTTS = template.tts || ConfigSchema.TTS_DEFAULTS;
       template.tts = {
         enabled: checked('tpl-tts-enabled', false),
         template: val('tpl-tts-template', prevTTS.template),
-        provider: val('tpl-tts-provider', prevTTS.provider || 'edge'),
-        voice: val('tpl-tts-voice', prevTTS.voice || 'en-IN-NeerjaNeural'),
+        provider: val('tpl-tts-provider', prevTTS.provider || 'offline'),
+        voice: val('tpl-tts-voice', prevTTS.voice || 'voice-1'),
         rate: numVal('tpl-tts-rate', prevTTS.rate !== undefined ? prevTTS.rate : 1.0),
-        pitch: numVal('tpl-tts-pitch', prevTTS.pitch !== undefined ? prevTTS.pitch : 0),
+        language: val('tpl-tts-language', prevTTS.language || 'hi'),
         volume: numVal('tpl-tts-volume', prevTTS.volume !== undefined ? prevTTS.volume : 100),
         delay: numVal('tpl-tts-delay', prevTTS.delay !== undefined ? prevTTS.delay : 400),
         maxChars: 200
@@ -1230,8 +1162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     goal.code = {
       enableCustomCode: checked('chk-enable-goal-custom-code', false),
       customHTML: (typeof prevGoalCode.customHTML === 'string') ? prevGoalCode.customHTML : ConfigSchema.DEFAULT_CODE.goal.customHTML,
-      customCSS: (typeof prevGoalCode.customCSS === 'string') ? prevGoalCode.customCSS : ConfigSchema.DEFAULT_CODE.goal.customCSS,
-      customJS: (typeof prevGoalCode.customJS === 'string') ? prevGoalCode.customJS : ConfigSchema.DEFAULT_CODE.goal.customJS
+      customCSS: (typeof prevGoalCode.customCSS === 'string') ? prevGoalCode.customCSS : ConfigSchema.DEFAULT_CODE.goal.customCSS
     };
 
     const activeList = currentListConfig();
@@ -1270,8 +1201,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeList.code = {
         enableCustomCode: checked('chk-enable-list-custom-code', false),
         customHTML: (typeof prevListCode.customHTML === 'string') ? prevListCode.customHTML : listDefault.customHTML,
-        customCSS: (typeof prevListCode.customCSS === 'string') ? prevListCode.customCSS : listDefault.customCSS,
-        customJS: (typeof prevListCode.customJS === 'string') ? prevListCode.customJS : listDefault.customJS
+        customCSS: (typeof prevListCode.customCSS === 'string') ? prevListCode.customCSS : listDefault.customCSS
       };
 
       if (activeList.type === 'leaderboard') {
@@ -1334,8 +1264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cycling.code = {
       enableCustomCode: checked('chk-enable-cycling-custom-code', false),
       customHTML: (typeof prevCyclingCode.customHTML === 'string') ? prevCyclingCode.customHTML : ConfigSchema.DEFAULT_CODE.cycling.customHTML,
-      customCSS: (typeof prevCyclingCode.customCSS === 'string') ? prevCyclingCode.customCSS : ConfigSchema.DEFAULT_CODE.cycling.customCSS,
-      customJS: (typeof prevCyclingCode.customJS === 'string') ? prevCyclingCode.customJS : ConfigSchema.DEFAULT_CODE.cycling.customJS
+      customCSS: (typeof prevCyclingCode.customCSS === 'string') ? prevCyclingCode.customCSS : ConfigSchema.DEFAULT_CODE.cycling.customCSS
     };
 
     config.widgets.cycling = cycling;
@@ -1387,15 +1316,14 @@ document.addEventListener('DOMContentLoaded', () => {
       setChecked('chk-enable-custom-code', template.code.enableCustomCode);
       setVal('input-custom-html', template.code.customHTML);
       setVal('input-custom-css', template.code.customCSS);
-      setVal('input-custom-js', template.code.customJS);
 
       const tts = template.tts || ConfigSchema.TTS_DEFAULTS;
       setChecked('tpl-tts-enabled', tts.enabled);
       setVal('tpl-tts-template', tts.template);
-      setSelectVal('tpl-tts-provider', tts.provider || 'edge');
-      updateTTSVoiceOptions(tts.provider || 'edge', tts.voice || 'en-IN-NeerjaNeural');
+      setSelectVal('tpl-tts-provider', tts.provider || 'offline');
+      updateTTSVoiceOptions(tts.provider || 'offline', tts.voice || 'voice-1');
       setVal('tpl-tts-rate', tts.rate !== undefined ? tts.rate : 1.0);
-      setVal('tpl-tts-pitch', tts.pitch !== undefined ? tts.pitch : 0);
+      setVal('tpl-tts-language', tts.language || 'hi');
       setVal('tpl-tts-volume', tts.volume !== undefined ? tts.volume : 100);
       setVal('tpl-tts-delay', tts.delay !== undefined ? tts.delay : 400);
     }
@@ -1430,7 +1358,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setChecked('chk-enable-goal-custom-code', goal.code.enableCustomCode);
     setVal('input-goal-custom-html', goal.code.customHTML);
     setVal('input-goal-custom-css', goal.code.customCSS);
-    setVal('input-goal-custom-js', goal.code.customJS);
 
     renderListConfigDropdown();
     const activeList = currentListConfig();
@@ -1471,7 +1398,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setChecked('chk-enable-list-custom-code', activeList.code?.enableCustomCode);
       setVal('input-list-custom-html', activeList.code?.customHTML || '');
       setVal('input-list-custom-css', activeList.code?.customCSS || '');
-      setVal('input-list-custom-js', activeList.code?.customJS || '');
     }
 
     const cycling = config.widgets.cycling;
@@ -1515,7 +1441,6 @@ document.addEventListener('DOMContentLoaded', () => {
         setChecked('chk-enable-cycling-custom-code', cycling.code.enableCustomCode);
         setVal('input-cycling-custom-html', cycling.code.customHTML);
         setVal('input-cycling-custom-css', cycling.code.customCSS);
-        setVal('input-cycling-custom-js', cycling.code.customJS);
       }
     }
 
@@ -1560,13 +1485,13 @@ document.addEventListener('DOMContentLoaded', () => {
     readFormValues();
     renderTemplateList();
     if (iframe && iframe.contentWindow) {
-      iframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, '*');
-      iframe.contentWindow.postMessage({ type: 'config', config: config }, '*');
+      iframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, window.location.origin);
+      iframe.contentWindow.postMessage({ type: 'config', config: config }, window.location.origin);
     }
     const studioIframe = el('code-studio-iframe');
     if (studioIframe && studioIframe.contentWindow) {
-      studioIframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, '*');
-      studioIframe.contentWindow.postMessage({ type: 'config', config: config }, '*');
+      studioIframe.contentWindow.postMessage({ type: 'SETTINGS_UPDATED', payload: config }, window.location.origin);
+      studioIframe.contentWindow.postMessage({ type: 'config', config: config }, window.location.origin);
     }
   }
 
@@ -1652,7 +1577,7 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.onload = (ev) => {
           imgUrlInput.value = ev.target.result;
           syncLivePreview();
-          showToast(`📁 Loaded image for item: ${file.name}`);
+          showToast(`Loaded image for item: ${file.name}`);
         };
         reader.readAsDataURL(file);
       });
@@ -1819,40 +1744,61 @@ document.addEventListener('DOMContentLoaded', () => {
   let latestUpdateInfo = null;
   let updatePollTimer = null;
 
+  // Turns the release notes into HTML. The text is escaped first, so only tags
+  // written here can reach the page. Styled by .release-notes in config.css.
   function formatReleaseNotesMarkdown(md) {
-    if (!md) return '<span style="color: var(--text-muted);">No changelog or release notes provided.</span>';
+    if (!md) return '<p>No release notes provided.</p>';
 
-    let html = md
+    const escaped = md
+      .replace(/\r\n?/g, '\n')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
-    // Headers ###, ##, #
-    html = html.replace(/^### (.*$)/gim, '<h5 style="color: var(--accent); margin: 14px 0 6px 0; font-size: 13.5px; font-weight: 700;">$1</h5>');
-    html = html.replace(/^## (.*$)/gim, '<h4 style="color: #f1f5f9; margin: 16px 0 8px 0; font-size: 14.5px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">$1</h4>');
-    html = html.replace(/^# (.*$)/gim, '<h3 style="color: var(--accent); margin: 18px 0 10px 0; font-size: 15.5px; font-weight: 800;">$1</h3>');
+    const inline = text => text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank">$1</a>')
+      .replace(/(^|[^">])(https?:\/\/[^\s<"']+)/g, '$1<a href="$2" target="_blank">$2</a>');
 
-    // Bold & Italic
-    html = html.replace(/\*\*(.*?)\*\*/gim, '<strong style="color: #f8fafc;">$1</strong>');
-    html = html.replace(/\*(.*?)\*/gim, '<em style="color: #cbd5e1;">$1</em>');
+    const html = [];
+    let openTag = '';
+    const open = tag => {
+      if (openTag === tag) return;
+      if (openTag) html.push(`</${openTag}>`);
+      if (tag) html.push(`<${tag}>`);
+      openTag = tag;
+    };
 
-    // Inline code `code`
-    html = html.replace(/`([^`]+)`/gim, '<code style="background: rgba(145, 70, 255, 0.12); color: var(--accent-light); padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: monospace; border: 1px solid rgba(145, 70, 255, 0.25);">$1</code>');
+    for (const line of escaped.split('\n')) {
+      const heading = line.match(/^(#{1,6}) (.*)$/);
+      const bullet = line.match(/^\s*[*-] (.*)$/);
+      const step = line.match(/^\s*\d+\. (.*)$/);
+      const quote = line.match(/^&gt; ?(.*)$/);
 
-    // Markdown links [text](url)
-    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gim, '<a href="$2" target="_blank" style="color: var(--accent-light); text-decoration: underline;">$1</a>');
-
-    // Bullet points
-    html = html.replace(/^\* (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-    html = html.replace(/^- (.*$)/gim, '<div style="display: flex; gap: 8px; margin-bottom: 6px; line-height: 1.5;"><span style="color: var(--accent); font-weight: bold;">•</span><span>$1</span></div>');
-
-    // Raw URLs
-    html = html.replace(/(^|[^">])(https?:\/\/[^\s<"']+)/gim, '$1<a href="$2" target="_blank" style="color: var(--accent); text-decoration: underline;">$2</a>');
-
-    // Double newlines
-    html = html.replace(/\n\n/g, '<div style="height: 8px;"></div>');
-
-    return html;
+      if (heading) {
+        const tag = heading[1].length === 1 ? 'h3' : heading[1].length === 2 ? 'h4' : 'h5';
+        open('');
+        html.push(`<${tag}>${inline(heading[2])}</${tag}>`);
+      } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+        open('');
+        html.push('<hr>');
+      } else if (bullet || step) {
+        open(bullet ? 'ul' : 'ol');
+        html.push(`<li>${inline((bullet || step)[1])}</li>`);
+      } else if (quote) {
+        open('blockquote');
+        if (quote[1].trim()) html.push(`<p>${inline(quote[1])}</p>`);
+      } else if (line.trim()) {
+        open('');
+        html.push(`<p>${inline(line)}</p>`);
+      }
+    }
+    open('');
+    return html.join('');
   }
 
   async function checkAppUpdates(silent = true, force = false) {
@@ -1910,7 +1856,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (currentVer) currentVer.textContent = `v${data.currentVersion || '2.1.0'}`;
     if (latestVer) latestVer.textContent = `v${data.latestVersion || '2.2.0'}`;
-    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s New in this Release';
+    if (releaseTitle) releaseTitle.textContent = data.releaseName || 'What’s new in this release';
     if (releaseNotes) {
       releaseNotes.innerHTML = formatReleaseNotesMarkdown(data.releaseNotes);
     }
@@ -1931,14 +1877,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (data.updateAvailable) {
       if (headline) {
-        headline.innerHTML = `⚡ StreamPe <span style="color: var(--accent);">v${data.latestVersion}</span> is Available!`;
+        headline.textContent = `StreamPe v${data.latestVersion} is available`;
       }
       if (subtext) {
-        subtext.textContent = 'A new release is available with performance improvements, fixes, and new features.';
+        subtext.textContent = `You are running v${data.currentVersion}. See the release notes below for what changed.`;
       }
     } else {
       if (headline) {
-        headline.innerHTML = `✅ StreamPe is Up to Date`;
+        headline.textContent = 'StreamPe is up to date';
       }
       if (subtext) {
         subtext.textContent = `You are running the latest version of StreamPe (v${data.currentVersion}).`;
@@ -2271,7 +2217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el('btn-template-default').addEventListener('click', withTemplate((template) => {
       if (!template) return;
       config.alertTemplates.forEach(t => { t.isDefault = t.id === template.id; });
-      showToast(`⭐ "${template.name}" is now the fallback template`);
+      showToast('<i data-lucide="star"></i> "' + template.name + '" is now the fallback template');
     }));
 
     el('btn-template-delete').addEventListener('click', withTemplate(async (template) => {
@@ -2292,7 +2238,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     el('chk-template-enabled').addEventListener('change', () => syncLivePreview());
 
-    ['tpl-tts-enabled', 'tpl-tts-template', 'tpl-tts-provider', 'tpl-tts-voice', 'tpl-tts-rate', 'tpl-tts-pitch', 'tpl-tts-volume', 'tpl-tts-delay'].forEach(id => {
+    ['tpl-tts-enabled', 'tpl-tts-template', 'tpl-tts-provider', 'tpl-tts-voice', 'tpl-tts-rate', 'tpl-tts-language', 'tpl-tts-volume', 'tpl-tts-delay'].forEach(id => {
       on(id, 'change', () => syncLivePreview());
       on(id, 'input', () => syncLivePreview());
     });
@@ -2339,7 +2285,7 @@ document.addEventListener('DOMContentLoaded', () => {
       reader.onload = (event) => {
         setVal(urlInputId, event.target.result);
         syncLivePreview();
-        showToast(`📁 Loaded local file: ${file.name}`);
+        showToast(`Loaded local file: ${file.name}`);
       };
       reader.readAsDataURL(file);
     }
@@ -2398,26 +2344,21 @@ document.addEventListener('DOMContentLoaded', () => {
     'css-transparent': '\n.alert-box {\n  background: transparent !important;\n  box-shadow: none !important;\n  backdrop-filter: none !important;\n}',
     'css-large-media': '\n.alert-media {\n  width: 100% !important;\n  max-width: 100% !important;\n  height: auto !important;\n}',
     'css-glow': '\n.alert-box {\n  box-shadow: 0 0 25px var(--accent-color), inset 0 0 15px var(--accent-color) !important;\n}',
-    'js-log': '\nconsole.log("[Payment Alert]", notifData.sender, notifData.amount);',
-    'js-scale': '\nalertBox.style.transform = "scale(1.15)";\nsetTimeout(() => alertBox.style.transform = "scale(1)", 300);',
 
     // List & Leaderboard Snippets
     'html-lb-default': ConfigSchema.DEFAULT_CODE.leaderboard.customHTML,
     'html-recent-default': ConfigSchema.DEFAULT_CODE.recent.customHTML,
     'css-lb-transparent': '\n.lb-card {\n  background: transparent !important;\n  box-shadow: none !important;\n}',
     'css-lb-glow-ranks': '\n.rank-1 { box-shadow: 0 0 16px rgba(255, 183, 3, 0.4) !important; }\n.rank-2 { box-shadow: 0 0 14px rgba(213, 186, 255, 0.35) !important; }\n.rank-3 { box-shadow: 0 0 12px rgba(145, 70, 255, 0.3) !important; }',
-    'css-lb-no-row-bg': '\n.lb-row {\n  background: transparent !important;\n  border-color: rgba(255, 255, 255, 0.05) !important;\n}',
-    'js-lb-log': '\nconsole.log("[List Overlay Items]", items);'
+    'css-lb-no-row-bg': '\n.lb-row {\n  background: transparent !important;\n  border-color: rgba(255, 255, 255, 0.05) !important;\n}'
   };
 
   function snippetTarget(key) {
     if (key.startsWith('html-lb-') || key.startsWith('html-recent-')) return el('input-list-custom-html');
     if (key.startsWith('css-lb-')) return el('input-list-custom-css');
-    if (key.startsWith('js-lb-')) return el('input-list-custom-js');
 
     if (key.startsWith('html-')) return el('input-custom-html');
-    if (key.startsWith('css-')) return el('input-custom-css');
-    return el('input-custom-js');
+    return el('input-custom-css');
   }
 
   function updateSnippetButtonStates() {
@@ -2476,7 +2417,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncLivePreview();
       }));
     });
-    ['input-custom-html', 'input-custom-css', 'input-custom-js'].forEach(id => {
+    ['input-custom-html', 'input-custom-css'].forEach(id => {
       const node = el(id);
       if (node) node.addEventListener('input', updateSnippetButtonStates);
     });
@@ -2515,7 +2456,7 @@ document.addEventListener('DOMContentLoaded', () => {
       iframe.contentWindow.postMessage({
         type: 'TRIGGER_TEST_ALERT',
         data: { ...testData, alertTemplateId: resolved.templateId }
-      }, '*');
+      }, window.location.origin);
     }
     showToast('<i data-lucide="zap"></i> Test alert (₹' + amountVal + ') → Matched "' + resolved.templateName + '"');
 
@@ -2587,7 +2528,7 @@ document.addEventListener('DOMContentLoaded', () => {
         iframe.contentWindow.postMessage({
           type: 'TRIGGER_TEST_ALERT',
           data: testData
-        }, '*');
+        }, window.location.origin);
       }
       showToast('<i data-lucide="zap"></i> Test alert via loaded template "' + (loadedTemplate ? loadedTemplate.name : 'Default') + '"');
       try {
@@ -2740,7 +2681,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (!data.ok) return showToast('<i data-lucide="alert-triangle"></i> ' + (data.error || 'Delete failed'));
       await loadProfilesList(data.activeProfile);
-      populateForm(await StorageHelper.loadServer());
+      try {
+        populateForm(await StorageHelper.loadServer({ useBackup: false }));
+      } catch (e) {
+        return showToast('Profile deleted, but the settings could not be loaded. Reload this page.', 'error');
+      }
       await fetchAndRenderAnalytics();
       showToast('<i data-lucide="trash-2"></i> Profile deleted');
     });
@@ -2813,7 +2758,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const modal = el('modal-import-backup');
       if (modal) {
         if (el('input-import-file-picker')) el('input-import-file-picker').value = '';
-        if (el('select-import-mode')) el('select-import-mode').value = 'merge';
+        if (el('chk-import-replace')) el('chk-import-replace').checked = false;
+        refreshImportDialog();
         modal.style.display = 'flex';
         setTimeout(() => modal.classList.add('active'), 10);
       }
@@ -2874,12 +2820,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ── Code reset buttons
-    [['btn-reset-alert-code', 'alert', ['input-custom-html', 'input-custom-css', 'input-custom-js']],
-    ['btn-reset-goal-code', 'goal', ['input-goal-custom-html', 'input-goal-custom-css', 'input-goal-custom-js']],
-    ['btn-reset-lb-code', 'leaderboard', ['input-lb-custom-html', 'input-lb-custom-css', 'input-lb-custom-js']],
-    ['btn-reset-recent-code', 'recent', ['input-recent-custom-html', 'input-recent-custom-css', 'input-recent-custom-js']],
-    ['btn-reset-list-code', 'list', ['input-list-custom-html', 'input-list-custom-css', 'input-list-custom-js']],
-    ['btn-reset-cycling-code', 'cycling', ['input-cycling-custom-html', 'input-cycling-custom-css', 'input-cycling-custom-js']]
+    [['btn-reset-alert-code', 'alert', ['input-custom-html', 'input-custom-css']],
+    ['btn-reset-goal-code', 'goal', ['input-goal-custom-html', 'input-goal-custom-css']],
+    ['btn-reset-lb-code', 'leaderboard', ['input-lb-custom-html', 'input-lb-custom-css']],
+    ['btn-reset-recent-code', 'recent', ['input-recent-custom-html', 'input-recent-custom-css']],
+    ['btn-reset-list-code', 'list', ['input-list-custom-html', 'input-list-custom-css']],
+    ['btn-reset-cycling-code', 'cycling', ['input-cycling-custom-html', 'input-cycling-custom-css']]
     ].forEach(([btnId, kind, ids]) => {
       const btn = el(btnId);
       if (!btn) return;
@@ -2893,7 +2839,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         setVal(ids[0], defaults.customHTML);
         setVal(ids[1], defaults.customCSS);
-        setVal(ids[2], defaults.customJS);
         ids.forEach(id => {
           if (editors[id]) pulseEditorElement(editors[id]);
         });
@@ -2921,7 +2866,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const simSelect = el('sim-template-override');
     if (!simSelect) return;
     const current = simSelect.value;
-    simSelect.innerHTML = '<option value="">Auto-Match by Amount (Default)</option>' +
+    simSelect.innerHTML = '<option value="">Match by amount (default)</option>' +
       config.alertTemplates.map(t =>
         `<option value="${TemplateEngine.escapeHtml(t.id)}"${t.id === current ? ' selected' : ''}>${TemplateEngine.escapeHtml(t.name)} (ID: ${t.id})</option>`
       ).join('');
@@ -3001,8 +2946,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await saveToServer();
       if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
       showToast(e.target.checked
-        ? '<i data-lucide="shield-check"></i> Isolated Simulation Mode active (Live stats safe)'
-        : '<i data-lucide="alert-triangle"></i> Isolated Simulation Mode OFF (Tests will update Goal/Leaderboard)',
+        ? '<i data-lucide="shield-check"></i> Simulation mode is on. Live stats stay unchanged.'
+        : '<i data-lucide="alert-triangle"></i> Simulation mode is off. Tests will update the goal and leaderboard.',
         e.target.checked ? 'info' : 'warning');
     });
 
@@ -3042,7 +2987,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const logData = {
         inspectTime: new Date().toLocaleTimeString(),
-        simulationMode: isIsolated ? '🛡️ Isolated (Goal & Leaderboard untouched)' : '⚡ Live Mutation (Will update Goal & Leaderboard)',
+        simulationMode: isIsolated ? 'On (goal and leaderboard stay unchanged)' : 'Off (goal and leaderboard will be updated)',
         simulatedRawMobileNotification: rawNotif,
         parsedDetails: {
           extractedSender: sender,
@@ -3081,7 +3026,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (forcedId) rawNotif.alertTemplateId = forcedId;
 
       const c = el('sim-console');
-      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? '🛡️ ISOLATED' : '⚡ LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
+      if (c) c.textContent = `[DISPATCHING RAW MOBILE NOTIFICATION (${isIsolated ? 'SIMULATION' : 'LIVE'})...]\n${JSON.stringify(rawNotif, null, 2)}`;
 
       try {
         const res = await fetch('/api/test', {
@@ -3092,7 +3037,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = await res.json();
         if (c) {
           c.textContent = `[DISPATCH SUCCESS - ${new Date().toLocaleTimeString()}]\n` +
-            `Simulation Mode: ${isIsolated ? '🛡️ ISOLATED (Live stats protected)' : '⚡ LIVE MUTATION (Goal & Leaderboard updated)'}\n` +
+            `Simulation mode: ${isIsolated ? 'On (goal and leaderboard unchanged)' : 'Off (goal and leaderboard updated)'}\n` +
             `Server Output: ${JSON.stringify(data, null, 2)}\n\n` +
             `Raw Mobile Notification Payload Sent:\n${JSON.stringify(rawNotif, null, 2)}`;
         }
@@ -3205,16 +3150,16 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (_) { }
 
     const levelStyles = {
-      INFO: 'background: rgba(145, 70, 255, 0.15); color: #d5baff; border: 1px solid rgba(145, 70, 255, 0.35);',
+      INFO: 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent-light); border: 1px solid rgba(var(--accent-rgb), 0.35);',
       WARN: 'background: rgba(255, 214, 0, 0.12); color: #ffd600; border: 1px solid rgba(255, 214, 0, 0.28);',
-      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 700;',
+      ERROR: 'background: rgba(255, 82, 82, 0.16); color: #ff5252; border: 1px solid rgba(255, 82, 82, 0.35); font-weight: 500;',
       EVENT: 'background: rgba(224, 64, 251, 0.15); color: #e040fb; border: 1px solid rgba(224, 64, 251, 0.3);',
       PARSE: 'background: rgba(0, 245, 147, 0.12); color: #00F593; border: 1px solid rgba(0, 245, 147, 0.28);',
       DEDUP: 'background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2);',
     };
 
     const badgeStyle = levelStyles[level] || 'color: #cbd5e1;';
-    const tagHtml = tag ? `<span style="color: #d5baff; font-weight: 600; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
+    const tagHtml = tag ? `<span style="color: var(--accent-light); font-weight: 500; margin-right: 4px;">[${TemplateEngine.escapeHtml(tag)}]</span>` : '';
 
     return `<div class="log-line log-level-${level.toLowerCase()}" style="margin-bottom: 3px; line-height: 1.6; font-family: inherit;"><span style="color: #475569; font-size: 10px; margin-right: 6px; user-select: none;">[${TemplateEngine.escapeHtml(timeDisplay)}]</span><span style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; margin-right: 6px; letter-spacing: 0.5px; ${badgeStyle}">${level}</span>${tagHtml}<span style="color: #f1f5f9;">${TemplateEngine.escapeHtml(msg)}</span></div>`;
   }
@@ -3259,7 +3204,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const countEl = el('logs-line-count');
       if (countEl) {
-        countEl.textContent = `${lines.length} lines (${data.totalLines || 0} total)`;
+        countEl.textContent = `${lines.length} lines (${data.totalLines || 0}${data.truncated ? '+' : ''} total)`;
       }
 
       const term = el('live-logs-terminal');
@@ -3415,7 +3360,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const monthSelect = el('select-analytics-month');
           if (monthSelect) {
             const currentVal = analyticsState.month;
-            let optionsHtml = '<option value="all">📅 All Time (Full History)</option>';
+            let optionsHtml = '<option value="all">All time</option>';
 
             mData.months.forEach(m => {
               const [yr, mo] = m.split('-').map(Number);
@@ -3450,29 +3395,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const a = data.analytics || {};
 
-      const formatCompact = (amt) => (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCompactCurrency)
-        ? PaymentsCsv.formatCompactCurrency(amt)
-        : `₹${(parseFloat(amt) || 0).toLocaleString('en-IN')}`;
+      const formatMoney = (amt) => (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCurrency)
+        ? PaymentsCsv.formatCurrency(amt)
+        : `₹${(parseFloat(amt) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
       // 3. Update KPI Cards & Single-Line Summary Bar
-      if (el('kpi-total-revenue')) el('kpi-total-revenue').innerHTML = formatCompact(a.totalRevenue || 0);
+      if (el('kpi-total-revenue')) el('kpi-total-revenue').textContent = formatMoney(a.totalRevenue || 0);
       if (el('kpi-total-count')) el('kpi-total-count').textContent = (a.totalDonationsCount || 0).toLocaleString();
       if (el('kpi-unique-donors')) el('kpi-unique-donors').textContent = (a.uniqueDonorsCount || 0).toLocaleString();
-      if (el('kpi-avg-amount')) el('kpi-avg-amount').innerHTML = formatCompact(a.averageDonation || 0);
+      if (el('kpi-avg-amount')) el('kpi-avg-amount').textContent = formatMoney(a.averageDonation || 0);
       if (el('kpi-peak-day')) {
         const peak = a.peakDay;
-        if (peak && peak.date !== 'N/A' && peak.amount > 0) {
-          el('kpi-peak-day').textContent = `${peak.date} · ${formatCompact(peak.amount)}`;
-        } else {
-          el('kpi-peak-day').textContent = 'N/A';
+        const hasPeak = peak && peak.date !== 'N/A' && peak.amount > 0;
+        el('kpi-peak-day').textContent = hasPeak ? formatMoney(peak.amount) : 'N/A';
+        if (el('kpi-peak-day-sub')) {
+          el('kpi-peak-day-sub').textContent = hasPeak ? peak.date : 'Highest daily revenue';
         }
       }
 
       // Single-Line Filtered Stats Summary Bar
-      if (el('summary-stat-total')) el('summary-stat-total').innerHTML = formatCompact(a.totalRevenue || 0);
+      if (el('summary-stat-total')) el('summary-stat-total').textContent = formatMoney(a.totalRevenue || 0);
       if (el('summary-stat-count')) el('summary-stat-count').textContent = (a.totalDonationsCount || 0).toLocaleString();
       if (el('summary-stat-donors')) el('summary-stat-donors').textContent = (a.uniqueDonorsCount || 0).toLocaleString();
-      if (el('summary-stat-avg')) el('summary-stat-avg').innerHTML = formatCompact(a.averageDonation || 0);
+      if (el('summary-stat-avg')) el('summary-stat-avg').textContent = formatMoney(a.averageDonation || 0);
       if (el('summary-stat-badge')) {
         const filterParts = [];
         if (analyticsState.provider && analyticsState.provider !== 'all') {
@@ -3517,10 +3462,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const legend = el('analytics-donut-legend');
     if (!svg || !centerAmt || !legend) return;
 
-    centerAmt.textContent = (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCompactCurrency)
-      ? PaymentsCsv.formatCompactCurrency(donut.totalRevenue || 0)
+    centerAmt.textContent = (typeof PaymentsCsv !== 'undefined' && PaymentsCsv.formatCurrency)
+      ? PaymentsCsv.formatCurrency(donut.totalRevenue || 0)
       : (donut.formattedTotal || '₹0.00');
-    if (centerLbl) centerLbl.textContent = `${donut.totalCount || 0} Earnings`;
+    if (centerLbl) centerLbl.textContent = `${donut.totalCount || 0} transactions`;
 
     const segments = donut.segments || [];
 
@@ -3528,7 +3473,7 @@ document.addEventListener('DOMContentLoaded', () => {
       svg.innerHTML = `
         <circle cx="110" cy="110" r="85" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="26" />
       `;
-      legend.innerHTML = '<span style="font-size: 11px; color: var(--text-muted);">No donation data for current filter</span>';
+      legend.innerHTML = '<span class="analytics-legend-empty">No donation data for current filter</span>';
       return;
     }
 
@@ -3568,11 +3513,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Render interactive legend pills
     legend.innerHTML = segments.map(seg => `
-      <div class="analytics-legend-pill" title="${seg.count} transactions">
-        <span class="analytics-legend-dot" style="background: ${seg.color}; box-shadow: 0 0 6px ${seg.glow};"></span>
-        <span style="font-weight: 600;">${TemplateEngine.escapeHtml(seg.name)}</span>
-        <span style="color: var(--text-muted); font-size: 10px;">${seg.percentage}%</span>
-        <span style="font-weight: 700; color: var(--accent);">${seg.formattedAmount}</span>
+      <div class="analytics-legend-row" title="${seg.count} transactions">
+        <span class="analytics-legend-dot" style="--swatch: ${seg.color};"></span>
+        <span class="analytics-legend-name">${TemplateEngine.escapeHtml(seg.name)}</span>
+        <span class="analytics-legend-pct">${seg.percentage}%</span>
+        <span class="analytics-legend-amt">${seg.formattedAmount}</span>
       </div>
     `).join('');
   }
@@ -3685,11 +3630,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ${delimiterHtml}
         <g class="trend-slot-group" data-date="${t.date}" data-amount="${t.formattedAmount}">
           <rect x="${slotX}" y="${topMargin}" width="${slotWidth}" height="${plotHeight}"
-            fill="rgba(0, 244, 254, 0.06)" rx="4" opacity="0" class="trend-slot-hover" />
+            fill="rgba(255, 255, 255, 0.04)" rx="4" opacity="0" class="trend-slot-hover" />
 
-          <rect class="trend-bar" x="${barX}" y="${barY}" width="${barWidth}" height="${barHeight}" rx="4"
-            fill="${isPositive ? 'url(#trendBarGrad)' : 'rgba(255,255,255,0.08)'}"
-            opacity="${isPositive ? '0.92' : '0.4'}"
+          <rect class="trend-bar${isPositive && t.amount === rawMax ? ' is-peak' : ''}" x="${barX}" y="${barY}" width="${barWidth}" height="${barHeight}" rx="4"
+            opacity="${isPositive ? '1' : '0.4'}"
           >
             <title>${t.date}: ${t.formattedAmount} (${t.count || 0} donations)</title>
           </rect>
@@ -3698,7 +3642,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           <!-- X Axis Label with High Legibility Font -->
           <text x="${slotX + slotWidth / 2}" y="${viewBoxHeight - (isModal ? 14 : 10)}" text-anchor="middle"
-            fill="${isPositive ? '#ffffff' : 'var(--text-muted)'}"
+            fill="${isPositive ? 'var(--text-main)' : 'var(--text-muted)'}"
             font-size="${isModal ? '12.5' : (trends.length > 10 ? '10' : '11.5')}"
             font-weight="${isPositive ? '600' : '500'}"
             font-family="Geist, sans-serif"
@@ -3710,13 +3654,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     svg.innerHTML = `
-      <defs>
-        <linearGradient id="trendBarGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d5baff" />
-          <stop offset="60%" stop-color="#9146ff" />
-          <stop offset="100%" stop-color="rgba(145, 70, 255, 0.3)" />
-        </linearGradient>
-      </defs>
       ${gridHtml}
       ${barsHtml}
     `;
@@ -3731,7 +3668,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnNext = el('btn-ledger-next');
     if (!body) return;
 
-    if (!body.children.length || !body.querySelector('tr[style*="border-bottom"]')) {
+    if (!body.children.length || !body.querySelector('tr.earn-row')) {
       body.innerHTML = `
         <tr class="table-loading-row">
           <td colspan="7">
@@ -3778,8 +3715,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr class="table-empty-row">
             <td colspan="7">
               <div class="table-loading-container">
-                <i data-lucide="inbox" style="width: 28px; height: 28px; color: var(--text-dim); opacity: 0.5;"></i>
-                <div style="font-size: 13px; color: var(--text-muted);">No matching transactions found</div>
+                <i data-lucide="inbox" class="earn-empty-icon"></i>
+                <div class="earn-muted">No matching transactions found</div>
               </div>
             </td>
           </tr>
@@ -3797,33 +3734,31 @@ document.addEventListener('DOMContentLoaded', () => {
         const hasAlias = formattedName && rawName && formattedName.trim().toLowerCase() !== rawName.trim().toLowerCase();
 
         return `
-          <tr style="border-bottom: 1px solid var(--border);">
-            <td style="padding: 10px 10px; color: var(--text-muted); font-size: 12px;">
-              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${tx.date || ''}</div>
-              <div style="font-size: 11px; color: var(--text-muted);">${tx.time || ''}</div>
+          <tr class="earn-row">
+            <td>
+              <div>${TemplateEngine.escapeHtml(tx.date || '')}</div>
+              <span class="earn-sub">${TemplateEngine.escapeHtml(tx.time || '')}</span>
             </td>
-            <td style="padding: 10px 10px;">
-              <div style="font-weight: 400; color: var(--text-main); font-size: 13px;">${TemplateEngine.escapeHtml(rawName)}</div>
+            <td>${TemplateEngine.escapeHtml(rawName)}</td>
+            <td>
+              ${hasAlias ? TemplateEngine.escapeHtml(formattedName) : '<span class="earn-muted">—</span>'}
             </td>
-            <td style="padding: 10px 10px;">
-              ${hasAlias ? `<div style="color: var(--accent-light, #d5baff); font-weight: 400; font-size: 13px;"><i data-lucide="tag" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i>${TemplateEngine.escapeHtml(formattedName)}</div>` : '<span style="opacity: 0.3; font-size: 12px;">—</span>'}
-            </td>
-            <td style="padding: 10px 10px;">
+            <td>
               <span class="provider-badge ${pKey}">${TemplateEngine.escapeHtml(meta.name)}</span>
             </td>
-            <td style="padding: 10px 10px; color: var(--text-muted); font-size: 12.5px;">
-              ${tx.message ? `<div style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f1f5f9;">${TemplateEngine.escapeHtml(tx.message)}</div>` : '<span style="opacity: 0.4;">—</span>'}
+            <td class="earn-muted">
+              ${tx.message ? `<div class="earn-msg">${TemplateEngine.escapeHtml(tx.message)}</div>` : '<span class="earn-muted">—</span>'}
             </td>
-            <td style="padding: 10px 10px; text-align: right; font-weight: 400; color: var(--text-main); font-size: 13px; font-variant-numeric: tabular-nums;">
+            <td class="earn-amount">
               ${PaymentsCsv.formatCurrency(tx.amount, curr)}
             </td>
-            <td style="padding: 6px 10px; text-align: center; white-space: nowrap;">
-              <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                <button type="button" class="btn-table-action btn-edit-ledger-tx" data-id="${tx.id}" title="Edit transaction">
-                  <i data-lucide="pencil" style="width: 13px; height: 13px;"></i>
+            <td class="earn-actions-cell">
+              <div class="earn-row-actions">
+                <button type="button" class="btn-table-action btn-edit-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Edit transaction">
+                  <i data-lucide="pencil"></i>
                 </button>
-                <button type="button" class="btn-table-action btn-delete-danger btn-delete-ledger-tx" data-id="${tx.id}" title="Delete transaction">
-                  <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+                <button type="button" class="btn-table-action btn-delete-danger btn-delete-ledger-tx" data-id="${TemplateEngine.escapeHtml(tx.id)}" title="Delete transaction">
+                  <i data-lucide="trash-2"></i>
                 </button>
               </div>
             </td>
@@ -4363,7 +4298,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const modal = el('modal-import-backup');
       if (modal) {
         if (el('input-import-file-picker')) el('input-import-file-picker').value = '';
-        if (el('select-import-mode')) el('select-import-mode').value = 'merge';
+        if (el('chk-import-replace')) el('chk-import-replace').checked = false;
+        refreshImportDialog();
         modal.style.display = 'flex';
         setTimeout(() => modal.classList.add('active'), 10);
       }
@@ -4381,13 +4317,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    on('input-import-file-picker', 'change', refreshImportDialog);
+    on('chk-import-replace', 'change', refreshImportDialog);
     on('modal-import-backup-close', 'click', closeImportModal);
     on('btn-cancel-import-backup', 'click', closeImportModal);
     on('modal-import-backup', 'click', (e) => {
       if (e.target.id === 'modal-import-backup') closeImportModal(e);
     });
 
-    on('btn-submit-import-backup', 'click', () => {
+    on('btn-submit-import-backup', 'click', async () => {
       const fileInput = el('input-import-file-picker');
       const file = fileInput && fileInput.files ? fileInput.files[0] : null;
       if (!file) {
@@ -4396,7 +4334,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const activeProf = getCurrentProfileName();
-      const importMode = el('select-import-mode') ? el('select-import-mode').value : 'merge';
+      const importMode = el('chk-import-replace') && el('chk-import-replace').checked ? 'replace' : 'merge';
+      if (!(await confirmImportMode(importMode, (options) => AppModal.show(options)))) return;
       const reader = new FileReader();
 
       showToast(`<i data-lucide="upload"></i> Reading ${file.name}...`);
@@ -4411,7 +4350,7 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           const data = await res.json();
           if (data.ok) {
-            showToast(`<i data-lucide="check-circle"></i> Imported ${data.importedCount || 0} transactions and ${data.aliasCount || 0} aliases into profile [${activeProf}]`);
+            showToast(`<i data-lucide="check-circle"></i> ${importResultText(data)}`);
             fetchAndRenderAnalytics();
             fetchAndRenderLedger();
             closeImportModal();
@@ -4800,6 +4739,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDashboard();
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && event.data.type === 'OVERLAY_READY') syncLivePreview();
   });
 

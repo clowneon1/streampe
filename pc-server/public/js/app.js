@@ -9,6 +9,42 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
+  // 0. Tabs: Home (status, connection, shortcuts) and Settings
+  function showTab(name) {
+    ['home', 'settings'].forEach((tab) => {
+      const isActive = tab === name;
+      const panel = document.getElementById(`tab-${tab}`);
+      const button = document.getElementById(`tab-btn-${tab}`);
+      if (panel) panel.hidden = !isActive;
+      if (button) {
+        button.classList.toggle('active', isActive);
+        button.setAttribute('aria-selected', String(isActive));
+      }
+    });
+  }
+
+  function initTabs() {
+    ['home', 'settings'].forEach((tab) => {
+      const button = document.getElementById(`tab-btn-${tab}`);
+      if (button) button.addEventListener('click', () => showTab(tab));
+    });
+    showTab('home');
+  }
+
+  // Home tab: is the phone app connected, and how many overlays are open in OBS
+  function showLiveStatus(info) {
+    const phones = Number(info.androidClientsCount) || 0;
+    const overlays = Number(info.obsClientsCount) || 0;
+    const set = (tileId, textId, isOn, text) => {
+      const tile = document.getElementById(tileId);
+      const label = document.getElementById(textId);
+      if (tile) tile.classList.toggle('on', isOn);
+      if (label) label.textContent = text;
+    };
+    set('tile-phone', 'status-phone', phones > 0, phones > 0 ? 'Connected' : 'Not connected');
+    set('tile-obs', 'status-obs', overlays > 0, overlays > 0 ? `${overlays} open` : 'None open');
+  }
+
   // 1. Fetch Network Info / Connection URL
   async function fetchNetworkInfo() {
     try {
@@ -19,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.mobileAppUrl) { if (input) input.value = data.mobileAppUrl; }
       if (statusText && data.port) { statusText.textContent = `Server Active (Port ${data.port})`; }
       if (data.configUrl) { configUrl = data.configUrl; }
+      showLiveStatus(data);
     } catch (e) {
       console.warn('[App] Could not fetch network info:', e.message);
     }
@@ -31,8 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const input = document.getElementById('input-connection-url');
       if (input && input.value) {
         navigator.clipboard.writeText(input.value)
-          .then(() => showToast('Copied Connection URL!'))
-          .catch(() => showToast('Copied URL!'));
+          .then(() => showToast('Copied connection URL'))
+          .catch(() => showToast('Copied URL'));
       }
     });
   }
@@ -56,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start on Boot Enabled' : 'Start on Boot Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start on boot enabled' : 'Start on boot disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update boot setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update boot setting'); }
     });
@@ -81,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ enabled })
         });
         const data = await res.json();
-        if (data.ok) { showToast(enabled ? 'Start Minimized Enabled' : 'Start Minimized Disabled'); }
+        if (data.ok) { showToast(enabled ? 'Start minimized enabled' : 'Start minimized disabled'); }
         else { chk.checked = !enabled; showToast('Failed to update setting'); }
       } catch (err) { chk.checked = !enabled; showToast('Failed to update setting'); }
     });
@@ -147,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.ok) {
           defaultResolved = data.resolved || defaultResolved;
           if (hint) hint.style.display = 'block';
-          showToast(shouldCopy ? 'Saved & Data Copied' : 'Saved');
+          showToast(shouldCopy ? 'Saved and data copied' : 'Saved');
         } else { showToast('Failed to save path'); }
       } catch (e) { showToast('Error saving path'); }
     }
@@ -219,8 +256,68 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // 7. Optional password for the dashboard and phones
+  function initDashboardPassword() {
+    const status    = document.getElementById('password-status');
+    const input     = document.getElementById('input-admin-password');
+    const setBtn    = document.getElementById('btn-set-password');
+    const removeBtn = document.getElementById('btn-remove-password');
+    if (!status || !input || !setBtn || !removeBtn) return;
+
+    let confirmedWarning = false;
+
+    function render(enabled) {
+      confirmedWarning = false;
+      status.textContent = enabled
+        ? 'On. Other devices must sign in to open the dashboard, and phones must sign in to connect'
+        : 'Off. Any device on your network can open the dashboard and any phone can connect';
+      setBtn.textContent = enabled ? 'Change' : 'Set';
+      removeBtn.style.display = enabled ? '' : 'none';
+    }
+
+    async function save(password) {
+      try {
+        const res = await fetch('/api/auth/password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+        if (!data.ok) { showToast(data.error || 'Failed to update password'); return; }
+        input.value = '';
+        render(data.passwordEnabled);
+        showToast(data.passwordEnabled ? 'Password set' : 'Password turned off');
+      } catch (err) { showToast('Failed to update password'); }
+    }
+
+    // A new password signs phones out, so the first click only warns while any are connected.
+    async function phoneWarning() {
+      try {
+        const res = await fetch('/api/phones');
+        return window.PhonesView.passwordWarning((await res.json()).phones);
+      } catch (_) { return ''; }
+    }
+
+    setBtn.addEventListener('click', async () => {
+      if (input.value.length < 8) { showToast('Use at least 8 characters'); return; }
+      const warning = confirmedWarning ? '' : await phoneWarning();
+      if (warning) {
+        confirmedWarning = true;
+        status.textContent = warning;
+        return;
+      }
+      save(input.value);
+    });
+    removeBtn.addEventListener('click', () => save(''));
+
+    fetch('/api/auth/status').then(r => r.json()).then(d => render(!!d.passwordEnabled))
+      .catch(() => { status.textContent = 'Could not load password status'; });
+  }
+
   // Boot
+  initTabs();
   fetchNetworkInfo();
+  setInterval(fetchNetworkInfo, 5000);
+  initDashboardPassword();
   initStartupCheckbox();
   initStartMinimizedCheckbox();
   initStoragePathSettings();

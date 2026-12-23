@@ -103,7 +103,7 @@
             maxEntries: max,
             totalAmount: total,
             formattedTotal: formattedTotal
-          })
+          }, { rawHtmlKeys: ['title'] })
         : '';
       const list = container.querySelector('.lb-list');
       if (list) list.innerHTML = rowsHtml(topSupporters, lb);
@@ -169,6 +169,7 @@
   }
 
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     if (event.data && (event.data.type === 'SETTINGS_UPDATED' || event.data.type === 'config')) {
       const payload = event.data.payload || event.data.config;
       if (payload) applyLeaderboardSettings(payload);
@@ -181,7 +182,7 @@
     } catch (e) { /* keep defaults */ }
     connectWebSocket();
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'leaderboard' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', widget: 'leaderboard' }, window.location.origin);
     }
   });
 })();

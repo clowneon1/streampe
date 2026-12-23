@@ -1,8 +1,7 @@
 name: Deploy GitHub Pages
 
+# Manual only: Actions > Deploy GitHub Pages > Run workflow, then pick the branch.
 on:
-  push:
-    branches: ["release/v2", "feature/version-2", "main"]
   workflow_dispatch:
 
 permissions:
@@ -19,21 +18,22 @@ env:
 
 jobs:
   deploy:
+    name: Deploy to GitHub Pages
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
 
       - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
-          path: 'docs/'
+          path: 'website/'
 
       - name: Deploy to GitHub Pages
         id: deployment

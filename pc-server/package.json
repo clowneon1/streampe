@@ -1,6 +1,6 @@
 {
   "name": "streampe-server",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "StreamPe - PC Server App",
   "author": "clowneon1",
   "main": "server.js",
@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.1.14"
   },
   "pkg": {
     "assets": [

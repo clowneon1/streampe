@@ -76,6 +76,15 @@ function syncAndBumpVersion(bumpArg = 'patch') {
   return targetVer;
 }
 
+// Tests run before the version bump so a failing build leaves no changed files behind.
+console.log('\n🧪 [Release Builder] Running test suite before building...');
+try {
+  execSync('node tests/run-all-tests.js', { cwd: pcServerDir, stdio: 'inherit' });
+} catch (e) {
+  console.error('\n❌ [Release Builder] Tests failed. Build aborted, version not changed.');
+  process.exit(1);
+}
+
 const requestedBump = process.argv[2] || 'patch';
 const version = syncAndBumpVersion(requestedBump);
 
@@ -144,7 +153,8 @@ if (fs.existsSync(serverSidecar)) {
   fs.copyFileSync(serverSidecar, path.join(portableDir, 'server.exe'));
 }
 
-// Copy public web resources & widget config
+// Copy public web resources and templates. widget-config.json is left out on purpose: it is a
+// personal, git-ignored file, and a new install would load it instead of templates/default-profile.json.
 function copyDirRecursive(src, dest) {
   if (!fs.existsSync(src)) return;
   if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
@@ -161,10 +171,6 @@ function copyDirRecursive(src, dest) {
 
 copyDirRecursive(path.join(pcServerDir, 'public'), path.join(portableDir, 'public'));
 copyDirRecursive(path.join(pcServerDir, 'templates'), path.join(portableDir, 'templates'));
-const widgetConfig = path.join(pcServerDir, 'widget-config.json');
-if (fs.existsSync(widgetConfig)) {
-  fs.copyFileSync(widgetConfig, path.join(portableDir, 'widget-config.json'));
-}
 const paymentRules = path.join(pcServerDir, 'payment-rules.json');
 if (fs.existsSync(paymentRules)) {
   fs.copyFileSync(paymentRules, path.join(portableDir, 'payment-rules.json'));
@@ -184,10 +190,18 @@ try {
   console.warn('Zip creation warning:', e.message);
 }
 
-// Mirror portable zip to root dist/ and artifacts/
+// Mirror portable zip to root dist/ and artifacts/, each with a SHA256SUMS file
+// so a download can be checked against the published hash.
 if (fs.existsSync(zipDst)) {
-  try { fs.copyFileSync(zipDst, path.join(rootDist, zipDstName)); } catch (_) { }
-  try { fs.copyFileSync(zipDst, path.join(artifactsDir, zipDstName)); } catch (_) { }
+  const sha256 = require('crypto').createHash('sha256').update(fs.readFileSync(zipDst)).digest('hex');
+  const sumsLine = `${sha256}  ${zipDstName}\n`;
+  for (const dir of [pcServerDist, rootDist, artifactsDir]) {
+    try {
+      if (dir !== pcServerDist) fs.copyFileSync(zipDst, path.join(dir, zipDstName));
+      fs.writeFileSync(path.join(dir, 'SHA256SUMS'), sumsLine, 'utf8');
+    } catch (_) { }
+  }
+  console.log(` 🔒 SHA-256: ${sha256}`);
 }
 
 // Print Summary

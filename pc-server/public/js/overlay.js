@@ -119,7 +119,6 @@
       const utter = new SpeechSynthesisUtterance(text);
       utter.volume = opts.volume !== undefined ? opts.volume : 1.0;
       utter.rate = opts.rate !== undefined ? opts.rate : 1.0;
-      if (opts.pitch !== undefined) utter.pitch = opts.pitch;
 
       const voices = window.speechSynthesis.getVoices();
       if (voices && voices.length && opts.voice) {
@@ -127,7 +126,7 @@
         const match = voices.find(v => v.name.toLowerCase().includes(targetVoice));
         if (match) utter.voice = match;
       }
-      console.log(`[Overlay:TTS] Speaking via browser speech synthesis (Voice: "${utter.voice ? utter.voice.name : 'Default'}", Rate: ${utter.rate}x, Pitch: ${utter.pitch})`);
+      console.log(`[Overlay:TTS] Speaking via browser speech synthesis (Voice: "${utter.voice ? utter.voice.name : 'Default'}", Rate: ${utter.rate}x)`);
       window.speechSynthesis.speak(utter);
     } catch (e) {
       console.warn('[Overlay:TTS] Browser speech synthesis error:', e.message);
@@ -135,16 +134,19 @@
   }
 
   /**
-   * Download Microsoft Edge Neural audio via fetch before displaying the alert overlay.
-   * Resolves only when the full MP3 payload is downloaded into memory and decoded as an Audio object.
+   * Get the spoken alert from StreamPe's offline voice before the alert is shown.
+   * Resolves only when the whole audio is in memory and ready to play.
    */
-  async function downloadNeuralTTSAudio(ttsText, ttsConfig) {
-    const voice = ttsConfig.voice || 'en-IN-NeerjaNeural';
+  async function downloadVoiceAudio(ttsText, ttsConfig) {
     const rate = Math.max(0.5, Math.min(2.0, parseFloat(ttsConfig.rate) || 1.0));
-    const pitch = parseInt(ttsConfig.pitch, 10) || 0;
-    const url = `/api/tts/edge?text=${encodeURIComponent(ttsText)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
+    const url = '/api/tts/speak?' + new URLSearchParams({
+      text: ttsText,
+      voice: ttsConfig.voice || '',
+      lang: ttsConfig.language || 'hi',
+      rate
+    });
 
-    console.log(`[Overlay:TTS] ⏳ Downloading Edge Neural speech: voice="${voice}", rate=${rate}x, pitch=${pitch}Hz | Text: "${ttsText}"`);
+    console.log(`[Overlay:TTS] Getting speech: voice="${ttsConfig.voice}", rate=${rate}x | Text: "${ttsText}"`);
     const startTime = performance.now();
 
     const controller = new AbortController();
@@ -164,7 +166,7 @@
       }
 
       const elapsed = Math.round(performance.now() - startTime);
-      console.log(`[Overlay:TTS] ⚡ Downloaded audio payload (${blob.size} bytes) in ${elapsed}ms. Initializing audio element.`);
+      console.log(`[Overlay:TTS] Speech ready (${blob.size} bytes) in ${elapsed}ms. Initializing audio element.`);
 
       if (activeTTSBlobUrl) {
         try { URL.revokeObjectURL(activeTTSBlobUrl); } catch (_) {}
@@ -193,7 +195,7 @@
     } catch (err) {
       clearTimeout(timeoutId);
       const elapsed = Math.round(performance.now() - startTime);
-      console.warn(`[Overlay:TTS] ⚠️ Edge audio download failed in ${elapsed}ms: ${err.message}`);
+      console.warn(`[Overlay:TTS] ⚠️ Speech failed in ${elapsed}ms: ${err.message}`);
       throw err;
     }
   }
@@ -220,7 +222,7 @@
 
   /**
    * Main alert entrypoint.
-   * If Edge TTS is enabled, downloads the audio first.
+   * If an offline voice is used, gets the audio first.
    * - If response succeeds: audio is ready in memory -> fires the alert overlay.
    * - If response fails / times out: fires the alert overlay immediately with local speech fallback.
    */
@@ -245,13 +247,11 @@
       }
     }
 
-    if (isTTSEnabled && ttsText && (!ttsConfig.provider || ttsConfig.provider === 'edge')) {
-      console.log(`[Overlay:TTS] Edge TTS enabled. Downloading audio before showing alert overlay...`);
+    if (isTTSEnabled && ttsText && ttsConfig.provider !== 'local') {
       try {
-        preloadedAudio = await downloadNeuralTTSAudio(ttsText, ttsConfig);
-        console.log(`[Overlay:TTS] ✅ Audio download complete! Firing alert overlay now.`);
+        preloadedAudio = await downloadVoiceAudio(ttsText, ttsConfig);
       } catch (err) {
-        console.warn(`[Overlay:TTS] ⚠️ Edge TTS download failed (${err.message}). Firing alert overlay immediately with local speech fallback.`);
+        console.warn(`[Overlay:TTS] ⚠️ ${err.message}. Showing the alert now with the computer's own voice.`);
       }
     } else if (isTTSEnabled && ttsText && ttsConfig.provider === 'local') {
       console.log(`[Overlay:TTS] Local System Speech enabled. Firing alert overlay immediately.`);
@@ -299,11 +299,12 @@
         mediaHtml,
         title: titleText,
         subtitle: subtitleText
-      });
+      }, { rawHtmlKeys: ['mediaHtml', 'title', 'subtitle'] });
       alertBoxNode = container.firstElementChild || container;
     } else {
       const alertBox = document.createElement('div');
-      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}`;
+      const isBare = Number((resolved.style || {}).backgroundOpacity) === 0;
+      alertBox.className = `alert-box media-pos-${mediaPos} anim-enter-${animType}${isBare ? ' alert-box--bare' : ''}`;
       const messageHtml = notifData.message ? `<div class="alert-message">${TemplateEngine.escapeHtml(notifData.message)}</div>` : '';
       alertBox.innerHTML = `
         ${mediaHtml}
@@ -317,13 +318,6 @@
       alertBoxNode = alertBox;
     }
 
-    if (isCodeEnabled && code.customJS && code.customJS.trim()) {
-      try {
-        new Function('notifData', 'alertBox', 'settings', code.customJS)(notifData, alertBoxNode, resolved);
-      } catch (e) {
-        console.warn('[Overlay] Custom JS execution error:', e.message);
-      }
-    }
 
     // 1. Play alert chime sound
     if (resolved.sound && resolved.sound.soundUrl) {
@@ -335,25 +329,24 @@
     const delay = Math.max(0, parseInt(ttsConfig ? ttsConfig.delay : 0, 10) || 0);
     const volume = Math.max(0, Math.min(1, (ttsConfig && ttsConfig.volume !== undefined ? ttsConfig.volume : 100) / 100));
     const rate = Math.max(0.5, Math.min(2.0, parseFloat(ttsConfig ? ttsConfig.rate : 1.0) || 1.0));
-    const pitch = parseInt(ttsConfig ? ttsConfig.pitch : 0, 10) || 0;
-    const voice = (ttsConfig && ttsConfig.voice) || 'en-IN-NeerjaNeural';
+    const voice = (ttsConfig && ttsConfig.provider === 'local' && ttsConfig.voice) || '';
 
     if (ttsConfig && ttsConfig.enabled && ttsText) {
       if (preloadedAudio) {
         activeTTSAudio = preloadedAudio;
         preloadedAudio.volume = volume;
         activeTTSTimeout = setTimeout(() => {
-          console.log(`[Overlay:TTS] Playing preloaded Edge Neural audio (Volume: ${Math.round(volume * 100)}%, Delay: ${delay}ms)`);
+          console.log(`[Overlay:TTS] Playing speech (Volume: ${Math.round(volume * 100)}%, Delay: ${delay}ms)`);
           preloadedAudio.play().catch(e => {
             console.warn('[Overlay:TTS] Audio play error, falling back to local speech:', e.message);
-            playBrowserSpeech(ttsText, { voice, volume, rate, pitch });
+            playBrowserSpeech(ttsText, { voice, volume, rate });
           });
         }, delay);
       } else {
         // Local speech synthesis or fallback
         activeTTSTimeout = setTimeout(() => {
-          console.log(`[Overlay:TTS] Playing local speech synthesis (Voice: ${voice}, Rate: ${rate}x, Pitch: ${pitch}, Delay: ${delay}ms)`);
-          playBrowserSpeech(ttsText, { voice, volume, rate, pitch });
+          console.log(`[Overlay:TTS] Playing local speech synthesis (Voice: ${voice}, Rate: ${rate}x, Delay: ${delay}ms)`);
+          playBrowserSpeech(ttsText, { voice, volume, rate });
         }, delay);
       }
     }
@@ -428,6 +421,7 @@
 
   // ── PostMessage listener (preview iframe) ──────────────────
   window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data) return;
     if (data.type === 'SETTINGS_UPDATED') {
@@ -451,7 +445,7 @@
     applySettings(await StorageHelper.loadServer());
     connectWebSocket();
     if (isIframePreview) {
-      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, '*');
+      window.parent.postMessage({ type: 'OVERLAY_READY', overlay: 'alert' }, window.location.origin);
     }
   });
 

@@ -1,5 +1,5 @@
 :root {
-  --lb-accent-color: #9146ff;
+  --lb-accent-color: var(--accent);
   --lb-row-bg-color: #18181b;
   --lb-border-radius: 8px;
   --lb-padding: 16px;
@@ -58,7 +58,7 @@ html {
   border: var(--lb-border-width, 1px) solid var(--lb-border-color, rgba(255, 255, 255, 0.12));
   border-radius: var(--lb-border-radius, 8px);
   padding: var(--lb-padding, 16px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--lb-bg-opacity, 0.88)), 0 0 20px rgba(145, 70, 255, calc(var(--lb-bg-opacity, 0.88) * 0.15));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, var(--lb-bg-opacity, 0.88)), 0 0 20px rgba(var(--accent-rgb), calc(var(--lb-bg-opacity, 0.88) * 0.15));
   backdrop-filter: blur(calc(var(--lb-bg-opacity, 0.88) * 12px));
   -webkit-backdrop-filter: blur(calc(var(--lb-bg-opacity, 0.88) * 12px));
   pointer-events: auto;
@@ -113,8 +113,8 @@ html {
 }
 
 .lb-row.rank-3 {
-  background: rgba(145, 70, 255, 0.06);
-  border-color: rgba(145, 70, 255, 0.35);
+  background: rgba(var(--accent-rgb), 0.06);
+  border-color: rgba(var(--accent-rgb), 0.35);
 }
 
 .lb-user-info {
@@ -153,23 +153,23 @@ html {
 
 .rank-2 .lb-badge {
   background: rgba(213, 186, 255, 0.22);
-  color: #d5baff;
+  color: var(--accent-light);
   border: 1px solid rgba(213, 186, 255, 0.5);
 }
 
 .rank-2 .lb-amount {
-  color: #d5baff;
+  color: var(--accent-light);
   font-weight: 750;
 }
 
 .rank-3 .lb-badge {
-  background: rgba(145, 70, 255, 0.2);
-  color: #c499ff;
-  border: 1px solid rgba(145, 70, 255, 0.5);
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--accent-light);
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
 }
 
 .rank-3 .lb-amount {
-  color: #c499ff;
+  color: var(--accent-light);
   font-weight: 750;
 }
 

@@ -12,12 +12,24 @@ class NotificationForwarderService : Service() {
     companion object {
         const val CHANNEL_ID = "streampe_channel"
         const val NOTIF_ID   = 1
+        private const val TEXT_ACTIVE = "Active — listening for payment notifications"
+        private const val TEXT_PASSWORD = "Enter the StreamPe password to keep alerts working"
         const val ACTION_STOP = "com.clowneon1.streampe.STOP_SERVICE"
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private val keepAliveHandler  = Handler(Looper.getMainLooper())
     private val keepAliveInterval = 25_000L // 25 seconds
+
+    private var shownText = TEXT_ACTIVE
+    private val connectionListener = object : WebSocketManager.ConnectionStateListener {
+        override fun onConnectionStateChanged(isConnected: Boolean, message: String) {
+            val text = if (WebSocketManager.passwordPrompt() != null) TEXT_PASSWORD else TEXT_ACTIVE
+            if (text == shownText) return
+            shownText = text
+            getSystemService(NotificationManager::class.java)?.notify(NOTIF_ID, buildNotification())
+        }
+    }
 
     private val keepAliveRunnable = object : Runnable {
         override fun run() {
@@ -38,6 +50,8 @@ class NotificationForwarderService : Service() {
         acquireWakeLock()
         keepAliveHandler.postDelayed(keepAliveRunnable, keepAliveInterval)
 
+        WebSocketManager.init(this)
+        WebSocketManager.addListener(connectionListener)
         WebSocketManager.onServerUrlChanged = { newUrl ->
             try {
                 AppPrefs(this).serverUrl = newUrl
@@ -79,6 +93,7 @@ class NotificationForwarderService : Service() {
 
     override fun onDestroy() {
         keepAliveHandler.removeCallbacks(keepAliveRunnable)
+        WebSocketManager.removeListener(connectionListener)
         if (wakeLock?.isHeld == true) {
             try { wakeLock?.release() } catch (_: Exception) {}
         }
@@ -113,7 +128,7 @@ class NotificationForwarderService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("StreamPe")
-            .setContentText("Active — listening for payment notifications")
+            .setContentText(shownText)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

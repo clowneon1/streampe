@@ -44,7 +44,6 @@ try {
 
     // Mock portable directory structure
     fs.writeFileSync(path.join(mockExeDir, 'payment-rules.json'), JSON.stringify({ version: '1.0.0', apps: [] }));
-    fs.writeFileSync(path.join(mockExeDir, 'widget-config.json'), JSON.stringify({ version: '1.0.0' }));
     fs.mkdirSync(path.join(mockExeDir, 'public'), { recursive: true });
     fs.writeFileSync(path.join(mockExeDir, 'public', 'config.html'), '<html></html>');
 
@@ -59,12 +58,8 @@ try {
     let paymentRulesPath = path.join(baseDir, 'payment-rules.json');
     if (!fs.existsSync(paymentRulesPath)) paymentRulesPath = path.join(pcServerDir, 'payment-rules.json');
 
-    let widgetConfigPath = path.join(baseDir, 'widget-config.json');
-    if (!fs.existsSync(widgetConfigPath)) widgetConfigPath = path.join(pcServerDir, 'widget-config.json');
-
     assert.strictEqual(baseDir, mockExeDir, 'baseDir must point to the standalone executable folder');
     assert.strictEqual(paymentRulesPath, path.join(mockExeDir, 'payment-rules.json'), 'Must resolve local payment-rules.json');
-    assert.strictEqual(widgetConfigPath, path.join(mockExeDir, 'widget-config.json'), 'Must resolve local widget-config.json');
     assert.strictEqual(publicDir, path.join(mockExeDir, 'public'), 'Must resolve local public/ directory');
   });
 
@@ -80,7 +75,6 @@ try {
     const requiredAssets = [
       'public',
       'templates',
-      'widget-config.json',
       'payment-rules.json'
     ];
 
@@ -88,6 +82,11 @@ try {
       const hasAssetCopy = scriptContent.includes(asset);
       assert.ok(hasAssetCopy, `scripts/package-release.js must explicitly include copy step for "${asset}"`);
     }
+  });
+
+  it('package-release.js never copies the personal widget-config.json', () => {
+    const code = fs.readFileSync(path.join(pcServerDir, 'scripts', 'package-release.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    assert.ok(!code.includes('widget-config'), 'widget-config.json would replace the default profile on new installs');
   });
 
   // ── Test 3: Simulated Portable Bundle Assembly & Integrity ──
@@ -114,11 +113,9 @@ try {
     // Mirror package-release.js copy operations
     copyDir(path.join(pcServerDir, 'public'), path.join(bundleDir, 'public'));
     copyDir(path.join(pcServerDir, 'templates'), path.join(bundleDir, 'templates'));
-    fs.copyFileSync(path.join(pcServerDir, 'widget-config.json'), path.join(bundleDir, 'widget-config.json'));
     fs.copyFileSync(path.join(pcServerDir, 'payment-rules.json'), path.join(bundleDir, 'payment-rules.json'));
 
     // Verify root files in bundle
-    assert.ok(fs.existsSync(path.join(bundleDir, 'widget-config.json')), 'widget-config.json missing in bundle');
     assert.ok(fs.existsSync(path.join(bundleDir, 'payment-rules.json')), 'payment-rules.json missing in bundle');
 
     // Verify public/ critical web assets
@@ -157,16 +154,15 @@ try {
   // ── Test 4: Isolated Standalone Directory Asset Loading ──
   console.log('\n--- Test 4: Isolated Standalone Directory Asset Loading ---');
 
-  it('Loads and parses payment-rules.json and widget-config.json from isolated standalone bundle', () => {
+  it('Loads and parses payment-rules.json and the default profile from isolated standalone bundle', () => {
     const bundleDir = path.join(tempDir, `StreamPe-v${APP_VERSION}-Portable`);
 
     // Verify JSON validity in the portable bundle
     const rulesContent = fs.readFileSync(path.join(bundleDir, 'payment-rules.json'), 'utf8');
     const rulesObj = JSON.parse(rulesContent);
     assert.ok(Array.isArray(rulesObj.apps), 'payment-rules.json in bundle must have apps array');
-    const widgetContent = fs.readFileSync(path.join(bundleDir, 'widget-config.json'), 'utf8');
-    const widgetObj = JSON.parse(widgetContent);
-    assert.ok(widgetObj && typeof widgetObj === 'object', 'widget-config.json in bundle must be valid JSON');
+    const profile = JSON.parse(fs.readFileSync(path.join(bundleDir, 'templates', 'default-profile.json'), 'utf8'));
+    assert.strictEqual(profile.alertTemplates[0].text.titleTemplate, '{{sender}} sent {{amount}}', 'New installs start with the default alert title');
   });
 
   // ── Test 5: Auto Version Bumping & Multi-File Sync ──

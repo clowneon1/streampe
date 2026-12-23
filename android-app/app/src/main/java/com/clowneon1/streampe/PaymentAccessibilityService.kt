@@ -5,7 +5,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -21,15 +20,6 @@ class PaymentAccessibilityService : AccessibilityService() {
             "notification content hidden"
         )
 
-        /**
-         * System-UI packages that host the notification shade.
-         * Reading their view hierarchy gives us the rendered text
-         * AFTER the GPU composites it — ASI cannot redact at this layer.
-         */
-        private val SHADE_PACKAGES = setOf(
-            "com.android.systemui",
-            "android"
-        )
     }
 
     /** pkg+hash → last forward time (ms). Prevents duplicate fires. */
@@ -99,7 +89,7 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     private fun handleShadeEvent(event: AccessibilityEvent) {
         val sourcePkg = event.packageName?.toString() ?: return
-        if (sourcePkg !in SHADE_PACKAGES) return
+        if (!ForwardingSafety.isShadeWindow(sourcePkg)) return
 
         val allowed = NotificationService.allowedPackages
         if (allowed.isNullOrEmpty()) return
@@ -109,6 +99,8 @@ class PaymentAccessibilityService : AccessibilityService() {
         for (window in windows) {
             val root = window.root ?: continue
             try {
+                // Only the notification shade is read, never another app's screen.
+                if (!ForwardingSafety.isShadeWindow(root.packageName)) continue
                 harvestNotificationRows(root, allowed)
             } finally {
                 root.recycle()
@@ -227,8 +219,6 @@ class PaymentAccessibilityService : AccessibilityService() {
         }
 
         val appName = appLabel(pkg)
-        val isTestApp = pkg.contains("whatsapp", ignoreCase = true) || appName.contains("whatsapp", ignoreCase = true)
-
         val parsed = PaymentParser.parse(
             title = title,
             text = body,
@@ -237,37 +227,37 @@ class PaymentAccessibilityService : AccessibilityService() {
             appName = appName
         )
 
-        // If not a test app and not a payment event, ignore
-        if (!isTestApp && parsed == null) {
-            Log.d(TAG, "[$source] Filtered non-payment: $pkg | $title | $body")
+        // Only payments leave the phone, whichever app they came from.
+        if (parsed == null) {
+            Log.d(TAG, "[$source] Filtered non-payment from $pkg")
+            return
+        }
+
+        // The notification listener may already have forwarded this payment,
+        // and the shade is re-read every time it redraws.
+        if (!ForwardingSafety.claim(pkg, parsed.sender, parsed.amount, ForwardingSafety.PATH_SCREEN, System.currentTimeMillis())) {
+            Log.d(TAG, "[$source] Skipped $pkg payment that was already forwarded")
             return
         }
 
         val alertId = UUID.randomUUID().toString()
 
-        val payload = JSONObject().apply {
-            put("alertId",     alertId)
-            put("source",      source)
-            put("packageName", pkg)
-            put("appName",     appName)
-            put("sender",      parsed?.sender ?: "")
-            put("amount",      parsed?.amount ?: "")
-            put("message",     parsed?.message ?: "")
-            put("timestamp",   time)
-            put("title",       title)
-            put("titleBig",    title)
-            put("text",        body)
-            put("bigText",     body)
-            put("subText",     "")
-            put("infoText",    "")
-            put("summaryText", "")
-            put("category",    "")
-            put("isRedacted",  false)
-        }
+        val payload = ForwardingSafety.buildPayload(
+            alertId = alertId,
+            source = source,
+            simulated = ForwardingSafety.isTestApp(pkg, appName),
+            packageName = pkg,
+            appName = appName,
+            parsed = parsed,
+            timestamp = time,
+            title = title,
+            text = body,
+            bigText = body
+        )
 
         AlertLog.add(AlertLog.fromJson(payload))
 
-        Log.d(TAG, "[$source] Forwarding $pkg | alertId=$alertId | ${parsed?.sender} | ${parsed?.amount}")
+        Log.d(TAG, "[$source] Forwarding $pkg | alertId=$alertId")
         WebSocketManager.send(payload.toString())
     }
 

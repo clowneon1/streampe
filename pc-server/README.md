@@ -4,7 +4,7 @@ The core server and Tauri v2 desktop client for **StreamPe**.
 
 ## Features
 - **Embedded Express & WebSocket Server**: Powered by a high-performance **Bun** binary sidecar listening on port 2907 (or fallback port) for real-time mobile payment events.
-- **Lightweight Native Desktop Shell**: Built with **Tauri v2** (Rust + WebView2), providing a < 25 MB RAM footprint, Start on Boot toggle, Start Minimized toggle, system tray integration, and native browser opener.
+- **Lightweight Native Desktop Shell**: Built with **Tauri v2** (Rust + WebView2), providing a Start on Boot toggle, Start Minimized toggle, system tray integration, and native browser opener.
 - **Web Control Panel Dashboard**: Complete theme customizer, profile manager, Lucide icon picker, live transparent grid preview, and custom HTML/CSS/JS editor.
 - **Overlays Supported**:
   - `/overlay/alerts`: Payment Alert Box

@@ -13,7 +13,15 @@ const winston = require('winston');
 require('winston-daily-rotate-file');
 const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
+const requestGuards = require('./request-guards');
+const storageSafety = require('./storage-safety');
+const phoneAccess = require('./phone-access');
+const coreSafety = require('./core-safety');
+const { createAdminAuth } = require('./admin-auth');
 const updateManager = require('./update-manager');
+const { createVoiceStore } = require('./voice-store');
+const { createVoiceEngine } = require('./voice-engine');
+const { explainHindiSpeech, cleanEnglishSpeech, cleanCorrections } = require('./hindi-speech');
 const PaymentsCsv = require('./public/js/lib/payments-csv');
 const {
   APP_NAME,
@@ -26,16 +34,7 @@ const {
   NETWORK_CHANGE_CHECK_INTERVAL_MS,
   ANDROID_HEARTBEAT_INTERVAL_MS,
   OBS_HEARTBEAT_INTERVAL_MS,
-  getDefaultAppDataDir,
-  EDGE_TRUSTED_CLIENT_TOKEN,
-  WIN_EPOCH,
-  EDGE_TTS_VOICES_URL,
-  EDGE_TTS_WS_URL_BASE,
-  EDGE_TTS_TIMEOUT_MS,
-  EDGE_VOICE_CACHE_TTL_MS,
-  GOOGLE_TTS_URL,
-  DEFAULT_TTS_VOICE,
-  FALLBACK_EDGE_VOICES
+  getDefaultAppDataDir
 } = require('./constants');
 
 // App Configuration and Constants
@@ -56,6 +55,13 @@ if (!fs.existsSync(PUBLIC_DIR)) {
 // In compiled/production runtime, use AppData (%APPDATA%\StreamPe) or custom configured path
 let defaultAppDataDir = isDev ? path.join(__dirname, 'data') : getDefaultAppDataDir();
 let writableBaseDir = isDev ? path.join(__dirname, 'data') : defaultAppDataDir;
+
+// Automated tests run the real server against a throwaway folder with OS integration switched off.
+const IS_TEST_MODE = process.env.STREAMPE_TEST_MODE === '1';
+if (IS_TEST_MODE && process.env.STREAMPE_DATA_DIR) {
+  defaultAppDataDir = path.resolve(process.env.STREAMPE_DATA_DIR);
+  writableBaseDir = defaultAppDataDir;
+}
 
 if (!isDev) {
   try {
@@ -113,12 +119,31 @@ if (isCompiled) {
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 1024 * 1024,
+  verifyClient: (info) => requestGuards.isRequestAllowed(info.req)
+});
 const obsClients = new Set();
 const androidClients = new Set();
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(requestGuards.securityHeaders);
+app.use(requestGuards.originGuard);
+app.use((req, res, next) => adminAuth.guard(req, res, next));
+app.use([
+  '/api/system/open-speech-settings',
+  '/api/system/open-browser',
+  '/api/system/open-explorer',
+  '/api/system/pick-folder',
+  '/api/system/paths',
+  '/api/system/startup',
+  '/api/system/firewall'
+], requestGuards.desktopOnly);
+// Settings carry embedded images and sounds, and a ledger import carries the
+// whole file, so those routes take large bodies. Everything else is small.
+const largeJsonBody = express.json({ limit: coreSafety.BODY_LIMITS.large });
+const smallJsonBody = express.json({ limit: coreSafety.BODY_LIMITS.small });
+app.use((req, res, next) => (coreSafety.takesLargeBody(req.path) ? largeJsonBody : smallJsonBody)(req, res, next));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
 app.get('/favicon.ico', (req, res) => {
@@ -127,193 +152,6 @@ app.get('/favicon.ico', (req, res) => {
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'config.html'));
-});
-
-// ── Text-to-Speech (TTS) Endpoints ──
-function getSecMsGec() {
-  const nowUnix = BigInt(Math.floor(Date.now() / 1000));
-  let ticks = nowUnix + WIN_EPOCH;
-  ticks -= ticks % 300n;
-  ticks = ticks * 10000000n;
-  const str = ticks.toString() + EDGE_TRUSTED_CLIENT_TOKEN;
-  return crypto.createHash('sha256').update(str, 'ascii').digest('hex').toUpperCase();
-}
-
-async function synthesizeEdgeSpeech(text, voice = DEFAULT_TTS_VOICE, rate = 1.0, pitch = 0) {
-  return new Promise((resolve, reject) => {
-    const WebSocketClient = require('ws');
-    const secMsGec = getSecMsGec();
-    const connId = crypto.randomUUID().replace(/-/g, '');
-    const wsUrl = `${EDGE_TTS_WS_URL_BASE}?TrustedClientToken=${EDGE_TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC=${secMsGec}&Sec-MS-GEC-Version=1-143.0.3650.75&ConnectionId=${connId}`;
-
-    const ws = new WebSocketClient(wsUrl, {
-      headers: {
-        'Pragma': 'no-cache',
-        'Cache-Control': 'no-cache',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
-        'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
-        'Accept-Encoding': 'gzip, deflate, br, zstd',
-        'Accept-Language': 'en-US,en;q=0.9'
-      }
-    });
-
-    const chunks = [];
-    const lang = voice.split('-').slice(0, 2).join('-') || 'en-IN';
-    const reqId = crypto.randomUUID().replace(/-/g, '');
-    const dateStr = new Date().toUTCString();
-
-    const ratePct = `${Math.round((rate - 1) * 100)}%`;
-    const pitchHz = `${pitch >= 0 ? '+' : ''}${pitch}Hz`;
-    const safeText = String(text || '').slice(0, 300).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-    const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang}'><voice name='${voice}'><prosody rate='${ratePct}' pitch='${pitchHz}'>${safeText}</prosody></voice></speak>`;
-
-    const timer = setTimeout(() => {
-      try { ws.close(); } catch (_) {}
-      reject(new Error('Edge TTS synthesis timed out'));
-    }, EDGE_TTS_TIMEOUT_MS);
-
-    ws.on('open', () => {
-      const configPayload = 'Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}';
-      ws.send(configPayload);
-
-      const ssmlMsg = `X-RequestId:${reqId}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${dateStr}\r\nPath:ssml\r\n\r\n${ssml}`;
-      ws.send(ssmlMsg);
-    });
-
-    ws.on('message', (data, isBinary) => {
-      if (!isBinary) {
-        const str = data.toString();
-        if (str.includes('Path:turn.end')) {
-          clearTimeout(timer);
-          ws.close();
-          const buf = Buffer.concat(chunks);
-          resolve(buf);
-        }
-      } else {
-        const headerLen = data.readUInt16BE(0);
-        if (data.length > headerLen + 2) {
-          chunks.push(data.subarray(headerLen + 2));
-        }
-      }
-    });
-
-    ws.on('error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-  });
-}
-
-let cachedEdgeVoiceCatalog = null;
-let lastEdgeVoiceFetchTime = 0;
-
-async function fetchAllEdgeVoices() {
-  if (cachedEdgeVoiceCatalog && (Date.now() - lastEdgeVoiceFetchTime < EDGE_VOICE_CACHE_TTL_MS)) {
-    return cachedEdgeVoiceCatalog;
-  }
-
-  const https = require('https');
-  const listUrl = EDGE_TTS_VOICES_URL;
-
-  return new Promise((resolve) => {
-    const req = https.get(listUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
-        'Authority': 'speech.platform.bing.com'
-      },
-      timeout: 5000
-    }, (res) => {
-      if (res.statusCode !== 200) {
-        console.warn(`[TTS:Server] Remote Edge voice list returned status ${res.statusCode}. Using fallback catalog.`);
-        cachedEdgeVoiceCatalog = FALLBACK_EDGE_VOICES;
-        return resolve(FALLBACK_EDGE_VOICES);
-      }
-
-      let data = '';
-      res.on('data', chunk => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const raw = JSON.parse(data);
-          if (!Array.isArray(raw) || raw.length === 0) {
-            cachedEdgeVoiceCatalog = FALLBACK_EDGE_VOICES;
-            return resolve(FALLBACK_EDGE_VOICES);
-          }
-
-          // Map & Normalize
-          const mapped = raw.map(v => {
-            const shortName = v.ShortName || v.Name || '';
-            const locale = v.Locale || '';
-            const gender = v.Gender || 'Female';
-            const friendlyName = (v.FriendlyName || shortName).replace(/Microsoft\s+/i, '').replace(/Online\s*\(Natural\)\s*-\s*/i, '');
-            const isIndian = locale.endsWith('-IN') || locale.startsWith('hi-') || locale.startsWith('mr-') || locale.startsWith('ta-') || locale.startsWith('te-') || locale.startsWith('bn-') || locale.startsWith('gu-') || locale.startsWith('kn-') || locale.startsWith('ml-') || locale.startsWith('pa-') || locale.startsWith('ur-');
-            const isUS = locale === 'en-US';
-            const isUK = locale === 'en-GB';
-
-            let group = 'Global AI';
-            if (isIndian) group = 'Indian & Regional';
-            else if (isUS) group = 'English (US)';
-            else if (isUK) group = 'English (UK)';
-
-            const cleanName = shortName.split('-').pop()?.replace('Neural', '') || shortName;
-
-            return {
-              id: shortName,
-              name: `${cleanName} (${friendlyName})`,
-              shortName: cleanName,
-              gender: gender,
-              locale: locale,
-              friendlyLocale: v.LocaleDescription || locale,
-              persona: `Natural Neural Voice (${v.LocaleDescription || locale})`,
-              tags: `${locale.toLowerCase()} ${gender.toLowerCase()} ${cleanName.toLowerCase()} ${isIndian ? 'indian regional hinglish' : ''} ${isUS ? 'us english' : ''} ${isUK ? 'uk english' : ''}`,
-              group: group
-            };
-          });
-
-          // Sort prioritizing Indian voices first, then US, then UK, then others
-          mapped.sort((a, b) => {
-            const aInd = a.group === 'Indian & Regional' ? 0 : (a.group === 'English (US)' ? 1 : (a.group === 'English (UK)' ? 2 : 3));
-            const bInd = b.group === 'Indian & Regional' ? 0 : (b.group === 'English (US)' ? 1 : (b.group === 'English (UK)' ? 2 : 3));
-            if (aInd !== bInd) return aInd - bInd;
-            return a.name.localeCompare(b.name);
-          });
-
-          cachedEdgeVoiceCatalog = mapped;
-          lastEdgeVoiceFetchTime = Date.now();
-          console.log(`[TTS:Server] Successfully loaded ${mapped.length} Microsoft Edge Neural voices`);
-          resolve(mapped);
-        } catch (e) {
-          console.warn('[TTS:Server] Failed to parse Edge voice list:', e.message);
-          cachedEdgeVoiceCatalog = FALLBACK_EDGE_VOICES;
-          resolve(FALLBACK_EDGE_VOICES);
-        }
-      });
-    });
-
-    req.on('error', (err) => {
-      console.warn('[TTS:Server] Failed to fetch remote Edge voice list:', err.message);
-      cachedEdgeVoiceCatalog = FALLBACK_EDGE_VOICES;
-      resolve(FALLBACK_EDGE_VOICES);
-    });
-
-    req.on('timeout', () => {
-      req.destroy();
-      cachedEdgeVoiceCatalog = FALLBACK_EDGE_VOICES;
-      resolve(FALLBACK_EDGE_VOICES);
-    });
-  });
-}
-
-// Pre-warm voice catalog
-fetchAllEdgeVoices().catch(() => {});
-
-app.get('/api/tts/voices', async (req, res) => {
-  try {
-    const voices = await fetchAllEdgeVoices();
-    res.json({ voices, count: voices.length });
-  } catch (err) {
-    res.json({ voices: FALLBACK_EDGE_VOICES, count: FALLBACK_EDGE_VOICES.length });
-  }
 });
 
 app.post('/api/system/open-speech-settings', (req, res) => {
@@ -337,55 +175,6 @@ app.post('/api/system/open-speech-settings', (req, res) => {
   }
 });
 
-app.get('/api/tts/edge', async (req, res) => {
-  const startTime = Date.now();
-  const text = (req.query.text || '').trim();
-  const voice = req.query.voice || DEFAULT_TTS_VOICE;
-  const rate = parseFloat(req.query.rate) || 1.0;
-  const pitch = parseInt(req.query.pitch, 10) || 0;
-
-  if (!text) {
-    console.warn('[TTS:Server] Request rejected: missing text parameter');
-    return res.status(400).send('Missing text query param');
-  }
-
-  console.log(`[TTS:Server] Synthesizing speech (voice="${voice}", rate=${rate}, pitch=${pitch}): "${text.slice(0, 60)}${text.length > 60 ? '...' : ''}"`);
-
-  try {
-    const audioBuffer = await synthesizeEdgeSpeech(text, voice, rate, pitch);
-    const elapsed = Date.now() - startTime;
-    console.log(`[TTS:Server] Synthesis complete: ${audioBuffer.length} bytes in ${elapsed}ms for voice="${voice}"`);
-
-    res.set({
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': audioBuffer.length,
-      'Cache-Control': 'public, max-age=86400'
-    });
-    res.send(audioBuffer);
-  } catch (err) {
-    const elapsed = Date.now() - startTime;
-    console.error(`[TTS:Server] Synthesis failed after ${elapsed}ms:`, err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/tts/google', async (req, res) => {
-  try {
-    const text = (req.query.text || '').trim().slice(0, 200);
-    const lang = req.query.lang || 'hi';
-    if (!text) return res.status(400).send('Missing text param');
-    const https = require('https');
-    const url = `${GOOGLE_TTS_URL}?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${encodeURIComponent(lang)}&client=tw-ob`;
-    https.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, (gRes) => {
-      if (gRes.statusCode !== 200) return res.status(502).send('Google TTS failed');
-      res.set('Content-Type', 'audio/mpeg');
-      gRes.pipe(res);
-    }).on('error', (e) => res.status(500).send(e.message));
-  } catch (err) {
-    res.status(500).send(err.message);
-  }
-});
-
 // ── Path Config Bootstrapping ──
 const PATH_CONFIG_FILE = path.join(writableBaseDir, 'path-config.json');
 let customPaths = { storageRootDir: '' };
@@ -399,13 +188,14 @@ if (!isDev) {
   }
 }
 
-const storageRoot = (!isDev && customPaths.storageRootDir && customPaths.storageRootDir.trim())
+const storageRoot = (!isDev && customPaths.storageRootDir && storageSafety.isSafeStorageRoot(customPaths.storageRootDir))
   ? path.resolve(customPaths.storageRootDir.trim())
   : writableBaseDir;
 
 const LOG_DIR = path.join(storageRoot, 'logs');
 const SETTINGS_DIR = path.join(storageRoot, 'config');
 const DATA_DIR = isDev ? storageRoot : path.join(storageRoot, 'data');
+const adminAuth = createAdminAuth(path.join(SETTINGS_DIR, 'admin-auth.json'));
 
 for (const dir of [LOG_DIR, SETTINGS_DIR, DATA_DIR]) {
   try {
@@ -420,6 +210,108 @@ if (isDev) {
 } else {
   console.log(`[Storage] 📦 Production Mode: Using storage root (${storageRoot})`);
 }
+
+// ── Offline voices ──
+// The voice engine is large and can be downloaded again, so it stays out of
+// the data folder that people back up and move.
+const voiceStore = createVoiceStore({ dir: path.join(writableBaseDir, 'voice-engine') });
+const voiceEngine = createVoiceEngine({
+  command: process.execPath,
+  args: isCompiled ? ['--voice-worker'] : [path.join(__dirname, 'voice-worker.js')],
+  env: { STREAMPE_VOICE_DIR: voiceStore.dir }
+});
+const ttsLimiter = coreSafety.createLimiter(coreSafety.TTS_LIMITS.maxConcurrent);
+const CORRECTIONS_FILE = path.join(SETTINGS_DIR, 'name-corrections.json');
+let nameCorrections = {};
+try {
+  if (fs.existsSync(CORRECTIONS_FILE)) nameCorrections = cleanCorrections(JSON.parse(fs.readFileSync(CORRECTIONS_FILE, 'utf8')));
+} catch (e) {
+  console.warn('[Voice] Could not read the saved name corrections:', e.message);
+}
+
+// Hindi is always spoken from Hindi script; the alert on screen is not changed.
+function textToSpeak(rawText, lang) {
+  const text = String(rawText || '').trim().slice(0, coreSafety.TTS_LIMITS.maxChars);
+  if (lang === 'en') return { text: cleanEnglishSpeech(text, nameCorrections), guessed: [] };
+  return explainHindiSpeech(text, { corrections: nameCorrections });
+}
+
+app.get('/api/tts/voices', (req, res) => {
+  res.json({ voices: ConfigSchema.OFFLINE_VOICES, ready: voiceStore.isReady() });
+});
+
+// What will be said, and which words were guessed.
+app.get('/api/tts/preview-text', (req, res) => {
+  res.json(textToSpeak(req.query.text, ConfigSchema.cleanSpeechLanguage(req.query.lang)));
+});
+
+app.get('/api/tts/speak', async (req, res) => {
+  const lang = ConfigSchema.cleanSpeechLanguage(req.query.lang);
+  const voice = ConfigSchema.offlineVoice(req.query.voice);
+  const speed = coreSafety.clampNumber(req.query.rate, coreSafety.TTS_LIMITS.minRate, coreSafety.TTS_LIMITS.maxRate, 1);
+  const { text } = textToSpeak(req.query.text, lang);
+  if (!text) return res.status(400).json({ error: 'There is nothing to say' });
+  if (!voiceStore.isReady()) return res.status(503).json({ error: 'The voice engine is not downloaded yet' });
+
+  const release = ttsLimiter.tryStart();
+  if (!release) return res.status(429).json({ error: 'Too many speech requests at once. Try again in a moment.' });
+  const startTime = Date.now();
+  try {
+    const audio = await voiceEngine.speak({ text, lang, sid: voice.sid, speed });
+    console.log(`[Voice] Spoke ${text.length} characters with ${voice.name} in ${Date.now() - startTime}ms`);
+    res.set({ 'Content-Type': 'audio/wav', 'Content-Length': audio.length, 'Cache-Control': 'no-store' });
+    res.send(audio);
+  } catch (err) {
+    console.error(`[Voice] Failed after ${Date.now() - startTime}ms:`, err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    release();
+  }
+});
+
+app.get('/api/voice/status', (req, res) => {
+  res.json(voiceStore.status());
+});
+
+app.post('/api/voice/download', (req, res) => {
+  if (!voiceStore.isReady()) {
+    voiceStore.download().then((ok) => {
+      if (ok) console.log('[Voice] Voice engine downloaded and checked');
+      else console.warn('[Voice]', voiceStore.status().error || 'Voice download cancelled');
+    });
+  }
+  res.json(voiceStore.status());
+});
+
+// Cancels a running download, or removes the voice engine.
+app.delete('/api/voice', async (req, res) => {
+  try {
+    if (voiceStore.status().downloading) {
+      await voiceStore.cancel();
+    } else {
+      await voiceEngine.shutdown();
+      await voiceStore.remove();
+    }
+    res.json(voiceStore.status());
+  } catch (err) {
+    console.error('[Voice] Could not remove the voice engine:', err.message);
+    res.status(500).json({ error: 'The voice engine could not be removed. Close StreamPe, open it again and retry.' });
+  }
+});
+
+app.get('/api/voice/corrections', (req, res) => res.json({ corrections: nameCorrections }));
+
+app.post('/api/voice/corrections', (req, res) => {
+  const cleaned = cleanCorrections((req.body || {}).corrections);
+  try {
+    storageSafety.writeFileAtomic(CORRECTIONS_FILE, JSON.stringify(cleaned, null, 2));
+    nameCorrections = cleaned;
+    res.json({ corrections: nameCorrections });
+  } catch (err) {
+    console.error('[Voice] Could not save the name corrections:', err.message);
+    res.status(500).json({ error: 'The corrections could not be saved' });
+  }
+});
 
 // Consolidate legacy per-profile folders (data/<profile>/YYYY/MM.csv) into unified data/YYYY/MM.csv
 // Safely archives original legacy files into data/data.old/<profile>/YYYY/MM.csv (like Windows.old)
@@ -457,7 +349,7 @@ function consolidateLegacyProfileData(dataDir) {
                   }
                 }
                 if (appended > 0) {
-                  fs.writeFileSync(targetCsv, PaymentsCsv.serializeCsv(targetTxs), 'utf8');
+                  storageSafety.writeFileAtomic(targetCsv, PaymentsCsv.serializeCsv(targetTxs));
                 }
               }
               // Safely relocate legacy source file to data/data.old/<profile>/<year>/<file>
@@ -518,7 +410,12 @@ function sanitizeAllLedgerFiles(dataDir) {
         const contentChanged = rawNormalized !== cleanNormalized;
 
         if (rawTxs.length > cleanTxs.length || needsHeaderUpgrade || contentChanged) {
-          fs.writeFileSync(filePath, cleanContent, 'utf8');
+          if (!storageSafety.isSafeToRewriteLedger(rawContent, rawTxs.length)) {
+            console.warn(`[Storage] ⚠️ ${yr}/${m} looks damaged (unbalanced quotes or unreadable rows); left untouched.`);
+            continue;
+          }
+          storageSafety.backupOnce(filePath);
+          storageSafety.writeFileAtomic(filePath, cleanContent);
           if (needsHeaderUpgrade) {
             upgradedCount++;
             console.log(`[Storage] 📦 Upgraded ${yr}/${m}.csv to 10-column canonical schema on disk`);
@@ -606,6 +503,7 @@ const dailyRotateTransport = new winston.transports.DailyRotateFile({
   datePattern: 'YYYY-MM-DD',
   auditFile: path.join(LOG_DIR, '.log-audit.json'),
   maxFiles: '7d',
+  maxSize: coreSafety.LOG_MAX_FILE_SIZE,
   zippedArchive: false,
   format: winston.format.combine(
     winston.format.timestamp(),
@@ -635,6 +533,16 @@ function getTodayDateStr() {
   return `${year}-${month}-${day}`;
 }
 
+// Full paths of one day's log parts, oldest first.
+function logFilesForDate(date) {
+  try {
+    if (!fs.existsSync(LOG_DIR)) return [];
+    return coreSafety.logPartsForDate(fs.readdirSync(LOG_DIR), date).map(name => path.join(LOG_DIR, name));
+  } catch (_) {
+    return [];
+  }
+}
+
 function getAvailableLogDates() {
   try {
     if (!fs.existsSync(LOG_DIR)) return [];
@@ -643,9 +551,10 @@ function getAvailableLogDates() {
       .map(file => {
         const match = file.match(/^application_(\d{4}-\d{2}-\d{2})\.log$/);
         if (match) {
-          const filePath = path.join(LOG_DIR, file);
           let size = 0;
-          try { size = fs.statSync(filePath).size; } catch (_) { }
+          for (const part of coreSafety.logPartsForDate(files, match[1])) {
+            try { size += fs.statSync(path.join(LOG_DIR, part)).size; } catch (_) { }
+          }
           return { date: match[1], filename: file, size };
         }
         return null;
@@ -705,7 +614,7 @@ function getPrimaryIp() {
 function autoSyncWindowsStartupPath() {
   if (process.platform !== 'win32') return;
 
-  exec('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe"', (err, stdout) => {
+  child_process.execFile('reg', coreSafety.startupRegistryQueryArgs('StreamPe'), (err, stdout) => {
     if (err || !stdout) return; // Not enabled in startup, no action needed
 
     const currentExe = getMainAppExePath();
@@ -720,8 +629,7 @@ function autoSyncWindowsStartupPath() {
 
         if (currentResolved.toLowerCase() !== regResolved.toLowerCase() || !fs.existsSync(regResolved)) {
           log.info('Startup', `Auto-syncing startup registration: updating path from "${rawReg}" -> "${currentResolved}"`);
-          const cmd = `reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe" /t REG_SZ /d "\"${currentResolved}\"" /f`;
-          exec(cmd, (regErr) => {
+          child_process.execFile('reg', coreSafety.startupRegistryAddArgs(currentResolved), (regErr) => {
             if (!regErr) {
               log.info('Startup', `Successfully auto-re-registered Windows Startup to active portable binary: "${currentResolved}"`);
             }
@@ -737,7 +645,7 @@ function autoSyncWindowsStartupPath() {
 function isWindowsStartupEnabled(callback) {
   if (process.platform !== 'win32') return callback(false);
 
-  exec('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"', (err, stdout) => {
+  child_process.execFile('reg', coreSafety.startupRegistryQueryArgs(), (err, stdout) => {
     let hasStreamPe = !err && stdout && stdout.includes('StreamPe');
 
     // Clean up legacy registry keys silently without forcing startup enabled
@@ -817,8 +725,7 @@ function setWindowsStartup(enable, callback) {
       }
 
       log.info('Startup', `Setting Windows Startup registry entry to StreamPe app: "${exePath}"`);
-      const cmd = `reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "StreamPe" /t REG_SZ /d "\"${exePath}\"" /f`;
-      exec(cmd, (err) => {
+      child_process.execFile('reg', coreSafety.startupRegistryAddArgs(exePath), (err) => {
         if (callback) callback(!err, err ? err.message : null);
       });
       return;
@@ -841,7 +748,7 @@ function ensureWindowsFirewallRule(callback) {
     if (callback) callback(false, 'Not Windows');
     return;
   }
-  const targetPort = activeServerPort || DEFAULT_PORT || 2907;
+  const targetPort = parseInt(activeServerPort || DEFAULT_PORT || 2907, 10) || 2907;
   exec('netsh advfirewall firewall show rule name="StreamPe Server"', (err, stdout) => {
     if (err || !stdout || stdout.includes('No rules match') || stdout.includes('No rules found')) {
       const psCmd = `powershell -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\\\"StreamPe Server\\\" protocol=TCP dir=in localport=${targetPort} action=allow' -Verb RunAs -WindowStyle Hidden"`;
@@ -1059,7 +966,7 @@ function parsePayment(notification) {
   // Strict Positive Whitelist Fallback:
   // Non-matching notifications from payment apps are logged as promotional and ignored
   if (matchedAppConfig) {
-    log.info('PARSE', `🟡 Ignored (${matchedAppConfig.appName} non-payment / promotional alert) => Title: "${title}", Text: "${text}"`);
+    log.info('PARSE', `🟡 ${coreSafety.describeIgnoredNotification(matchedAppConfig.appName, title, text)}`);
   }
 
   return null;
@@ -1093,8 +1000,10 @@ function getShippedDefaultProfile() {
 
 function loadSettings() {
   try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    // An unreadable file is kept as settings.json.corrupt-<time>, never overwritten.
+    const data = storageSafety.readJsonOrQuarantine(SETTINGS_FILE, (err, movedTo) =>
+      log.error('Settings', `settings.json could not be read (${err.message}); kept as ${movedTo}`));
+    if (data && typeof data === 'object') {
       log.info('Settings', `Loaded from ${SETTINGS_FILE}`);
       return ConfigMigration.migrate(data);
     } else if (fs.existsSync(LEGACY_CONFIG_FILE)) {
@@ -1136,7 +1045,7 @@ function saveSettings(settings) {
       if (cleanSettings.widgets.leaderboard) delete cleanSettings.widgets.leaderboard.supporters;
       if (cleanSettings.widgets.recent) delete cleanSettings.widgets.recent.recentDonations;
     }
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(cleanSettings, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(SETTINGS_FILE, JSON.stringify(cleanSettings, null, 2));
   } catch (e) { log.error('Settings', 'Save error: ' + e.message); }
 }
 
@@ -1144,10 +1053,15 @@ const PROFILES_FILE = path.join(SETTINGS_DIR, 'profiles.json');
 
 function loadProfilesStore() {
   try {
-    if (fs.existsSync(PROFILES_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8'));
+    // An unreadable file is kept as profiles.json.corrupt-<time>, never overwritten.
+    const raw = storageSafety.readJsonOrQuarantine(PROFILES_FILE, (err, movedTo) =>
+      log.error('Profiles', `profiles.json could not be read (${err.message}); kept as ${movedTo}`));
+    {
       if (raw && raw.profiles && Object.keys(raw.profiles).length) {
         const store = ConfigMigration.migrateProfileStore(raw);
+        if (!storageSafety.hasOwn(store.profiles, store.activeProfile)) {
+          store.activeProfile = storageSafety.hasOwn(store.profiles, 'Default') ? 'Default' : Object.keys(store.profiles)[0];
+        }
         saveProfilesStore(store);
         return store;
       }
@@ -1170,7 +1084,7 @@ function saveProfilesStore(store) {
         if (p.widgets.recent) delete p.widgets.recent.recentDonations;
       }
     });
-    fs.writeFileSync(PROFILES_FILE, JSON.stringify(cleanStore, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(PROFILES_FILE, JSON.stringify(cleanStore, null, 2));
   } catch (e) { log.error('Profiles', 'Save error: ' + e.message); }
 }
 
@@ -1319,9 +1233,10 @@ function loadDonations(profileName, monthKey, options = {}) {
         const cleanNormalized = cleanContent.replace(/\r\n/g, '\n').trim();
         const contentChanged = rawNormalized !== cleanNormalized;
 
-        if (rawTxs.length > txs.length || contentChanged) {
+        if ((rawTxs.length > txs.length || contentChanged) && storageSafety.isSafeToRewriteLedger(content, rawTxs.length)) {
           try {
-            fs.writeFileSync(filePath, cleanContent, 'utf8');
+            storageSafety.backupOnce(filePath);
+            storageSafety.writeFileAtomic(filePath, cleanContent);
             if (rawTxs.length > txs.length) {
               log.info('DonationsCSV', `🧹 Auto-sanitized ${rawTxs.length - txs.length} duplicate row(s) in ${filePath}`);
             }
@@ -1382,7 +1297,9 @@ function clearAllDonationLedgers() {
   }
 }
 
-function saveDonations(profileName, transactions) {
+// Writes the months present in `transactions`. Month files that are not in the
+// list are deleted only when the caller passes the complete ledger and says so.
+function saveDonations(profileName, transactions, options = {}) {
   try {
     const groups = {};
     const realTransactions = (transactions || []).filter(t => !t.simulated);
@@ -1411,7 +1328,7 @@ function saveDonations(profileName, transactions) {
     });
 
     // Clean up any historical month shards that exist on disk but now have 0 transactions
-    const existingMonths = getAvailableProfileMonths();
+    const existingMonths = options.pruneMissingMonths === true ? getAvailableProfileMonths() : [];
     for (const ym of existingMonths) {
       if (!groups[ym]) {
         const filePath = getDonationsCsvPath(ym);
@@ -1433,7 +1350,7 @@ function saveDonations(profileName, transactions) {
       const fileDir = path.dirname(filePath);
       if (!fs.existsSync(fileDir)) fs.mkdirSync(fileDir, { recursive: true });
       const content = PaymentsCsv.serializeCsv(txs);
-      fs.writeFileSync(filePath, content, 'utf8');
+      storageSafety.writeFileAtomic(filePath, content);
       donationsCache[`ledger_${ym}`] = txs;
     }
 
@@ -1470,7 +1387,7 @@ function appendDonation(profileName, tx) {
 
     if (!fs.existsSync(filePath)) {
       const content = PaymentsCsv.serializeCsv([rawTx]);
-      fs.writeFileSync(filePath, content, 'utf8');
+      storageSafety.writeFileAtomic(filePath, content);
       donationsCache[cacheKey] = [tx];
     } else {
       fs.appendFileSync(filePath, row, 'utf8');
@@ -1503,7 +1420,8 @@ function migrateLegacyCsvDatabases() {
             const txs = PaymentsCsv.parseCsv(content);
             if (txs.length > 0) {
               log.info('Migration', `Consolidating ${txs.length} legacy transactions to unified ledger...`);
-              saveDonations(null, txs);
+              // Add to whatever is already in the ledger (existing rows win on the same id).
+              saveDonations(null, loadDonations(null).concat(txs));
             }
             fs.renameSync(filePath, filePath + '.bak');
           } catch (err) {
@@ -1526,13 +1444,9 @@ function getMetadataPath() {
 
 function loadProfileMetadata(profileName) {
   const filePath = getMetadataPath();
-  try {
-    if (fs.existsSync(filePath)) {
-      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    }
-  } catch (e) {
-    log.error('Metadata', 'Load error: ' + e.message);
-  }
+  const data = storageSafety.readJsonOrQuarantine(filePath, (err, movedTo) =>
+    log.error('Metadata', `metadata.json could not be read (${err.message}); kept as ${movedTo}`));
+  if (data && typeof data === 'object' && !Array.isArray(data)) return data;
   return {
     goal: { currentAmount: 0 },
     leaderboard: { supporters: {} },
@@ -1545,7 +1459,7 @@ function saveProfileMetadata(profileName, metadata) {
   try {
     const fileDir = path.dirname(filePath);
     if (!fs.existsSync(fileDir)) fs.mkdirSync(fileDir, { recursive: true });
-    fs.writeFileSync(filePath, JSON.stringify(metadata, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(filePath, JSON.stringify(metadata, null, 2));
     return true;
   } catch (e) {
     log.error('Metadata', 'Save error: ' + e.message);
@@ -1554,8 +1468,10 @@ function saveProfileMetadata(profileName, metadata) {
 }
 
 function syncDerivedMetricsToSettings(profileName, broadcast = true, newTx = null, forceRebuild = false) {
-  const profile = profileName || (profilesStore && profilesStore.activeProfile) || 'Default';
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  // A name that is not a real profile (it comes from request parameters) means the active one.
+  const requestedProfile = profileName || (profilesStore && profilesStore.activeProfile) || 'Default';
+  const profile = storageSafety.hasOwn(profilesStore.profiles, requestedProfile) ? requestedProfile : profilesStore.activeProfile;
+  const targetSettings = storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings;
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
 
   let metadata;
@@ -1655,8 +1571,7 @@ function autoMigrateInitialDonations() {
           txs.push({
             id: r.id || `migrated_recent_${ts}_${idx}`,
             timestamp: ts,
-            date: new Date(ts).toISOString().split('T')[0],
-            time: new Date(ts).toTimeString().split(' ')[0],
+            ...storageSafety.localDateTimeParts(ts),
             sender: r.sender || 'Unknown',
             amount: amtNum,
             currency: 'INR',
@@ -1677,8 +1592,7 @@ function autoMigrateInitialDonations() {
             txs.push({
               id: `migrated_supporter_${Date.now()}_${name.replace(/[^a-z0-9]/gi, '')}`,
               timestamp: now,
-              date: new Date(now).toISOString().split('T')[0],
-              time: new Date(now).toTimeString().split(' ')[0],
+              ...storageSafety.localDateTimeParts(now),
               sender: name,
               amount: amt,
               currency: 'INR',
@@ -1765,7 +1679,7 @@ function processPaymentForGoalAndLeaderboard(notification) {
       return;
     }
 
-    const alertId = notification.alertId || notification.eventId || notification.id || (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null);
+    const alertId = storageSafety.cleanText(notification.alertId || notification.eventId || notification.id || (notification.timestamp ? `${notification.packageName || notification.appName || ''}_${notification.timestamp}_${notification.amount || ''}` : null), storageSafety.FIELD_LIMITS.id) || null;
     if (alertId && processedAlertIds.has(alertId)) {
       log.dedup('Dedup', `alertId ${alertId} already processed — overlay only`);
       return;
@@ -1774,33 +1688,35 @@ function processPaymentForGoalAndLeaderboard(notification) {
     const numAmount = parseAmountNum(notification.amount);
     const effectiveAmount = numAmount > 0 ? numAmount : 0;
 
-    const rawSenderName = cleanSender(notification.rawSender || notification.sender || notification.title || 'Unknown');
+    const rawSenderName = cleanSender(storageSafety.cleanText(notification.rawSender || notification.sender || notification.title, storageSafety.FIELD_LIMITS.sender, 'Unknown'));
     const formattedSenderName = aliasesStore.formatDonorName(rawSenderName, alertSettings, profilesStore.activeProfile);
 
-    const now = Number(notification.timestamp) || Date.now();
-    const d = new Date(now);
+    const claimedTs = Number(notification.timestamp);
+    const now = (Number.isFinite(claimedTs) && claimedTs > 0 && claimedTs < 8.64e15) ? claimedTs : Date.now();
+    // Date and time from the same local clock (a UTC date here filed night-time payments under the previous day).
+    const when = storageSafety.localDateTimeParts(now);
 
-    const currencyCode = (notification.currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(notification.currency);
     const tx = {
       id: alertId || `evt_${now}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: now,
-      date: !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '',
-      time: !isNaN(d.getTime()) ? d.toTimeString().split(' ')[0] : '',
+      date: when.date,
+      time: when.time,
       rawSender: rawSenderName,
       sender: formattedSenderName,
       amount: effectiveAmount,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(effectiveAmount, currencyCode),
-      sourceApp: notification.sourceApp || notification.appName || 'Unknown',
-      message: notification.message || '',
-      templateId: notification.alertTemplateId || '',
+      sourceApp: storageSafety.cleanText(notification.sourceApp || notification.appName, storageSafety.FIELD_LIMITS.sourceApp, 'Unknown'),
+      message: storageSafety.cleanText(notification.message, storageSafety.FIELD_LIMITS.message),
+      templateId: storageSafety.cleanText(notification.alertTemplateId, storageSafety.FIELD_LIMITS.id),
       simulated: false
     };
 
     appendDonation(profilesStore.activeProfile, tx);
 
     const metrics = syncDerivedMetricsToSettings(profilesStore.activeProfile, true, tx);
-    if (alertId) processedAlertIds.add(alertId);
+    if (alertId) storageSafety.rememberId(processedAlertIds, alertId);
 
     log.info('Payment', `[CSV Recorded] ₹${effectiveAmount} from "${rawSenderName}" via ${tx.sourceApp} | Total Goal: ₹${metrics.goalAmount} | AlertID=${tx.id}`);
   } catch (e) {
@@ -1858,7 +1774,7 @@ app.get('/api/analytics', (req, res) => {
   };
 
   const transactions = loadDonations(profile, month, { filters: filterOptions });
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
 
   const metrics = PaymentsCsv.computeMetrics(transactions, {
@@ -1915,7 +1831,7 @@ app.get('/api/donations/query', (req, res) => {
     includeSimulated: false
   };
 
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const candidateMonths = getFilteredProfileMonths(profile, filterOptions);
 
   // Fast path: Date descending (newest first - default table view)
@@ -1996,28 +1912,10 @@ app.get('/api/donations/query', (req, res) => {
   });
 });
 
-app.get('/api/tts/google', (req, res) => {
-  const text = (req.query.text || '').trim();
-  const lang = req.query.lang || 'hi';
-  if (!text) return res.status(400).send('Missing text');
-  try {
-    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
-    const https = require('https');
-    https.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } }, (upstream) => {
-      res.setHeader('Content-Type', 'audio/mpeg');
-      upstream.pipe(res);
-    }).on('error', (err) => {
-      res.status(500).send(err.message);
-    });
-  } catch (e) {
-    res.status(500).send(e.message);
-  }
-});
-
 app.get('/api/donations', (req, res) => {
   const profile = req.query.profile || profilesStore.activeProfile;
   const rawTransactions = loadDonations(profile);
-  const targetSettings = profilesStore.profiles[profile] || alertSettings;
+  const targetSettings = (storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings);
   const transactions = decorateWithDisplayName(rawTransactions, targetSettings);
   const startAmount = parseFloat(targetSettings.widgets?.goal?.startAmount) || 0;
   const metrics = PaymentsCsv.computeMetrics(transactions, { startAmount, includeSimulated: false });
@@ -2042,10 +1940,10 @@ app.get('/api/aliases/csv', (req, res) => {
 
   let csv = 'sender,alias,updatedAt\n';
   for (const entry of aliasList) {
-    csv += `${escapeCsvField(entry.sender)},${escapeCsvField(entry.alias)},${escapeCsvField(entry.updatedAt)}\n`;
+    csv += `${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.sender))},${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.alias))},${escapeCsvField(entry.updatedAt)}\n`;
   }
 
-  const filename = `aliases_${profile}_${new Date().toISOString().split('T')[0]}.csv`;
+  const filename = `aliases_${storageSafety.safeFileNamePart(profile)}_${new Date().toISOString().split('T')[0]}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(csv);
@@ -2142,9 +2040,9 @@ app.get('/api/donations/csv', (req, res) => {
 
   // Sort descending by timestamp
   filtered.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
-  const csvContent = PaymentsCsv.serializeCsv(filtered);
+  const csvContent = PaymentsCsv.serializeCsv(filtered, { spreadsheetSafe: true });
   const rangeSuffix = (startDate && endDate) ? `${startDate}_to_${endDate}` : month;
-  const filename = `earnings_${profile}_filtered_${rangeSuffix}_${new Date().toISOString().split('T')[0]}.csv`;
+  const filename = `earnings_${storageSafety.safeFileNamePart(profile)}_filtered_${storageSafety.safeFileNamePart(rangeSuffix, 'all')}_${new Date().toISOString().split('T')[0]}.csv`;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(csvContent);
@@ -2248,36 +2146,7 @@ class ZipBuilder {
   }
 }
 
-function parseZipEntries(buffer) {
-  const entries = [];
-  if (!Buffer.isBuffer(buffer) || buffer.length < 30) return entries;
-
-  let offset = 0;
-  while (offset + 30 <= buffer.length) {
-    const sig = buffer.readUInt32LE(offset);
-    if (sig !== 0x04034b50) break;
-
-    const compMethod = buffer.readUInt16LE(offset + 8);
-    const compSize = buffer.readUInt32LE(offset + 18);
-    const nameLen = buffer.readUInt16LE(offset + 26);
-    const extraLen = buffer.readUInt16LE(offset + 28);
-
-    const name = buffer.toString('utf8', offset + 30, offset + 30 + nameLen);
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const rawData = buffer.subarray(dataStart, dataStart + compSize);
-
-    let content = '';
-    if (compMethod === 0) {
-      content = rawData.toString('utf8');
-    } else if (compMethod === 8) {
-      try { content = zlib.inflateRawSync(rawData).toString('utf8'); } catch (_) { }
-    }
-
-    entries.push({ name, content });
-    offset = dataStart + compSize;
-  }
-  return entries;
-}
+const parseZipEntries = storageSafety.parseZipEntries;
 
 function parseCsvLineSimple(line) {
   const result = [];
@@ -2328,12 +2197,12 @@ app.get('/api/donations/export-zip', (req, res) => {
   });
   filtered.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
 
-  const csvLedger = PaymentsCsv.serializeCsv(filtered);
+  const csvLedger = PaymentsCsv.serializeCsv(filtered, { spreadsheetSafe: true });
   const aliasList = aliasesStore.getAliases(profile);
 
   let csvAliases = 'sender,alias,updatedAt\n';
   for (const entry of aliasList) {
-    csvAliases += `${escapeCsvField(entry.sender)},${escapeCsvField(entry.alias)},${escapeCsvField(entry.updatedAt)}\n`;
+    csvAliases += `${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.sender))},${escapeCsvField(PaymentsCsv.neutralizeFormula(entry.alias))},${escapeCsvField(entry.updatedAt)}\n`;
   }
 
   const zip = new ZipBuilder();
@@ -2342,7 +2211,7 @@ app.get('/api/donations/export-zip', (req, res) => {
 
   const zipBuf = zip.toBuffer();
   const rangeSuffix = (startDate && endDate) ? `${startDate}_to_${endDate}` : month;
-  const filename = `streampe_earnings_backup_${profile}_${rangeSuffix}_${new Date().toISOString().split('T')[0]}.zip`;
+  const filename = `streampe_earnings_backup_${storageSafety.safeFileNamePart(profile)}_${storageSafety.safeFileNamePart(rangeSuffix, 'all')}_${new Date().toISOString().split('T')[0]}.zip`;
 
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -2352,9 +2221,12 @@ app.get('/api/donations/export-zip', (req, res) => {
 app.post('/api/donations/import', (req, res) => {
   try {
     const profile = req.body.profile || profilesStore.activeProfile;
-    const mode = req.body.mode || 'replace';
+    const mode = req.body.mode || 'merge';
     const rawContent = req.body.csv || req.body.data || '';
 
+    if (mode !== 'merge' && mode !== 'replace') {
+      return res.status(400).json({ ok: false, error: 'Import mode must be "merge" or "replace"' });
+    }
     if (!rawContent) {
       return res.status(400).json({ ok: false, error: 'Empty import content' });
     }
@@ -2365,15 +2237,31 @@ app.post('/api/donations/import', (req, res) => {
       try { inputBuffer = Buffer.from(base64Data, 'base64'); } catch (_) { }
     }
 
-    let importedTxs = [];
-    let aliasCount = 0;
+    // Step 1: read the whole file. Nothing on disk is touched until it has been checked.
+    let parsedTxs = [];
+    const aliasPairs = [];
+    const readAliases = (text) => {
+      const aliasLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      const startIdx = aliasLines.length && aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
+      for (let i = startIdx; i < aliasLines.length; i++) {
+        const parts = parseCsvLineSimple(aliasLines[i]);
+        if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
+          aliasPairs.push([PaymentsCsv.restoreFormula(parts[0].trim()), PaymentsCsv.restoreFormula(parts[1].trim())]);
+        }
+      }
+    };
 
     const isZip = (inputBuffer && inputBuffer.length >= 4 && inputBuffer.readUInt32LE(0) === 0x04034b50) ||
       (typeof rawContent === 'string' && rawContent.startsWith('PK\x03\x04'));
 
     if (isZip) {
       const zipBuf = inputBuffer || Buffer.from(rawContent, 'binary');
-      const entries = parseZipEntries(zipBuf);
+      let entries;
+      try {
+        entries = parseZipEntries(zipBuf);
+      } catch (zipErr) {
+        return res.status(400).json({ ok: false, error: `${zipErr.message}. Nothing was changed.` });
+      }
 
       for (const entry of entries) {
         if (!entry.content) continue;
@@ -2381,57 +2269,69 @@ app.post('/api/donations/import', (req, res) => {
         const firstLine = entry.content.split(/\r?\n/)[0].toLowerCase();
 
         if (entryName.includes('alias') || (firstLine.includes('alias') && !firstLine.includes('amount'))) {
-          const aliasLines = entry.content.split(/\r?\n/).filter(l => l.trim().length > 0);
-          const startIdx = aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
-          for (let i = startIdx; i < aliasLines.length; i++) {
-            const parts = parseCsvLineSimple(aliasLines[i]);
-            if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
-              aliasesStore.setAlias(parts[0].trim(), parts[1].trim(), profile);
-              aliasCount++;
-            }
-          }
+          readAliases(entry.content);
         } else if (entryName.includes('donations') || entryName.includes('ledger') || firstLine.includes('amount') || firstLine.includes('sourceapp')) {
-          const txs = PaymentsCsv.parseCsv(entry.content);
-          importedTxs = importedTxs.concat(txs);
+          parsedTxs = parsedTxs.concat(PaymentsCsv.parseCsv(entry.content));
         }
       }
     } else {
       const text = typeof rawContent === 'string' ? rawContent : rawContent.toString('utf8');
       const firstLine = text.split(/\r?\n/)[0].toLowerCase();
       if (firstLine.includes('alias') && !firstLine.includes('amount')) {
-        const aliasLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-        const startIdx = aliasLines[0].toLowerCase().startsWith('sender,alias') ? 1 : 0;
-        for (let i = startIdx; i < aliasLines.length; i++) {
-          const parts = parseCsvLineSimple(aliasLines[i]);
-          if (parts.length >= 2 && parts[0].trim() && parts[1].trim()) {
-            aliasesStore.setAlias(parts[0].trim(), parts[1].trim(), profile);
-            aliasCount++;
-          }
-        }
+        readAliases(text);
       } else {
-        importedTxs = PaymentsCsv.parseCsv(text);
+        parsedTxs = PaymentsCsv.parseCsv(text);
       }
     }
 
+    // Step 2: keep only usable rows, and undo the spreadsheet-safety quote added by downloads.
+    const importedTxs = parsedTxs
+      .filter(t => Number.isFinite(t.amount) && t.amount > 0)
+      .map(t => {
+        const sender = storageSafety.cleanText(PaymentsCsv.restoreFormula(t.sender), storageSafety.FIELD_LIMITS.sender, 'Unknown');
+        return {
+          ...t,
+          id: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.id), storageSafety.FIELD_LIMITS.id, t.id),
+          sender,
+          rawSender: sender,
+          canonicalSender: PaymentsCsv.canonicalDonorKey(sender),
+          currency: storageSafety.cleanCurrency(t.currency),
+          sourceApp: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.sourceApp), storageSafety.FIELD_LIMITS.sourceApp, 'Unknown'),
+          message: storageSafety.cleanText(PaymentsCsv.restoreFormula(t.message), storageSafety.FIELD_LIMITS.message)
+        };
+      });
+    const skippedCount = parsedTxs.length - importedTxs.length;
+
+    if (importedTxs.length === 0 && aliasPairs.length === 0) {
+      return res.status(400).json({ ok: false, error: 'No payments or aliases were found in that file. Nothing was changed.' });
+    }
+
+    // Step 3: apply. A replace only happens when there is something to replace with,
+    // and the current ledger is copied to a backup folder first.
+    for (const [sender, alias] of aliasPairs) aliasesStore.setAlias(sender, alias, profile);
+    const aliasCount = aliasPairs.length;
+
     let finalTxs = importedTxs;
-    if (mode === 'replace') {
-      clearAllDonationLedgers();
-      if (importedTxs.length > 0) {
-        saveDonations(profile, finalTxs);
-      }
-    } else if (importedTxs.length > 0) {
-      if (mode === 'merge') {
+    let backupName = '';
+    if (importedTxs.length > 0) {
+      if (mode === 'replace') {
+        const backupDir = storageSafety.backupLedger(DATA_DIR, path.join(storageRoot, 'backups'));
+        backupName = backupDir ? path.basename(backupDir) : '';
+        clearAllDonationLedgers();
+      } else {
         const existing = loadDonations(profile);
         const existingMap = new Map(existing.map(t => [t.id, t]));
         importedTxs.forEach(t => existingMap.set(t.id, t));
         finalTxs = Array.from(existingMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
       }
-      saveDonations(profile, finalTxs);
+      saveDonations(profile, finalTxs, { pruneMissingMonths: true });
+    } else {
+      finalTxs = loadDonations(profile);
     }
 
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
-    log.info('DonationsCSV', `Imported ${importedTxs.length} transactions, ${aliasCount} aliases into profile [${profile}]`);
-    res.json({ ok: true, profile, importedCount: importedTxs.length, aliasCount, totalCount: finalTxs.length, metrics });
+    log.info('DonationsCSV', `Imported ${importedTxs.length} transactions (${skippedCount} skipped), ${aliasCount} aliases into profile [${profile}]${backupName ? ` | previous ledger kept in backups/${backupName}` : ''}`);
+    res.json({ ok: true, profile, importedCount: importedTxs.length, skippedCount, aliasCount, totalCount: finalTxs.length, backup: backupName, metrics });
   } catch (e) {
     log.error('DonationsCSV', 'Import error: ' + e.message);
     res.status(500).json({ ok: false, error: e.message });
@@ -2477,26 +2377,26 @@ app.post('/api/donations/record', (req, res) => {
       ts = now.getTime();
     }
 
-    const currencyCode = (body.currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(body.currency);
 
     const tx = {
-      id: body.id || `manual_${ts}_${Math.random().toString(36).slice(2, 6)}`,
+      id: storageSafety.cleanText(body.id, storageSafety.FIELD_LIMITS.id) || `manual_${ts}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: ts,
       date: dateVal,
       time: timeVal,
-      sender: (body.sender || 'Anonymous').trim(),
+      sender: storageSafety.cleanText(body.sender, storageSafety.FIELD_LIMITS.sender, 'Anonymous'),
       amount: amountNum,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(amountNum, currencyCode),
-      sourceApp: (body.sourceApp || 'Manual Entry').trim(),
-      message: (body.message || '').trim(),
-      templateId: body.templateId || '',
+      sourceApp: storageSafety.cleanText(body.sourceApp, storageSafety.FIELD_LIMITS.sourceApp, 'Manual Entry'),
+      message: storageSafety.cleanText(body.message, storageSafety.FIELD_LIMITS.message),
+      templateId: storageSafety.cleanText(body.templateId, storageSafety.FIELD_LIMITS.id),
       simulated: !!body.simulated
     };
 
     const currentTxs = loadDonations(profile);
     currentTxs.unshift(tx);
-    saveDonations(profile, currentTxs);
+    saveDonations(profile, currentTxs, { pruneMissingMonths: true });
 
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Recorded manual donation: ₹${amountNum} from "${tx.sender}" via ${tx.sourceApp}`);
@@ -2521,7 +2421,7 @@ app.put('/api/donations/:id', (req, res) => {
     const amountNum = parseFloat(TemplateMatcher.parseAmount(body.amount)) || currentTxs[idx].amount || 0;
     if (amountNum <= 0) return res.status(400).json({ ok: false, error: 'Valid amount is required' });
 
-    const currencyCode = (body.currency || currentTxs[idx].currency || 'INR').toUpperCase();
+    const currencyCode = storageSafety.cleanCurrency(body.currency || currentTxs[idx].currency);
     const existingTs = currentTxs[idx].timestamp || Date.now();
     const updatedDate = body.date !== undefined ? PaymentsCsv.normalizeDate(body.date, existingTs) : currentTxs[idx].date;
     let updatedTime = currentTxs[idx].time;
@@ -2544,17 +2444,17 @@ app.put('/api/donations/:id', (req, res) => {
     currentTxs[idx] = {
       ...currentTxs[idx],
       timestamp: ts,
-      sender: (body.sender !== undefined ? body.sender : currentTxs[idx].sender).trim(),
+      sender: storageSafety.cleanText(body.sender !== undefined ? body.sender : currentTxs[idx].sender, storageSafety.FIELD_LIMITS.sender, currentTxs[idx].sender),
       amount: amountNum,
       currency: currencyCode,
       rawAmount: PaymentsCsv.formatCurrency(amountNum, currencyCode),
-      sourceApp: (body.sourceApp !== undefined ? body.sourceApp : currentTxs[idx].sourceApp).trim(),
+      sourceApp: storageSafety.cleanText(body.sourceApp !== undefined ? body.sourceApp : currentTxs[idx].sourceApp, storageSafety.FIELD_LIMITS.sourceApp, currentTxs[idx].sourceApp),
       date: updatedDate,
       time: updatedTime,
-      message: (body.message !== undefined ? body.message : currentTxs[idx].message).trim()
+      message: storageSafety.cleanText(body.message !== undefined ? body.message : currentTxs[idx].message, storageSafety.FIELD_LIMITS.message)
     };
 
-    saveDonations(profile, currentTxs);
+    saveDonations(profile, currentTxs, { pruneMissingMonths: true });
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Updated transaction ${id} in ${profile}: ₹${amountNum} from "${currentTxs[idx].sender}"`);
     res.json({ ok: true, transaction: currentTxs[idx], metrics });
@@ -2574,7 +2474,7 @@ app.delete('/api/donations/:id', (req, res) => {
       return res.status(404).json({ ok: false, error: 'Transaction ID not found' });
     }
 
-    saveDonations(profile, filtered);
+    saveDonations(profile, filtered, { pruneMissingMonths: true });
     const metrics = syncDerivedMetricsToSettings(profile, true, null, true);
     log.info('DonationsCSV', `Deleted transaction ${id} from ${profile}`);
     res.json({ ok: true, deletedId: id, remainingCount: filtered.length, metrics });
@@ -2598,8 +2498,9 @@ app.post('/api/donations/clear', (req, res) => {
 
 app.post('/api/goal/reset', (req, res) => {
   try {
-    const profile = req.body?.profile || profilesStore.activeProfile;
-    const targetSettings = profilesStore.profiles[profile] || alertSettings;
+    const requestedProfile = req.body?.profile;
+    const profile = storageSafety.hasOwn(profilesStore.profiles, requestedProfile) ? requestedProfile : profilesStore.activeProfile;
+    const targetSettings = storageSafety.hasOwn(profilesStore.profiles, profile) ? profilesStore.profiles[profile] : alertSettings;
 
     const meta = loadProfileMetadata(profile);
     if (!meta.goal) meta.goal = {};
@@ -2633,6 +2534,9 @@ app.get('/api/settings', (req, res) => {
 app.post('/api/settings', (req, res) => {
   alertSettings = applySettingsPatch(alertSettings, req.body);
   const targetProf = profilesStore.activeProfile || 'Default';
+  // The metrics sync below reads the active profile from the store, so the
+  // store must hold the patched settings first or the save is thrown away.
+  profilesStore.profiles[targetProf] = alertSettings;
   if (req.body?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(targetProf);
     if (!meta.goal) meta.goal = {};
@@ -2667,7 +2571,7 @@ app.get('/api/profiles/default-template', (req, res) => {
 
 app.post('/api/profiles/switch', (req, res) => {
   const { name } = req.body;
-  if (!name || !profilesStore.profiles[name]) return res.status(400).json({ ok: false, error: 'Profile not found' });
+  if (!storageSafety.hasOwn(profilesStore.profiles, name)) return res.status(400).json({ ok: false, error: 'Profile not found' });
   profilesStore.activeProfile = name;
   alertSettings = profilesStore.profiles[name];
   syncDerivedMetricsToSettings(name, false);
@@ -2678,6 +2582,9 @@ app.post('/api/profiles/switch', (req, res) => {
 app.post('/api/profiles/save', (req, res) => {
   const { name, settings: newSettings } = req.body;
   if (!name) return res.status(400).json({ ok: false, error: 'Profile name required' });
+  if (!storageSafety.hasOwn(profilesStore.profiles, name) && !storageSafety.isValidProfileName(name)) {
+    return res.status(400).json({ ok: false, error: 'Profile names can use letters, numbers, spaces, dots, dashes and underscores (up to 40 characters).' });
+  }
   if (newSettings) alertSettings = ConfigMigration.migrate(newSettings);
   if (newSettings?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(name);
@@ -2695,7 +2602,7 @@ app.post('/api/profiles/save', (req, res) => {
 app.post('/api/profiles/delete', (req, res) => {
   const { name } = req.body;
   if (!name || name === 'Default') return res.status(400).json({ ok: false, error: 'Cannot delete Default profile' });
-  delete profilesStore.profiles[name];
+  if (storageSafety.hasOwn(profilesStore.profiles, name)) delete profilesStore.profiles[name];
   if (profilesStore.activeProfile === name) {
     if (!profilesStore.profiles['Default']) profilesStore.profiles['Default'] = ConfigSchema.createDefaultConfig();
     profilesStore.activeProfile = 'Default';
@@ -2714,6 +2621,9 @@ app.get('/api/config', (req, res) => {
 app.post('/api/config', (req, res) => {
   alertSettings = applySettingsPatch(alertSettings, req.body);
   const targetProf = profilesStore.activeProfile || 'Default';
+  // The metrics sync below reads the active profile from the store, so the
+  // store must hold the patched settings first or the save is thrown away.
+  profilesStore.profiles[targetProf] = alertSettings;
   if (req.body?.widgets?.goal?.currentAmount !== undefined) {
     const meta = loadProfileMetadata(targetProf);
     if (!meta.goal) meta.goal = {};
@@ -2749,6 +2659,10 @@ app.post('/api/system/paths', (req, res) => {
     const newTargetRoot = (body.storageRootDir || '').trim();
     const copyCurrentData = body.copyCurrentData === true;
 
+    if (newTargetRoot && !storageSafety.isSafeStorageRoot(newTargetRoot)) {
+      return res.status(400).json({ ok: false, error: 'Choose a folder on this PC (a full path such as D:\\StreamPe). Network shares are not supported.' });
+    }
+
     const resolvedTarget = newTargetRoot ? path.resolve(newTargetRoot) : writableBaseDir;
     const resolvedCurrent = storageRoot;
 
@@ -2760,7 +2674,7 @@ app.post('/api/system/paths', (req, res) => {
       storageRootDir: newTargetRoot
     };
 
-    fs.writeFileSync(PATH_CONFIG_FILE, JSON.stringify(newPaths, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(PATH_CONFIG_FILE, JSON.stringify(newPaths, null, 2));
     customPaths = newPaths;
 
     res.json({
@@ -2773,15 +2687,6 @@ app.post('/api/system/paths', (req, res) => {
   }
 });
 
-app.post('/api/system/restart', (req, res) => {
-  log.info('System', 'Server restart requested via dashboard UI...');
-  res.json({ ok: true, message: 'Server is restarting...' });
-  stopMdnsDiscovery();
-  setTimeout(() => {
-    process.exit(0);
-  }, 500);
-});
-
 app.get('/api/logs/dates', (req, res) => {
   const dates = getAvailableLogDates();
   res.json({ ok: true, dates, today: getTodayDateStr() });
@@ -2789,11 +2694,11 @@ app.get('/api/logs/dates', (req, res) => {
 
 app.get('/api/logs', (req, res) => {
   const targetDate = req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : getTodayDateStr();
-  const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
+  const parts = logFilesForDate(targetDate);
 
-  if (fs.existsSync(filePath)) {
+  if (parts.length) {
     const level = (req.query.level || 'ALL').toUpperCase();
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = parts.map(part => fs.readFileSync(part, 'utf8')).join('');
     if (level === 'ALL') {
       res.setHeader('Content-Type', 'text/plain');
       res.setHeader('Content-Disposition', `attachment; filename="application_${targetDate}_all.log"`);
@@ -2822,7 +2727,6 @@ function getActiveWsCount(clientSet) {
 }
 
 app.get('/api/network-info', (req, res) => {
-  const interfaces = getLocalIpAddresses();
   const primaryIp = getPrimaryIp();
   const port = server.address() ? server.address().port : (process.env.PORT || 2907);
   res.json({
@@ -2831,7 +2735,6 @@ app.get('/api/network-info', (req, res) => {
     mobileAppUrl: `http://${primaryIp}:${port}`,
     mobileWsUrl: `ws://${primaryIp}:${port}/android`,
     configUrl: `http://${primaryIp}:${port}/config`,
-    interfaces,
     androidClientsCount: getActiveWsCount(androidClients),
     obsClientsCount: getActiveWsCount(obsClients),
     serverRunning: isServerListening
@@ -2852,7 +2755,7 @@ function loadSystemConfig() {
 function saveSystemConfig(cfg) {
   try {
     if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
-    fs.writeFileSync(SYSTEM_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+    storageSafety.writeFileAtomic(SYSTEM_CONFIG_FILE, JSON.stringify(cfg, null, 2));
   } catch (_) { }
 }
 
@@ -2862,11 +2765,11 @@ server.getMinimizeOnClose = () => systemConfig.minimizeOnClose;
 server.getStartMinimized = () => systemConfig.startMinimized;
 
 process.on('uncaughtException', (err) => {
-  console.error('[Node UncaughtException]', err);
+  log.error('Process', `Unexpected error: ${(err && err.stack) || err}`);
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[Node UnhandledRejection]', reason);
+  log.error('Process', `Unhandled promise rejection: ${(reason && reason.stack) || reason}`);
 });
 
 
@@ -2908,9 +2811,13 @@ app.post('/api/system/start-minimized', (req, res) => {
 app.post('/api/system/open-browser', (req, res) => {
   const { url } = req.body || {};
   const actualPort = server.address() ? server.address().port : (process.env.PORT || 2907);
-  const targetUrl = url || `http://127.0.0.1:${actualPort}/config`;
-  if (process.platform === 'win32') {
-    exec(`start "" "${targetUrl}"`);
+  let targetUrl = `http://127.0.0.1:${actualPort}/config`;
+  if (url) {
+    targetUrl = requestGuards.resolveLocalPageUrl(url, actualPort, getLocalIpAddresses().map(i => i.address));
+    if (!targetUrl) return res.status(400).json({ ok: false, error: 'Only StreamPe pages on this PC can be opened' });
+  }
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
+    child_process.execFile('explorer.exe', [targetUrl], () => { });
   }
   res.json({ ok: true });
 });
@@ -2918,9 +2825,14 @@ app.post('/api/system/open-browser', (req, res) => {
 app.post('/api/system/open-explorer', (req, res) => {
   const { folderPath } = req.body || {};
   if (!folderPath) return res.status(400).json({ ok: false, error: 'folderPath required' });
-  const safePath = path.resolve(folderPath);
-  if (process.platform === 'win32') {
-    exec(`explorer "${safePath}"`);
+  const safePath = path.resolve(String(folderPath));
+  let isDirectory = false;
+  try { isDirectory = fs.statSync(safePath).isDirectory(); } catch (_) { }
+  if (!isDirectory || !requestGuards.isPathInside(safePath, [storageRoot, SETTINGS_DIR, DATA_DIR, LOG_DIR])) {
+    return res.status(400).json({ ok: false, error: 'Only StreamPe storage folders can be opened' });
+  }
+  if (process.platform === 'win32' && !IS_TEST_MODE) {
+    child_process.execFile('explorer.exe', [safePath], () => { });
   }
   res.json({ ok: true });
 });
@@ -2932,7 +2844,7 @@ app.post('/api/system/pick-folder', (req, res) => {
 
   // Write to a temp .ps1 — avoids all shell-escaping headaches
   const os = require('os');
-  const tmpScript = path.join(os.tmpdir(), 'pa-obs-pick-folder.ps1');
+  const tmpScript = path.join(os.tmpdir(), `streampe-pick-folder-${crypto.randomBytes(8).toString('hex')}.ps1`);
 
   // Uses IFileOpenDialog (modern Windows Explorer UI) via C# COM interop.
   // FOS_PICKFOLDERS (0x20) | FOS_FORCEFILESYSTEM (0x40) = 0x60
@@ -2994,7 +2906,7 @@ public class FolderPicker {
 
   try {
     fs.writeFileSync(tmpScript, psScript, 'utf8');
-    exec(`powershell -NoProfile -ExecutionPolicy Bypass -STA -File "${tmpScript}"`, { timeout: 60000 }, (err, stdout) => {
+    child_process.execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', tmpScript], { timeout: 60000 }, (err, stdout) => {
       try { fs.unlinkSync(tmpScript); } catch (_) { }
       if (err) return res.status(500).json({ ok: false, error: err.message });
       res.json({ ok: true, path: stdout.trim() });
@@ -3010,37 +2922,6 @@ app.get('/api/system/server-status', (req, res) => {
   res.json({ ok: true, running: isServerListening });
 });
 
-app.post('/api/system/server-stop', (req, res) => {
-  if (isServerListening) {
-    try {
-      server.close(() => {
-        isServerListening = false;
-        log.info('Server', 'Server listener stopped by user control');
-      });
-      isServerListening = false;
-    } catch (e) {
-      log.error('Server', 'Error stopping server: ' + e.message);
-    }
-  }
-  res.json({ ok: true, running: false });
-});
-
-app.post('/api/system/server-start', (req, res) => {
-  if (!isServerListening) {
-    const PORT_NUM = process.env.PORT || 2907;
-    try {
-      server.listen(PORT_NUM, '0.0.0.0', () => {
-        isServerListening = true;
-        log.info('Server', 'Server listener started on port ' + PORT_NUM);
-      });
-      isServerListening = true;
-    } catch (e) {
-      log.error('Server', 'Error starting server: ' + e.message);
-    }
-  }
-  res.json({ ok: true, running: true });
-});
-
 app.post('/api/system/firewall', (req, res) => {
   ensureWindowsFirewallRule((success, error) => {
     if (!success && error) return res.status(500).json({ ok: false, error });
@@ -3048,19 +2929,78 @@ app.post('/api/system/firewall', (req, res) => {
   });
 });
 
+// ── Optional Dashboard Password ──────────────────────────────────────
+app.get('/login', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'login.html')));
+
+app.get('/api/auth/status', (req, res) => {
+  const isLocal = requestGuards.isLoopbackRequest(req);
+  res.json({
+    ok: true,
+    passwordEnabled: adminAuth.isEnabled(),
+    authenticated: !adminAuth.isEnabled() || isLocal || adminAuth.isAuthenticated(req),
+    isLocal
+  });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const ip = req.socket?.remoteAddress || 'unknown';
+  if (!adminAuth.isEnabled()) return res.json({ ok: true });
+  if (adminAuth.isLockedOut(ip)) {
+    return res.status(429).json({ ok: false, error: 'Too many attempts. Wait a minute and try again.' });
+  }
+  if (!adminAuth.verifyPassword((req.body || {}).password)) {
+    adminAuth.recordFailure(ip);
+    log.warn('Auth', `Failed dashboard sign-in from ${ip}`);
+    return res.status(401).json({ ok: false, error: 'Incorrect password' });
+  }
+  adminAuth.clearFailures(ip);
+  res.setHeader('Set-Cookie', adminAuth.sessionCookieHeader());
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', adminAuth.clearCookieHeader());
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/password', (req, res) => {
+  const isLocal = requestGuards.isLoopbackRequest(req);
+  if (adminAuth.isEnabled() && !isLocal && !adminAuth.isAuthenticated(req)) {
+    return res.status(401).json({ ok: false, error: 'Sign-in required', loginRequired: true });
+  }
+  const password = (req.body || {}).password;
+  try {
+    if (!password) {
+      adminAuth.removePassword();
+      recheckPhones();
+      res.setHeader('Set-Cookie', adminAuth.clearCookieHeader());
+      log.info('Auth', 'Dashboard password turned off');
+      return res.json({ ok: true, passwordEnabled: false });
+    }
+    adminAuth.setPassword(password);
+    recheckPhones();
+    res.setHeader('Set-Cookie', adminAuth.sessionCookieHeader());
+    log.info('Auth', 'Dashboard password set');
+    res.json({ ok: true, passwordEnabled: true });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
+});
+
 app.get('/api/logs/live', (req, res) => {
   try {
     const targetDate = req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : getTodayDateStr();
-    const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
+    const parts = logFilesForDate(targetDate);
     const availableDates = getAvailableLogDates();
 
-    if (!fs.existsSync(filePath)) {
+    if (!parts.length) {
       return res.json({ ok: true, date: targetDate, availableDates, totalLines: 0, lines: [] });
     }
-    const content = fs.readFileSync(filePath, 'utf8');
-    const allLines = content.split('\n').filter(Boolean);
+    // The newest part is the one being written.
+    const tail = coreSafety.readFileTail(parts[parts.length - 1]);
+    const allLines = tail.text.split('\n').filter(Boolean);
     const recent = allLines.slice(-300);
-    res.json({ ok: true, date: targetDate, availableDates, totalLines: allLines.length, lines: recent });
+    res.json({ ok: true, date: targetDate, availableDates, totalLines: allLines.length, truncated: tail.truncated, lines: recent });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -3072,8 +3012,7 @@ app.post('/api/logs/clear', (req, res) => {
     const targetDate = (req.query.date || (req.body && req.body.date)) && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || req.body.date)
       ? (req.query.date || req.body.date)
       : getTodayDateStr();
-    const filePath = path.join(LOG_DIR, `application_${targetDate}.log`);
-    if (fs.existsSync(filePath)) fs.writeFileSync(filePath, '');
+    for (const part of logFilesForDate(targetDate)) fs.writeFileSync(part, '');
     res.json({ ok: true, date: targetDate });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
@@ -3103,20 +3042,6 @@ function broadcastSample(sample) {
   return { count, templateId: decorated.alertTemplateId, templateName: decorated.alertTemplateName, simulated: isSimulated };
 }
 
-app.get('/api/test', (req, res) => {
-  const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
-  const result = broadcastSample({
-    type: 'payment_notification',
-    simulated: isIsolated,
-    packageName: 'com.phonepe.app',
-    appName: 'PhonePe',
-    title: 'PhonePe',
-    text: 'D SINGH has sent Rs. 500.00 to your bank account',
-    timestamp: Date.now()
-  });
-  res.json({ ok: true, sent: result.count, template: result.templateName, templateId: result.templateId, simulated: isIsolated });
-});
-
 app.post('/api/test', (req, res) => {
   const body = req.body || {};
   const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
@@ -3143,89 +3068,212 @@ app.post('/api/test', (req, res) => {
 });
 
 // ── WebSocket Handler ───────────────────────────────────────────────────
+// ── Phone connections ─────────────────────────────────────────────────
+// No password: any phone may send payments. Password set: a phone signs in with
+// it once and keeps a token. See phone-access.js for the messages.
+const phones = phoneAccess.createPhoneAccess({
+  file: path.join(SETTINGS_DIR, 'phones.json'),
+  write: (target, text) => {
+    if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
+    storageSafety.writeFileAtomic(target, text);
+  }
+});
+const waitingPhones = new Set(); // connected, not yet allowed to send payments
+const MAX_WAITING_PHONES = 20;
+let outdatedPhoneSeenAt = 0;
+
+function sendJson(ws, message) {
+  try { ws.send(JSON.stringify(message)); } catch (_) { }
+}
+
+function forgetPhoneSocket(ws) {
+  waitingPhones.delete(ws);
+  androidClients.delete(ws);
+}
+
+function admitPhone(ws, { id, name, outdated = false }, token) {
+  // One live socket per phone: a reconnect replaces the old one.
+  for (const existing of androidClients) {
+    if (existing !== ws && (existing.readyState !== 1 || existing.phoneId === id)) {
+      androidClients.delete(existing);
+      try { existing.terminate(); } catch (_) { }
+    }
+  }
+  waitingPhones.delete(ws);
+  ws.phoneId = id;
+  ws.phoneName = name;
+  ws.outdatedApp = outdated;
+  androidClients.add(ws);
+  if (!outdated) sendJson(ws, { type: 'ready', protocol: phoneAccess.PROTOCOL, serverId: phones.serverId, ...(token ? { token } : {}) });
+  log.info('WS', `Phone connected [IP: ${ws.remoteIp || 'unknown'}] (${androidClients.size} active)`);
+}
+
+function askForPassword(ws, error) {
+  sendJson(ws, { type: 'password_required', protocol: phoneAccess.PROTOCOL, serverId: phones.serverId, ...(error ? { error } : {}) });
+}
+
+// Messages from a phone that may not send payments yet.
+function handlePhoneHandshake(ws, message) {
+  if (message.type === 'hello') {
+    if (!phoneAccess.isHello(message)) return ws.close(1008, 'Bad hello');
+    ws.hello = { id: String(message.phoneId), name: phoneAccess.cleanName(message.phoneName) };
+    return adminAuth.isEnabled() ? askForPassword(ws) : admitPhone(ws, ws.hello);
+  }
+
+  if (!ws.hello) {
+    // Phone apps up to 2.4.1 send payments without a hello and cannot ask for a password.
+    if (!adminAuth.isEnabled()) {
+      admitPhone(ws, { id: `old-app-${ws.remoteIp.replace(/[^A-Za-z0-9]/g, '-')}`, name: 'Phone', outdated: true });
+      return handlePhoneMessage(message);
+    }
+    if (!ws.reportedOutdated) log.warn('WS', 'Ignored a phone app that cannot sign in with a password. Update the StreamPe phone app.');
+    ws.reportedOutdated = true;
+    outdatedPhoneSeenAt = Date.now();
+    return;
+  }
+
+  if (message.type !== 'auth') return;
+  if (!adminAuth.isEnabled()) return admitPhone(ws, ws.hello);
+  if (typeof message.token === 'string') {
+    return phones.checkToken(ws.hello.id, message.token) ? admitPhone(ws, ws.hello) : askForPassword(ws, 'expired');
+  }
+  // The address is written the way the dashboard sign-in writes it, so both share one lockout.
+  if (adminAuth.isLockedOut(ws.lockoutIp)) return askForPassword(ws, 'locked');
+  if (!adminAuth.verifyPassword(message.password)) {
+    adminAuth.recordFailure(ws.lockoutIp);
+    log.warn('Auth', `Failed phone sign-in from ${ws.remoteIp || 'unknown'}`);
+    return askForPassword(ws, adminAuth.isLockedOut(ws.lockoutIp) ? 'locked' : 'incorrect');
+  }
+  adminAuth.clearFailures(ws.lockoutIp);
+  admitPhone(ws, ws.hello, phones.signIn(ws.hello.id));
+}
+
+function handlePhoneMessage(message) {
+  if (message.type === 'ping' || message.type === 'hello' || message.type === 'auth') return;
+  handlePhonePayment(message);
+}
+
+// The password was set, changed or turned off: every phone signs in again, or
+// the waiting ones are let in.
+function recheckPhones() {
+  phones.clear();
+  if (!adminAuth.isEnabled()) {
+    for (const ws of [...waitingPhones]) if (ws.hello && ws.readyState === 1) admitPhone(ws, ws.hello);
+    return;
+  }
+  for (const ws of [...androidClients]) {
+    androidClients.delete(ws);
+    ws.phoneId = null;
+    waitingPhones.add(ws);
+    if (ws.hello) askForPassword(ws, 'expired');
+  }
+}
+
+function handlePhonePayment(notification) {
+  try {
+    const appName = notification.appName || notification.packageName || 'Payment App';
+    const title = notification.title || '';
+    const text = notification.text || '';
+
+    if (!title && !text) return;
+
+    const parsed = parsePayment(notification);
+    if (!parsed && notification.source !== 'tester' && !notification.sender) {
+      log.debug('PaymentParser', coreSafety.describeIgnoredNotification(appName, title, text));
+      return;
+    }
+
+    const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
+    const isFromTester = notification.source === 'tester' || notification.simulated === true;
+    const isSimulated = isFromTester ? isIsolated : false;
+    const enriched = {
+      ...notification,
+      simulated: isSimulated,
+      appName,
+      title,
+      text,
+      sender: parsed ? parsed.sender : (notification.sender || ''),
+      amount: parsed ? parsed.amount : (notification.amount || ''),
+      sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
+      message: parsed && parsed.message ? parsed.message : (notification.message || ''),
+    };
+
+    const decorated = decorateWithTemplate(enriched);
+    const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
+
+    log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
+
+    obsClients.forEach(client => {
+      if (client.readyState === 1) {
+        client.send(payload);
+      }
+    });
+
+    // Always process for leaderboard/goal regardless of overlay status
+    processPaymentForGoalAndLeaderboard(decorated);
+  } catch (e) {
+    log.error('WS', 'Parse error: ' + e.message);
+  }
+}
+
+app.get('/api/phones', (req, res) => {
+  res.json({
+    ok: true,
+    passwordEnabled: adminAuth.isEnabled(),
+    phones: [...androidClients].filter(ws => ws.readyState === 1)
+      .map(ws => ({ id: ws.phoneId, name: ws.phoneName, ip: ws.remoteIp, outdated: !!ws.outdatedApp })),
+    outdatedPhoneSeenAt
+  });
+});
+
+app.post('/api/phones/remove', (req, res) => {
+  const phoneId = String((req.body || {}).phoneId || '');
+  let found = phones.remove(phoneId);
+  for (const ws of [...androidClients]) {
+    if (ws.phoneId !== phoneId) continue;
+    found = true;
+    androidClients.delete(ws);
+    ws.removed = true; // nothing it still sends is used
+    sendJson(ws, { type: 'removed' });
+    try { ws.close(); } catch (_) { }
+  }
+  if (!found) return res.status(404).json({ ok: false, error: 'Phone not found' });
+  log.info('WS', 'A phone was removed');
+  res.json({ ok: true });
+});
+
 wss.on('connection', (ws, req) => {
   const url = req.url ? req.url.split('?')[0] : '/';
   const clientType = url === '/android' ? 'android' : 'obs';
   const remoteIp = req.socket?.remoteAddress || '';
 
   if (clientType === 'android') {
-    const rawIp = req.socket?.remoteAddress || '';
-    const normIp = rawIp.replace(/^::ffff:/, '');
-
-    // Evict any stale or duplicate android sockets from the same IP address
-    for (const existing of androidClients) {
-      if (existing === ws) continue;
-      const existingNormIp = (existing.remoteIp || '').replace(/^::ffff:/, '');
-      if (existing.readyState !== 1 || (normIp && existingNormIp === normIp)) {
-        androidClients.delete(existing);
-        try { existing.terminate(); } catch (_) { }
-      }
-    }
-    ws.remoteIp = normIp;
-    androidClients.add(ws);
-    log.info('WS', `Android connected [IP: ${normIp || 'unknown'}] (${androidClients.size} active)`);
+    ws.lockoutIp = req.socket?.remoteAddress || 'unknown';
+    ws.remoteIp = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    ws.phoneId = null; // set once the phone may send payments
+    ws.connectedAt = Date.now();
+    waitingPhones.add(ws);
 
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
     ws.on('message', (data) => {
-      try {
-        const raw = data.toString();
-        const notification = JSON.parse(raw);
-        const appName = notification.appName || notification.packageName || 'Payment App';
-        const title = notification.title || '';
-        const text = notification.text || '';
-
-        if (!title && !text) return;
-
-        const parsed = parsePayment(notification);
-        if (!parsed && notification.source !== 'tester' && !notification.sender) {
-          log.debug('PaymentParser', `Ignored non-payment or unparseable notification from ${appName}: "${title || text}"`);
-          return;
-        }
-
-        const isIsolated = alertSettings.simulation ? alertSettings.simulation.isolatedMode !== false : true;
-        const isFromTester = notification.source === 'tester' || notification.simulated === true;
-        const isSimulated = isFromTester ? isIsolated : false;
-        const enriched = {
-          ...notification,
-          simulated: isSimulated,
-          appName,
-          title,
-          text,
-          sender: parsed ? parsed.sender : (notification.sender || ''),
-          amount: parsed ? parsed.amount : (notification.amount || ''),
-          sourceApp: parsed ? parsed.sourceApp : (notification.sourceApp || appName),
-          message: parsed && parsed.message ? parsed.message : (notification.message || ''),
-        };
-
-        const decorated = decorateWithTemplate(enriched);
-        const payload = JSON.stringify({ type: 'payment_notification', ...decorated });
-
-        log.event('PaymentEvent', `Payment received: ${decorated.amount || '₹0'} from "${decorated.sender || 'Unknown'}" via ${decorated.sourceApp} [Template: ${decorated.alertTemplateName || 'Default'}]`);
-
-        obsClients.forEach(client => {
-          if (client.readyState === 1) {
-            client.send(payload);
-          }
-        });
-
-        // Always process for leaderboard/goal regardless of overlay status
-        processPaymentForGoalAndLeaderboard(decorated);
-
-      } catch (e) {
-        log.error('WS', 'Parse error: ' + e.message);
-      }
+      let message;
+      try { message = JSON.parse(data.toString()); } catch (_) { return; }
+      if (!message || typeof message !== 'object' || ws.removed) return;
+      if (!ws.phoneId) return handlePhoneHandshake(ws, message);
+      handlePhoneMessage(message);
     });
 
     ws.on('error', (err) => {
-      androidClients.delete(ws);
-      log.warn('WS', `Android socket error: ${err.message}`);
+      forgetPhoneSocket(ws);
+      log.warn('WS', `Phone socket error: ${err.message}`);
     });
 
     ws.on('close', () => {
-      androidClients.delete(ws);
-      log.info('WS', `Android disconnected (${getActiveWsCount(androidClients)} active)`);
+      const wasConnected = !!ws.phoneId;
+      forgetPhoneSocket(ws);
+      if (wasConnected) log.info('WS', `Phone disconnected (${getActiveWsCount(androidClients)} active)`);
     });
 
   } else {
@@ -3256,6 +3304,19 @@ const androidHeartbeat = setInterval(() => {
     try { ws.ping(); } catch (_) {
       androidClients.delete(ws);
     }
+  });
+
+  // Sockets that are not signed in: drop dead ones, and the oldest beyond the cap.
+  const waiting = [...waitingPhones].sort((a, b) => a.connectedAt - b.connectedAt);
+  waiting.forEach((ws, index) => {
+    const overCap = waiting.length - index > MAX_WAITING_PHONES;
+    if (ws.isAlive === false || ws.readyState !== 1 || overCap) {
+      waitingPhones.delete(ws);
+      try { ws.terminate(); } catch (_) { }
+      return;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (_) { waitingPhones.delete(ws); }
   });
 }, 5000);
 
@@ -3289,17 +3350,12 @@ app.get('/health', (req, res) => {
     version: APP_VERSION,
     hostname: os.hostname(),
     port: activeServerPort || PREFERRED_PORT,
-    sessionToken: SESSION_TOKEN,
-    primaryIp: getPrimaryIp(),
-    wsPath: '/android',
-    androidClients: getActiveWsCount(androidClients),
-    obsClients: getActiveWsCount(obsClients)
+    wsPath: '/android'
   });
 });
 
 // HTTP and WS share the same underlying server — one port covers both.
 const PREFERRED_PORT = parseInt(process.env.PORT || String(DEFAULT_PORT), 10);
-const SESSION_TOKEN = process.env.STREAMPE_SESSION_TOKEN || (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15));
 let activeServerPort = PREFERRED_PORT;
 
 // ── mDNS Auto-Discovery & UDP Direct Broadcast ─────────────────────────
@@ -3360,13 +3416,12 @@ function ensureWindowsFirewallMdnsRule() {
   } catch (_) { }
 }
 
-function saveActiveInstanceMetadata(port, token) {
+function saveActiveInstanceMetadata(port) {
   try {
     const activeFile = path.join(SETTINGS_DIR, 'active-instance.json');
     if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
     const meta = {
       port,
-      sessionToken: token,
       pid: process.pid,
       primaryIp: getPrimaryIp(),
       hostname: os.hostname(),
@@ -3386,7 +3441,7 @@ function startNetworkChangeListener() {
       lastPrimaryIp = currentIp;
       if (activeServerPort) {
         startMdnsDiscovery(activeServerPort);
-        saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+        saveActiveInstanceMetadata(activeServerPort);
         const payload = JSON.stringify({ type: 'network_changed', primaryIp: currentIp });
         androidClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
         obsClients.forEach(ws => { try { ws.send(payload); } catch (_) { } });
@@ -3425,9 +3480,7 @@ function startMdnsDiscovery(port, retryCount = 0) {
         version: APP_VERSION,
         server: 'streampe',
         hostname: hostName,
-        os: os.platform(),
-        wsPath: '/android',
-        sessionRequired: 'true'
+        wsPath: '/android'
       }
     });
 
@@ -3502,13 +3555,14 @@ function startServer(portIdx = 0) {
 
   server.once('listening', () => {
     activeServerPort = server.address().port;
-    console.log(`[INSTANCE_AUTH] PORT=${activeServerPort} TOKEN=${SESSION_TOKEN}`);
+    console.log(`[INSTANCE_AUTH] PORT=${activeServerPort}`);
 
     if (activeServerPort !== PREFERRED_PORT) {
       log.warn('Server', `⚠️  Port ${PREFERRED_PORT} was in use — bound to fallback port ${activeServerPort}`);
     }
 
-    saveActiveInstanceMetadata(activeServerPort, SESSION_TOKEN);
+    saveActiveInstanceMetadata(activeServerPort);
+    if (IS_TEST_MODE) return;
     ensureWindowsFirewallMdnsRule();
     autoSyncWindowsStartupPath();
     startMdnsDiscovery(activeServerPort);
@@ -3542,7 +3596,7 @@ function startServer(portIdx = 0) {
   });
 }
 
-startServer(0);
+startServer(IS_TEST_MODE ? FALLBACK_PORTS.length - 1 : 0);
 
 // Export the http.Server instance
 module.exports = server;

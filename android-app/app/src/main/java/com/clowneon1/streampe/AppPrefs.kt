@@ -20,7 +20,7 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean("onboarding_complete", value).apply()
 
     var selectedPackages: Set<String>
-        get() = prefs.getStringSet("selected_packages", emptySet()) ?: emptySet()
+        get() = SupportedApps.enabledOnly(prefs.getStringSet("selected_packages", emptySet()) ?: emptySet())
         set(value) = prefs.edit().putStringSet("selected_packages", value).apply()
 
     var savedServers: List<String>
@@ -45,6 +45,33 @@ class AppPrefs(context: Context) {
             current.add(0, trimmed)
             savedServers = current.take(AppConstants.MAX_RECENT_SERVERS)
         }
+    }
+
+    /** What [PhoneAccess] remembers: this phone's id, the current PC and one token per PC. */
+    fun phoneAccessStore(): PhoneAccess.Store = object : PhoneAccess.Store {
+        override val phoneId: String
+            get() {
+                val saved = prefs.getString("phone_id", "") ?: ""
+                if (saved.isNotBlank()) return saved
+                val created = java.util.UUID.randomUUID().toString()
+                prefs.edit().putString("phone_id", created).apply()
+                return created
+            }
+
+        override val phoneName: String get() = android.os.Build.MODEL ?: "Android phone"
+
+        override var currentPc: String
+            get() = prefs.getString("current_pc", "") ?: ""
+            set(value) = prefs.edit().putString("current_pc", value).apply()
+
+        override fun tokenFor(serverId: String): String? =
+            prefs.getString("phone_token_$serverId", null)?.takeIf { it.isNotBlank() }
+
+        override fun saveToken(serverId: String, token: String?) {
+            prefs.edit().putString("phone_token_$serverId", token).apply()
+        }
+
+        override fun stopReconnecting() { isConnected = false }
     }
 
     fun removeSavedServer(url: String) {
