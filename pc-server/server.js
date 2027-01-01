@@ -11,9 +11,10 @@ const crypto = require('crypto');
 const dgram = require('dgram');
 const winston = require('winston');
 require('winston-daily-rotate-file');
-const { Bonjour } = require('bonjour-service');
 const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
+const { listAddresses, addressForPeer } = require('./network-address');
+const { createMdns } = require('./mdns');
 const storageSafety = require('./storage-safety');
 const phoneAccess = require('./phone-access');
 const coreSafety = require('./core-safety');
@@ -587,28 +588,11 @@ const log = {
 
 // ── Network & Windows Utilities ─────────────────────────────────────
 function getLocalIpAddresses() {
-  const interfaces = os.networkInterfaces();
-  const list = [];
-  for (const name of Object.keys(interfaces)) {
-    for (const iface of interfaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        list.push({ name, address: iface.address });
-      }
-    }
-  }
-  list.sort((a, b) => {
-    const aSelf = a.address.startsWith('169.254');
-    const bSelf = b.address.startsWith('169.254');
-    if (aSelf && !bSelf) return 1;
-    if (!aSelf && bSelf) return -1;
-    return 0;
-  });
-  return list;
+  return listAddresses(os.networkInterfaces());
 }
 
 function getPrimaryIp() {
-  const list = getLocalIpAddresses();
-  return list.length > 0 ? list[0].address : '127.0.0.1';
+  return addressForPeer(getLocalIpAddresses());
 }
 
 function autoSyncWindowsStartupPath() {
@@ -3359,7 +3343,9 @@ const PREFERRED_PORT = parseInt(process.env.PORT || String(DEFAULT_PORT), 10);
 let activeServerPort = PREFERRED_PORT;
 
 // ── mDNS Auto-Discovery & UDP Direct Broadcast ─────────────────────────
-let bonjourInstance = null;
+const mdns = createMdns({
+  onWarning: (err) => log.warn('mDNS', `Announcement not sent (${err.message}). Phones can still find this PC by scanning.`)
+});
 let publishedService = null;
 let udpSocket = null;
 
@@ -3378,7 +3364,7 @@ function startUdpBroadcastListener() {
           version: APP_VERSION,
           hostname: os.hostname(),
           port: activeServerPort,
-          primaryIp: getPrimaryIp()
+          primaryIp: addressForPeer(getLocalIpAddresses(), rinfo.address)
         });
         udpSocket.send(reply, 0, reply.length, rinfo.port, rinfo.address, () => { });
       }
@@ -3452,12 +3438,6 @@ function startNetworkChangeListener() {
 
 function startMdnsDiscovery(port, retryCount = 0) {
   try {
-    if (!bonjourInstance) {
-      bonjourInstance = new Bonjour();
-      if (bonjourInstance._server && typeof bonjourInstance._server.on === 'function') {
-        bonjourInstance._server.on('error', () => { });
-      }
-    }
     const hostName = os.hostname() || 'Streamer-PC';
     let serviceName = `StreamPe - ${hostName}`;
     if (port !== PREFERRED_PORT || retryCount > 0) {
@@ -3470,7 +3450,7 @@ function startMdnsDiscovery(port, retryCount = 0) {
       try { publishedService.destroy(); } catch (_) { }
     }
 
-    publishedService = bonjourInstance.publish({
+    publishedService = mdns.open(getPrimaryIp()).publish({
       name: serviceName,
       type: 'streampe',
       protocol: 'tcp',
@@ -3505,14 +3485,7 @@ function stopMdnsDiscovery() {
     try { publishedService.destroy(); } catch (_) { }
     publishedService = null;
   }
-  if (bonjourInstance) {
-    try {
-      bonjourInstance.unpublishAll();
-      bonjourInstance.destroy();
-    } catch (_) { }
-    bonjourInstance = null;
-    log.info('mDNS', 'Auto-Discovery service closed cleanly');
-  }
+  if (mdns.stop()) log.info('mDNS', 'Auto-Discovery service closed cleanly');
 }
 
 process.on('exit', () => stopMdnsDiscovery());
