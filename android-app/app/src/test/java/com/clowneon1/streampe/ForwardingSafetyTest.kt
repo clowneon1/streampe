@@ -142,6 +142,17 @@ class ForwardingSafetyTest {
         assertTrue(source("ServerDiscoveryManager.kt").contains("if (!ForwardingSafety.isPrivateLanIp(targetIp)) continue"))
     }
 
+    @Test
+    fun scanRepliesUseTheAddressTheyCameFromAndAreChecked() {
+        val discovery = source("ServerDiscoveryManager.kt")
+        assertFalse("the address the PC claims may be a virtual adapter", discovery.contains("primaryIp"))
+        assertTrue(discovery.contains("val targetIp = receivePacket.address?.hostAddress"))
+        assertTrue(
+            "a scanned PC is listed only after it answers",
+            Regex("""HealthCheck\.check\(httpUrl\) \{ isAlive, _ ->\s+if \(isAlive && discoveredServers\.putIfAbsent""").containsMatchIn(discovery)
+        )
+    }
+
     // -- AN6 / AN9: only what the server needs is sent and stored -------------
 
     @Test

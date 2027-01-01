@@ -170,9 +170,9 @@ class ServerDiscoveryManager(private val context: Context) {
                         val resp = String(receivePacket.data, 0, receivePacket.length).trim()
                         if (resp.contains("STREAMPE_RESPONSE")) {
                             val json = org.json.JSONObject(resp)
-                            val senderIp = receivePacket.address?.hostAddress ?: ""
-                            val claimedIp = json.optString("primaryIp", senderIp)
-                            val targetIp = if (ForwardingSafety.isPrivateLanIp(claimedIp)) claimedIp else senderIp
+                            // The address the reply came from is reachable; the one the PC
+                            // claims may belong to a virtual adapter (WSL, Docker, VPN).
+                            val targetIp = receivePacket.address?.hostAddress ?: ""
                             if (!ForwardingSafety.isPrivateLanIp(targetIp)) continue
                             val port = json.optInt("port", 2907)
                             val hostName = json.optString("hostname", targetIp)
@@ -188,10 +188,11 @@ class ServerDiscoveryManager(private val context: Context) {
                                 wsUrl = "ws://$targetIp:$port/android"
                             )
                             val key = httpUrl.lowercase()
-                            if (!discoveredServers.containsKey(key)) {
-                                discoveredServers[key] = server
-                                Log.d(TAG, "🔴 UDP Direct Broadcast Discovered Server: $name -> $httpUrl")
-                                mainHandler.post { listener?.onServerFound(server) }
+                            HealthCheck.check(httpUrl) { isAlive, _ ->
+                                if (isAlive && discoveredServers.putIfAbsent(key, server) == null) {
+                                    Log.d(TAG, "🔴 UDP Direct Broadcast Discovered Server: $name -> $httpUrl")
+                                    mainHandler.post { listener?.onServerFound(server) }
+                                }
                             }
                         }
                     } catch (_: java.net.SocketTimeoutException) {
