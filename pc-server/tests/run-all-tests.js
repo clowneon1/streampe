@@ -22,6 +22,7 @@ const tests = [
   { name: 'App/Core Safety (Speech, Logs, Updates, Desktop Shell) Tests', file: 'tests/test-core-safety.js' },
   { name: 'Phone-Reachable Network Address Tests', file: 'tests/test-network-address.js' },
   { name: 'mDNS Announcement (Adapter, Failed Sends) Tests', file: 'tests/test-mdns.js' },
+  { name: 'Server Stops With StreamPe (Closed Output) Tests', file: 'tests/test-parent-guard.js' },
   { name: 'Real Server Security Integration Tests', file: 'tests/test-server-security.js' },
   { name: 'Phone Access (Tokens and Real Server) Tests', file: 'tests/test-phone-access.js' },
   { name: 'UI & Overlay Hardening (XSS, Messaging, CDN) Tests', file: 'tests/test-ui-hardening.js' },

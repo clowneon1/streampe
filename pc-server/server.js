@@ -15,6 +15,7 @@ const aliasesStore = require('./aliases-store');
 const requestGuards = require('./request-guards');
 const { listAddresses, addressForPeer } = require('./network-address');
 const { createMdns } = require('./mdns');
+const { watchParent } = require('./parent-guard');
 const storageSafety = require('./storage-safety');
 const phoneAccess = require('./phone-access');
 const coreSafety = require('./core-safety');
@@ -3489,6 +3490,15 @@ function stopMdnsDiscovery() {
 }
 
 process.on('exit', () => stopMdnsDiscovery());
+
+watchParent({
+  parentPid: process.env.STREAMPE_PARENT_PID,
+  onGone: (reason) => {
+    log.warn('Process', `Shutting down: ${reason}.`);
+    stopMdnsDiscovery();
+    setTimeout(() => process.exit(0), 200);
+  }
+});
 
 if (process.platform === 'win32' && process.stdin && process.stdin.isTTY) {
   try {

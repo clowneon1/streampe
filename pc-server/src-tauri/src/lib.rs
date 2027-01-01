@@ -240,6 +240,9 @@ pub fn run() {
                     }
                 };
 
+                // The server shuts itself down if this process stops without closing it
+                sidecar_cmd = sidecar_cmd.env("STREAMPE_PARENT_PID", std::process::id().to_string());
+
                 if let Ok(exe_path) = std::env::current_exe() {
                     if let Some(exe_dir) = exe_path.parent() {
                         sidecar_cmd = sidecar_cmd.current_dir(exe_dir);
