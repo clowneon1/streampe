@@ -20,6 +20,8 @@ const tests = [
   { name: 'Optional Dashboard Password Tests', file: 'tests/test-admin-auth.js' },
   { name: 'Storage Safety (Atomic Writes, Import, Dates, ZIP) Tests', file: 'tests/test-storage-safety.js' },
   { name: 'App/Core Safety (Speech, Logs, Updates, Desktop Shell) Tests', file: 'tests/test-core-safety.js' },
+  { name: 'Phone-Reachable Network Address Tests', file: 'tests/test-network-address.js' },
+  { name: 'mDNS Announcement (Adapter, Failed Sends) Tests', file: 'tests/test-mdns.js' },
   { name: 'Real Server Security Integration Tests', file: 'tests/test-server-security.js' },
   { name: 'Phone Access (Tokens and Real Server) Tests', file: 'tests/test-phone-access.js' },
   { name: 'UI & Overlay Hardening (XSS, Messaging, CDN) Tests', file: 'tests/test-ui-hardening.js' },
